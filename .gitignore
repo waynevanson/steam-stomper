@@ -1,6 +1,8 @@
 /target
 /.tools
-.direnv/
+/.direnv
+/.devenv
+/devenv.lock
 .DS_Store
 *.log
 .env

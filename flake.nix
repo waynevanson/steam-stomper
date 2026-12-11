@@ -8,14 +8,20 @@
       url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    devenv = {
+      url = "github:cachix/devenv/v2.1.2";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    {
+    inputs@{
       self,
       nixpkgs,
       flake-utils,
       fenix,
+      devenv,
     }:
     flake-utils.lib.eachSystem
       # nixpkgs 26.11 dropped x86_64-darwin. Intel macOS binaries are still
@@ -31,26 +37,21 @@
         let
           pkgs = import nixpkgs {
             inherit system;
-            # The SpacetimeDB CLI is BSL-licensed. It is only used as a local
-            # development/publishing tool, never redistributed with the game.
+            overlays = [ fenix.overlays.default ];
+            # SpacetimeDB is BSL-licensed. It is used for local development and
+            # publishing, never redistributed with the game.
             config.allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [ "spacetimedb" ];
           };
 
           inherit (pkgs) lib stdenv;
 
-          fenixPkgs = fenix.packages.${system};
-          rust = fenixPkgs.combine [
-            fenixPkgs.stable.rustc
-            fenixPkgs.stable.cargo
-            fenixPkgs.stable.rustfmt
-            fenixPkgs.stable.clippy
-            fenixPkgs.stable.rust-src
-            fenixPkgs.targets.wasm32-unknown-unknown.stable.rust-std
-          ];
+          rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
           rustPlatform = pkgs.makeRustPlatform {
             cargo = rust;
             rustc = rust;
           };
+
+          spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
 
           linuxRuntimeLibs = with pkgs; [
             alsa-lib
@@ -111,6 +112,9 @@
                   ".git"
                   ".tools"
                   ".direnv"
+                  ".devenv"
+                  ".spacetime"
+                  "devenv.lock"
                   "result"
                 ])
                 && !(lib.hasPrefix "result-" name);
@@ -156,6 +160,8 @@
         {
           packages.default = train-ranch;
           packages.train-ranch = train-ranch;
+          packages.spacetimedb = spacetimedb;
+          packages.spacetime = spacetimedb;
 
           apps.default = {
             type = "app";
@@ -163,29 +169,17 @@
             meta.description = "Play Train Ranch";
           };
 
-          devShells.default = pkgs.mkShell {
-            packages = [
-              rust
-              pkgs.spacetimedb
-              pkgs.git
-              pkgs.curl
-              pkgs.jq
-            ];
+          apps.spacetimedb = {
+            type = "app";
+            program = "${spacetimedb}/bin/spacetime";
+            meta.description = "SpacetimeDB 2.17.0 CLI from the upstream release";
+          };
 
-            nativeBuildInputs = [ pkgs.pkg-config ];
-            buildInputs = runtimeLibs;
-            env = darwinEnv;
-
-            LD_LIBRARY_PATH = lib.optionalString stdenv.hostPlatform.isLinux (
-              lib.makeLibraryPath linuxRuntimeLibs
-            );
-
-            shellHook = ''
-              echo "Train Ranch dev shell"
-              echo "  cargo check    — type-check the game"
-              echo "  cargo run      — play from source"
-              echo "  spacetime      — local SpacetimeDB server / module tooling"
-            '';
+          # devenv supplies the interactive shell, including the SpacetimeDB
+          # node/publish services defined in devenv.nix.
+          devShells.default = devenv.lib.mkShell {
+            inherit inputs pkgs;
+            modules = [ ./devenv.nix ];
           };
 
           formatter = pkgs.nixfmt;
