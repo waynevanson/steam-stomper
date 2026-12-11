@@ -1,0 +1,11 @@
+/target
+/client/target
+/server/target
+/.tools
+.direnv/
+.DS_Store
+*.log
+.env
+result
+result-*
+.spacetime
