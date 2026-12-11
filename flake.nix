@@ -10,7 +10,7 @@
     };
 
     devenv = {
-      url = "github:cachix/devenv/v2.1.2";
+      url = "github:cachix/devenv/v2.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
