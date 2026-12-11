@@ -172,7 +172,7 @@
           apps.spacetimedb = {
             type = "app";
             program = "${spacetimedb}/bin/spacetime";
-            meta.description = "SpacetimeDB 2.17.0 CLI from the upstream release";
+            meta.description = "SpacetimeDB 2.18.0 CLI from the upstream release";
           };
 
           # devenv supplies the interactive shell, including the SpacetimeDB

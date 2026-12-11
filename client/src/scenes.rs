@@ -327,11 +327,11 @@ fn quote_box(
                 border: UiRect::all(Val::Px(3.0)),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(4.0),
+                border_radius: BorderRadius::all(Val::Px(8.0)),
                 ..default()
             },
             BackgroundColor(bg),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(8.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 
@@ -357,11 +357,11 @@ fn live_box(
                 width: Val::Percent(100.0),
                 padding: UiRect::all(Val::Px(10.0)),
                 border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(6.0)),
                 ..default()
             },
             BackgroundColor(bg),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(6.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 
@@ -1619,11 +1619,11 @@ fn setup_upgrade(
                             border: UiRect::all(Val::Px(3.0)),
                             flex_direction: FlexDirection::Column,
                             row_gap: Val::Px(2.0),
+                            border_radius: BorderRadius::all(Val::Px(2.0)),
                             ..default()
                         },
                         BackgroundColor(theme::PAPER_LIGHT),
-                        BorderColor(theme::INK),
-                        BorderRadius::all(Val::Px(2.0)),
+                        BorderColor::all(theme::INK),
                     ))
                     .id();
                 p.commands().entity(card).with_children(|c| {
@@ -2012,7 +2012,6 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, StatesPlugin));
         app.init_state::<Scene>();
-        app.enable_state_scoped_entities::<Scene>();
         app.init_resource::<InputLock>();
         app.init_resource::<ButtonInput<KeyCode>>();
         app.insert_resource(RunState::default());

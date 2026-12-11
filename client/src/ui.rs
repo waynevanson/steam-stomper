@@ -13,7 +13,7 @@ pub fn page(commands: &mut Commands, scene: Scene) -> Entity {
                 ..default()
             },
             BackgroundColor(theme::INK),
-            StateScoped(scene),
+            DespawnOnExit(scene),
         ))
         .id();
 
@@ -28,11 +28,11 @@ pub fn page(commands: &mut Commands, scene: Scene) -> Entity {
                 row_gap: Val::Px(10.0),
                 border: UiRect::all(Val::Px(5.0)),
                 overflow: Overflow::clip(),
+                border_radius: BorderRadius::all(Val::Px(3.0)),
                 ..default()
             },
             BackgroundColor(theme::PAPER),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(3.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 
@@ -53,7 +53,7 @@ pub fn text(
             Text::new(value.into()),
             TextFont {
                 font: fonts.font(bold),
-                font_size: size,
+                font_size: FontSize::Px(size),
                 ..default()
             },
             TextColor(color),
@@ -75,11 +75,11 @@ pub fn wrapped_text(
             Text::new(value.into()),
             TextFont {
                 font: fonts.font(bold),
-                font_size: size,
+                font_size: FontSize::Px(size),
                 ..default()
             },
             TextColor(color),
-            TextLayout::new_with_justify(JustifyText::Left),
+            TextLayout::justify(Justify::Left),
             Node {
                 max_width: Val::Px(max_width),
                 ..default()
@@ -141,7 +141,7 @@ pub fn header(
         let right = text(p, fonts, right, 17.0, theme::RUST_DARK, true);
         p.commands()
             .entity(right)
-            .insert(TextLayout::new_with_justify(JustifyText::Right));
+            .insert(TextLayout::justify(Justify::Right));
     });
 
     row
@@ -159,11 +159,11 @@ pub fn caption(
                 width: Val::Percent(100.0),
                 padding: UiRect::all(Val::Px(11.0)),
                 border: UiRect::all(Val::Px(4.0)),
+                border_radius: BorderRadius::all(Val::Px(2.0)),
                 ..default()
             },
             BackgroundColor(bg),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(2.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 
@@ -191,11 +191,11 @@ pub fn action_row(
                 column_gap: Val::Px(10.0),
                 padding: UiRect::all(Val::Px(9.0)),
                 border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(2.0)),
                 ..default()
             },
             BackgroundColor(bg),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(2.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 
@@ -210,11 +210,11 @@ pub fn action_row(
                     justify_content: JustifyContent::Center,
                     border: UiRect::all(Val::Px(3.0)),
                     flex_shrink: 0.0,
+                    border_radius: BorderRadius::all(Val::Px(2.0)),
                     ..default()
                 },
                 BackgroundColor(key_color),
-                BorderColor(theme::INK),
-                BorderRadius::all(Val::Px(2.0)),
+                BorderColor::all(theme::INK),
             ))
             .id();
         p.commands().entity(badge).with_children(|b| {
@@ -260,11 +260,11 @@ pub fn hint_line(
                         Node {
                             padding: UiRect::axes(Val::Px(7.0), Val::Px(2.0)),
                             border: UiRect::all(Val::Px(2.0)),
+                            border_radius: BorderRadius::all(Val::Px(2.0)),
                             ..default()
                         },
                         BackgroundColor(theme::PAPER_LIGHT),
-                        BorderColor(theme::INK),
-                        BorderRadius::all(Val::Px(2.0)),
+                        BorderColor::all(theme::INK),
                     ))
                     .id();
                 g.commands().entity(badge).with_children(|b| {
@@ -328,7 +328,7 @@ pub fn gauge<M: Bundle>(
                     ..default()
                 },
                 BackgroundColor(theme::PAPER_LIGHT),
-                BorderColor(theme::INK),
+                BorderColor::all(theme::INK),
             ))
             .id();
 
@@ -367,11 +367,11 @@ pub fn art_frame(parent: &mut ChildSpawnerCommands, width: Val, height: Val, bg:
                 position_type: PositionType::Relative,
                 overflow: Overflow::clip(),
                 flex_shrink: 0.0,
+                border_radius: BorderRadius::all(Val::Px(2.0)),
                 ..default()
             },
             BackgroundColor(bg),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(2.0)),
+            BorderColor::all(theme::INK),
         ))
         .id()
 }
@@ -417,11 +417,11 @@ pub fn comic_rect(
                 width: Val::Px(width),
                 height: Val::Px(height),
                 border: UiRect::all(Val::Px(3.0)),
+                border_radius: BorderRadius::all(Val::Px(radius)),
                 ..default()
             },
             BackgroundColor(color),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(radius)),
+            BorderColor::all(theme::INK),
         ))
         .id()
 }
@@ -489,7 +489,7 @@ pub fn stats_strip(
                         ..default()
                     },
                     BackgroundColor(theme::PAPER_LIGHT),
-                    BorderColor(theme::INK),
+                    BorderColor::all(theme::INK),
                 ))
                 .id();
             p.commands().entity(cell).with_children(|c| {

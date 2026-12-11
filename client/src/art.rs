@@ -395,11 +395,11 @@ pub fn portrait(parent: &mut ChildSpawnerCommands, person: &Person, size: f32) -
                 overflow: Overflow::clip(),
                 border: UiRect::all(Val::Px(4.0)),
                 flex_shrink: 0.0,
+                border_radius: BorderRadius::all(Val::Px(2.0)),
                 ..default()
             },
             BackgroundColor(theme::PAPER_LIGHT),
-            BorderColor(theme::INK),
-            BorderRadius::all(Val::Px(2.0)),
+            BorderColor::all(theme::INK),
         ))
         .id();
 

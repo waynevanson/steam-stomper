@@ -201,14 +201,14 @@ fn run_worker(
                     "SELECT * FROM journey_log".to_string(),
                 ]);
         })
-        .on_connect_error(move |_ctx, err| {
+        .on_connect_error(move |_ctx, err, _reconnect| {
             set_info(
                 &error_info,
                 OnlineStatus::Offline,
                 format!("no server at {error_uri}: {err}"),
             );
         })
-        .on_disconnect(move |_ctx, err| {
+        .on_disconnect(move |_ctx, err, _reconnect| {
             set_info(
                 &disconnect_info,
                 OnlineStatus::Offline,

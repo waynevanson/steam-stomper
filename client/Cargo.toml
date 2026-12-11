@@ -7,18 +7,21 @@ description = "Train Ranch — a comic-strip steam train romance game"
 default-run = "train-ranch"
 
 [dependencies]
-bevy = { version = "0.16.1", default-features = false, features = [
+bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "async_executor",
     "bevy_asset",
+    "bevy_camera",
     "bevy_color",
     "bevy_core_pipeline",
     "bevy_log",
     "bevy_render",
     "bevy_sprite",
+    "bevy_sprite_render",
     "bevy_state",
     "bevy_text",
     "bevy_ui",
+    "bevy_ui_render",
     "bevy_window",
     "bevy_winit",
     "default_font",
@@ -29,4 +32,4 @@ bevy = { version = "0.16.1", default-features = false, features = [
 ] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-spacetimedb-sdk = "=2.17.0"
+spacetimedb-sdk = "=2.18.0"

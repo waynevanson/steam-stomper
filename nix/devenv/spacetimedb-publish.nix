@@ -16,8 +16,8 @@ let
   bindingsDir = if cfg.bindingsDir == null then ".spacetime/module_bindings" else cfg.bindingsDir;
 
   # wasm-opt 133 enables the compact-imports proposal when passed `-all`, but
-  # SpacetimeDB 2.17's module inspector does not enable that proposal. Append
-  # the opt-out after the caller's arguments so the module remains publishable.
+  # SpacetimeDB's module inspector does not enable that proposal. Append the
+  # opt-out after the caller's arguments so the module remains publishable.
   wasmOpt = pkgs.writeShellScriptBin "wasm-opt" ''
     exec ${lib.getExe' pkgs.binaryen "wasm-opt"} "$@" --disable-compact-imports
   '';

@@ -59,6 +59,7 @@ in
 
   packages = [
     rust
+    pkgs.sccache
     pkgs.pkg-config
     pkgs.openssl
     pkgs.git
@@ -74,6 +75,9 @@ in
   env = {
     RUST_BACKTRACE = "1";
     RUST_LOG = "info";
+    # Wrap rustc so Cargo reuses compiled artifacts across clean builds and
+    # checkouts. The dev shell supplies sccache, so the name resolves on PATH.
+    RUSTC_WRAPPER = "sccache";
     TRAIN_RANCH_URI = "http://${config.services.spacetimedb.host}:${toString config.services.spacetimedb.port}";
     TRAIN_RANCH_DB = config.services.spacetimedb.publish.database;
   }
@@ -86,7 +90,7 @@ in
   enterShell = ''
     echo ""
     echo "  TRAIN RANCH // ALL ABOARD"
-    echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.16  |  SpacetimeDB 2.17.0"
+    echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
     echo "  devenv up                          start SpacetimeDB + watch/publish server changes"
     echo "  publish                            one-shot republish and refresh client bindings"

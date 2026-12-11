@@ -7,24 +7,24 @@
 }:
 
 let
-  version = "2.17.0";
+  version = "2.18.0";
 
   sources = {
     x86_64-linux = {
       url = "https://github.com/clockworklabs/SpacetimeDB/releases/download/v${version}/spacetime-x86_64-unknown-linux-gnu.tar.gz";
-      hash = "sha256-vWSAj69IeqDe63pmeuFUro83DwlzmuyMki9A+vT/TMI=";
+      hash = "sha256-55PR4BASwW1EvHHwJFr8lbtqH3gSqJlChMvizRrIIeU=";
     };
     aarch64-linux = {
       url = "https://github.com/clockworklabs/SpacetimeDB/releases/download/v${version}/spacetime-aarch64-unknown-linux-gnu.tar.gz";
-      hash = "sha256-R30/KYVfxNjH8qngH+9eSPfuK6GgOxlBE8EZJ2fTNzU=";
+      hash = "sha256-tEAgTpYtgm03ARt71pHAEC48yPaJndj1gBgE8lvkkdg=";
     };
     x86_64-darwin = {
       url = "https://github.com/clockworklabs/SpacetimeDB/releases/download/v${version}/spacetime-x86_64-apple-darwin.tar.gz";
-      hash = "sha256-7Y4IFzBWe4jxpIyexs4mb5bdJQDhegtog+mEiZA4Nic=";
+      hash = "sha256-Pcmhl1mTWmi2+eseTMAi0L6Atwn9KMpITjdXy6x3U98=";
     };
     aarch64-darwin = {
       url = "https://github.com/clockworklabs/SpacetimeDB/releases/download/v${version}/spacetime-aarch64-apple-darwin.tar.gz";
-      hash = "sha256-FDFEHMapyzSrUozLy4iSYKC6sAdZ5X5ZJ6MjUwPszQA=";
+      hash = "sha256-FsESBQEpwtcdSFKdmidAOhRh9qeXcIAzk2pqzUtZZhA=";
     };
   };
 

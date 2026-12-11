@@ -1,4 +1,7 @@
-use bevy::{prelude::*, text::Font};
+use bevy::{
+    prelude::*,
+    text::{Font, FontSource},
+};
 
 pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
     Color::srgb(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0)
@@ -30,21 +33,20 @@ pub struct Fonts {
 }
 
 impl Fonts {
-    pub fn font(&self, bold: bool) -> Handle<Font> {
-        if bold {
+    pub fn font(&self, bold: bool) -> FontSource {
+        let handle = if bold {
             self.bold.clone()
         } else {
             self.regular.clone()
-        }
+        };
+        FontSource::Handle(handle)
     }
 }
 
 pub fn load_fonts(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
     let regular =
-        Font::try_from_bytes(include_bytes!("../assets/fonts/ComicNeue-Regular.ttf").to_vec())
-            .expect("Comic Neue Regular should be a valid font");
-    let bold = Font::try_from_bytes(include_bytes!("../assets/fonts/ComicNeue-Bold.ttf").to_vec())
-        .expect("Comic Neue Bold should be a valid font");
+        Font::from_bytes(include_bytes!("../assets/fonts/ComicNeue-Regular.ttf").to_vec());
+    let bold = Font::from_bytes(include_bytes!("../assets/fonts/ComicNeue-Bold.ttf").to_vec());
 
     commands.insert_resource(Fonts {
         regular: fonts.add(regular),
@@ -56,11 +58,16 @@ pub fn load_fonts(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
 mod tests {
     #[test]
     fn bundled_fonts_are_valid() {
-        super::Font::try_from_bytes(
-            include_bytes!("../assets/fonts/ComicNeue-Regular.ttf").to_vec(),
-        )
-        .expect("regular Comic Neue should parse");
-        super::Font::try_from_bytes(include_bytes!("../assets/fonts/ComicNeue-Bold.ttf").to_vec())
-            .expect("bold Comic Neue should parse");
+        for bytes in [
+            include_bytes!("../assets/fonts/ComicNeue-Regular.ttf").as_slice(),
+            include_bytes!("../assets/fonts/ComicNeue-Bold.ttf").as_slice(),
+        ] {
+            let signature = u32::from_be_bytes(bytes[..4].try_into().unwrap());
+            assert!(
+                signature == 0x0001_0000 || &signature.to_be_bytes() == b"OTTO",
+                "Comic Neue should be a TrueType or OpenType font"
+            );
+            super::Font::from_bytes(bytes.to_vec());
+        }
     }
 }
