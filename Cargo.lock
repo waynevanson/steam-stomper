@@ -4606,6 +4606,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "spacetimedb"
+version = "2.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f682349e78980ce844a6ce50d459eac4e26872311d71778f7a72cdbe535e461a"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "bytes",
+ "getrandom 0.2.17",
+ "http",
+ "log",
+ "rand 0.8.8",
+ "serde_json",
+ "spacetimedb-bindings-macro",
+ "spacetimedb-bindings-sys",
+ "spacetimedb-lib",
+ "spacetimedb-primitives",
+ "spacetimedb-query-builder",
+]
+
+[[package]]
 name = "spacetimedb-bindings-macro"
 version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4616,6 +4637,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "spacetimedb-bindings-sys"
+version = "2.17.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33d2fbcb842244b82da61c1bf16b54dae4541f374365e0eaab6ce464a7b10d05"
+dependencies = [
+ "spacetimedb-primitives",
 ]
 
 [[package]]
@@ -5246,6 +5276,14 @@ dependencies = [
  "serde",
  "serde_json",
  "spacetimedb-sdk",
+]
+
+[[package]]
+name = "train-ranch-server"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "spacetimedb",
 ]
 
 [[package]]

@@ -23,6 +23,9 @@ seat.
 The style is deliberately simple: flat ink-outlined shapes, speech bubbles, and
 one screen per comic panel. There are no cross-panel animations.
 
+The repository is a Cargo workspace: `client/` is the Bevy game and `server/` is
+the optional SpacetimeDB module.
+
 ## The six stops
 
 | Stop | Ranch         | Owner                      | Engine         |
@@ -90,15 +93,14 @@ platform. Linux also needs ALSA, udev, OpenSSL, X11/Wayland and their pkg-config
 files.
 
 ```sh
-cd client
-cargo run --release
+cargo run --release -p train-ranch
 ```
 
 Build a redistributable binary with:
 
 ```sh
-cargo build --release
-# client/target/release/train-ranch(.exe)
+cargo build --release -p train-ranch
+# target/release/train-ranch(.exe)
 ```
 
 ## The Rail Board (optional)
@@ -140,16 +142,14 @@ the journey, cash, upgrades, and engine stage reset.
 ## Development
 
 ```sh
-cd client
-cargo fmt --check
-cargo test
-cargo clippy
-cargo check
+cargo fmt --all --check
+cargo test -p train-ranch
+cargo clippy --workspace --all-targets -- -D warnings
+cargo check --workspace
 ```
 
 ```sh
-cd server
-cargo check --target wasm32-unknown-unknown
+cargo check -p train-ranch-server --target wasm32-unknown-unknown
 ```
 
 The client's `src/module_bindings/` is generated SpacetimeDB output and is

@@ -100,16 +100,23 @@
             pname = "train-ranch";
             version = "0.1.0";
             src = lib.cleanSourceWith {
-              src = ./client;
+              src = ./.;
               filter =
                 path: _type:
                 let
                   name = baseNameOf (toString path);
                 in
-                name != "target" && name != ".git";
+                !(builtins.elem name [
+                  "target"
+                  ".git"
+                  ".tools"
+                  ".direnv"
+                  "result"
+                ])
+                && !(lib.hasPrefix "result-" name);
             };
 
-            cargoLock.lockFile = ./client/Cargo.lock;
+            cargoLock.lockFile = ./Cargo.lock;
 
             nativeBuildInputs = [
               pkgs.pkg-config

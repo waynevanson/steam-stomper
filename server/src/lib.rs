@@ -5,7 +5,7 @@
 //! show other engineers' best runs. The module intentionally stores no
 //! dialogue or intimate content: only public progress numbers.
 
-use spacetimedb::{Identity, ReducerContext, Table, Timestamp, reducer, table};
+use spacetimedb::{reducer, table, Identity, ReducerContext, Table, Timestamp};
 
 /// One row per SpacetimeDB identity. The client owns the authoritative run,
 /// this is a public "rail board" profile.

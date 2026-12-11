@@ -10,27 +10,27 @@ The module in `server/src/lib.rs` defines two public tables:
 
 `player_profile` — one row per SpacetimeDB identity:
 
-| Column | Type | Notes |
-| --- | --- | --- |
-| `identity` | `Identity` | primary key, supplied by SpacetimeDB |
-| `callsign` | `String` | cleaned to 16 safe characters |
-| `highest_ranch` | `u8` | clamped to `0..=5` |
-| `best_sparks` | `u16` | clamped to `0..=99` |
-| `total_cash` | `u32` | current bankroll |
-| `train_stage` | `u8` | clamped to `0..=5` |
-| `completed` | `bool` | finished the six-stop run |
-| `updated_at` | `Timestamp` | server time |
+| Column          | Type        | Notes                                |
+| --------------- | ----------- | ------------------------------------ |
+| `identity`      | `Identity`  | primary key, supplied by SpacetimeDB |
+| `callsign`      | `String`    | cleaned to 16 safe characters        |
+| `highest_ranch` | `u8`        | clamped to `0..=5`                   |
+| `best_sparks`   | `u16`       | clamped to `0..=99`                  |
+| `total_cash`    | `u32`       | current bankroll                     |
+| `train_stage`   | `u8`        | clamped to `0..=5`                   |
+| `completed`     | `bool`      | finished the six-stop run            |
+| `updated_at`    | `Timestamp` | server time                          |
 
 `journey_log` — one append-only row per successful stop:
 
-| Column | Type |
-| --- | --- |
-| `id` | auto-incrementing `u64` |
-| `identity` | `Identity` |
-| `callsign` | `String` |
-| `ranch_index` | `u8` |
-| `sparks` | `u16` |
-| `payout` | `u32` |
+| Column        | Type                    |
+| ------------- | ----------------------- |
+| `id`          | auto-incrementing `u64` |
+| `identity`    | `Identity`              |
+| `callsign`    | `String`                |
+| `ranch_index` | `u8`                    |
+| `sparks`      | `u16`                   |
+| `payout`      | `u32`                   |
 
 No dialogue, small-talk choices, consent state, save file, or intimate material
 is sent to the server.
@@ -59,8 +59,7 @@ The first publish creates the `train-ranch` database. The client's defaults
 already point at that URI and database name:
 
 ```sh
-cd client
-cargo run --release
+cargo run --release -p train-ranch
 ```
 
 You should see `RAIL BOARD // ONLINE` after the subscription applies. The board
@@ -69,7 +68,7 @@ shows the top public profiles and recent journeys.
 To force offline mode:
 
 ```sh
-TRAIN_RANCH_OFFLINE=1 cargo run --release
+TRAIN_RANCH_OFFLINE=1 cargo run --release -p train-ranch
 ```
 
 ## Using another server
@@ -77,7 +76,7 @@ TRAIN_RANCH_OFFLINE=1 cargo run --release
 ```sh
 TRAIN_RANCH_URI=https://maincloud.spacetimedb.com \
 TRAIN_RANCH_DB=your-database-name \
-cargo run --release
+cargo run --release -p train-ranch
 ```
 
 For a remote publish, authenticate first with `spacetime login`, then publish to
@@ -128,14 +127,14 @@ The module is pinned to `spacetimedb = "=2.17.0"` and the generated client
 bindings are committed. If you upgrade the server version, regenerate both:
 
 ```sh
-cargo update -p spacetimedb --manifest-path server/Cargo.toml
+cargo update -p spacetimedb
 spacetime generate --lang rust \
   --out-dir client/src/module_bindings \
   --module-path server \
   --yes
 ```
 
-Then run `cargo check` in `client/` to catch any API changes.
+Then run `cargo check -p train-ranch` to catch any API changes.
 
 ## Trust model
 

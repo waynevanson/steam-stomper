@@ -24,19 +24,19 @@ jobs:
           - name: Linux x86_64
             os: ubuntu-latest
             artifact: train-ranch-linux-x86_64
-            binary: client/target/release/train-ranch
+            binary: target/release/train-ranch
           - name: macOS x86_64
             os: macos-15-intel
             artifact: train-ranch-macos-x86_64
-            binary: client/target/release/train-ranch
+            binary: target/release/train-ranch
           - name: macOS aarch64
             os: macos-15
             artifact: train-ranch-macos-aarch64
-            binary: client/target/release/train-ranch
+            binary: target/release/train-ranch
           - name: Windows x86_64
             os: windows-latest
             artifact: train-ranch-windows-x86_64
-            binary: client/target/release/train-ranch.exe
+            binary: target/release/train-ranch.exe
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -57,11 +57,10 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: client
+          workspaces: .
 
       - name: Build release binary
-        working-directory: client
-        run: cargo build --release --locked
+        run: cargo build --release --locked -p train-ranch
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
@@ -84,11 +83,10 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: server
+          workspaces: .
 
       - name: Check wasm module
-        working-directory: server
-        run: cargo check --target wasm32-unknown-unknown --locked
+        run: cargo check -p train-ranch-server --target wasm32-unknown-unknown --locked
 
   nix-linux:
     name: Nix package (Linux x86_64)

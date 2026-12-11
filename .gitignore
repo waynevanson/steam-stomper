@@ -1,6 +1,4 @@
 /target
-/client/target
-/server/target
 /.tools
 .direnv/
 .DS_Store
