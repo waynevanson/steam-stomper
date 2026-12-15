@@ -206,6 +206,7 @@ in
     watch = {
       paths = map watchPath [
         "server"
+        "sim"
         "Cargo.toml"
         "Cargo.lock"
       ];
@@ -228,6 +229,8 @@ in
         "client/src"
         "client/assets"
         "client/Cargo.toml"
+        "sim/src"
+        "sim/Cargo.toml"
         "Cargo.toml"
         "Cargo.lock"
       ];

@@ -2,8 +2,8 @@
 //!
 //! Shovel coal into the firebox to keep the engine moving. Coal burns into
 //! distance and fare; fare buys endlessly repeatable upgrades; the line never
-//! ends. Progress is simulated locally, saved to disk, and mirrored to
-//! SpacetimeDB for persistence and the global rail board.
+//! ends. Online, players share a server-authoritative lobby train; offline
+//! (`CLEVELAND_STEAMER_OFFLINE=1`) the game falls back to a local solo run.
 
 mod game;
 mod module_bindings;

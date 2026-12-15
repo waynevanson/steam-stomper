@@ -20,17 +20,22 @@ mod systems;
 
 use bevy::prelude::*;
 
-use resources::{ShovelFx, Toast};
+use resources::{LobbyUi, ShovelFx, Toast};
 
-/// Register the UI's resources, observer, and scheduled systems.
+pub(super) const MAX_LOBBY_ROWS: usize = 6;
+
+/// Register the UI's resources, observers, and scheduled systems.
 pub fn add_ui(app: &mut App) {
     app.init_resource::<ShovelFx>()
         .init_resource::<Toast>()
+        .init_resource::<LobbyUi>()
         .add_observer(systems::on_activate)
+        .add_observer(systems::on_lobby_activate)
         .add_systems(Startup, entities::setup)
         .add_systems(
             Update,
             (
+                systems::lobby_keyboard,
                 systems::keyboard_input,
                 systems::simulate,
                 systems::tick_ui_fx,
@@ -38,6 +43,8 @@ pub fn add_ui(app: &mut App) {
                 systems::animate_furnace,
                 systems::update_furnace_button,
                 systems::update_upgrade_buttons,
+                systems::show_feedback,
+                systems::update_lobby_ui,
                 systems::update_hud,
                 systems::quit_on_escape,
             )

@@ -24,6 +24,10 @@ forever and the distance counter only goes up.
   progress markers only — the line continues without end.
 - **Build an engine that runs itself.** The Mechanical Stoker shovels coal
   automatically, so an upgraded engine keeps travelling even while you watch.
+- **Share a train.** Online, the depot lobby browser lets you create a new game
+  or join an existing one by code or by clicking it. Everyone in a lobby shares
+  one firebox, fare and upgrades; the crew board ranks each engineer's shovels.
+  With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a local solo run.
 
 | #   | Upgrade           | Effect                               | Base cost |
 | --- | ----------------- | ------------------------------------ | --------- |
@@ -44,13 +48,17 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 | `Space` (tap or hold)       | Shovel coal; holding repeats automatically                                            |
 | Click an upgrade            | Buy one level if you have enough fare                                                 |
 | `1` / `2` / `3` / `4` / `5` | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
-| `Esc`                       | Quit (progress is saved)                                                              |
+| Click a field and type      | Enter a lobby name or join code in the depot browser                                  |
+| `Enter`                     | Create or join from the focused lobby field                                           |
+| Click `LEAVE LOBBY`         | Return to the lobby browser                                                           |
+| `Esc`                       | Quit (local progress is saved)                                                        |
 
 ## Play
 
-The repository is a Cargo workspace: `client/` is the Bevy game and `server/` is
-the SpacetimeDB module. The client runs on Linux, macOS, and Windows; the dev
-shell and Nix packages cover Linux and macOS.
+The repository is a Cargo workspace: `client/` is the Bevy game, `server/` is
+the SpacetimeDB module, and `sim/` holds the pure simulation rules shared by
+both. The client runs on Linux, macOS, and Windows; the dev shell and Nix
+packages cover Linux and macOS.
 
 ### With Nix and devenv
 
@@ -112,29 +120,34 @@ cargo build --release -p cleveland-steamer
 # target/release/cleveland-steamer(.exe)
 ```
 
-## The Rail Board and SpacetimeDB
+## Lobbies and SpacetimeDB
 
-The game simulates the train locally, so it responds instantly to clicks and
-stays fully playable without a server. Once a second (and immediately after
-buying an upgrade) the client pushes a snapshot of its run to SpacetimeDB with
-the `sync_engineer` reducer.
+Online play is server-authoritative and organised into lobbies. Each lobby is
+one shared train: the SpacetimeDB module owns the coal, fare, distance and
+upgrade levels, while each member row records a player's lobby and personal
+shovel count. The **depot** browser lists existing lobbies; you can create a
+new game, join by its five-character code, or click a lobby in the list.
 
-The public `engineer` table stores one row per SpacetimeDB identity: callsign,
-distance, coal, fare, shovel count, and the five upgrade levels. The client
-subscribes to the whole table, which powers the **Rail Board** top-five
-leaderboard on the left of the screen. On connect, if the server row has
-travelled further than the local save (for example if an older local save was
-restored), the client adopts the server run. Otherwise it pushes the local run
-forward.
+Once you are in a lobby, the client subscribes to the public `lobby` and
+`member` tables. Clicking the furnace or buying an upgrade applies immediately
+locally for responsiveness and sends the intent to the server with the `shovel`
+or `buy_upgrade` reducer. The server validates the action, advances the lobby
+by the wall-clock time since its last update, and broadcasts the new snapshot;
+the client replaces its local run with that snapshot. While in a lobby the
+client also calls `tick_lobby` once a second so the fire keeps burning and the
+automatic stoker keeps working. Leaving a lobby deletes the membership (and the
+lobby itself if nobody else is aboard).
 
 The SpacetimeDB access token is saved in the local save file, so the next launch
-reconnects as the same engineer. If a client starts without a saved token, its
-callsign defaults to `ENG-` plus four hex characters derived from its identity.
-Set `CLEVELAND_STEAMER_CALLSIGN` to choose a callsign at launch.
+reconnects as the same engineer and re-enters their lobby if it still exists.
+If a client starts without a saved callsign, it defaults to `ENG-` plus four hex
+characters derived from its identity. Set `CLEVELAND_STEAMER_CALLSIGN` to choose
+a callsign at launch.
 
 When the local node is unreachable, the client keeps retrying in the background
-and shows `SERVER OFFLINE - RETRYING` while gameplay continues locally. Set
-`CLEVELAND_STEAMER_OFFLINE=1` to skip SpacetimeDB entirely.
+and shows `SERVER OFFLINE - RETRYING` in the lobby browser. Set
+`CLEVELAND_STEAMER_OFFLINE=1` to skip SpacetimeDB entirely and play a local solo
+run instead.
 
 | Variable                     | Default                 | Meaning                                 |
 | ---------------------------- | ----------------------- | --------------------------------------- |
@@ -161,7 +174,9 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the current run (`coal`, `distance`, `fare`, `shovels`, and upgrade levels).
+the latest run (`coal`, `distance`, `fare`, `shovels`, and upgrade levels). In a
+lobby the server is the source of truth; the saved run keeps offline solo play
+working and caches the last snapshot seen.
 
 - Windows: `%APPDATA%\ClevelandSteamer\save.json`
 - macOS: `~/Library/Application Support/ClevelandSteamer/save.json`
@@ -175,7 +190,7 @@ start a new run with a new SpacetimeDB identity.
 
 ```sh
 cargo fmt --all --check
-cargo test -p cleveland-steamer
+cargo test -p cleveland-steamer -p cleveland-steamer-sim
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check --workspace
 cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown

@@ -6,13 +6,27 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-pub mod engineer_table;
-pub mod engineer_type;
-pub mod sync_engineer_reducer;
+pub mod buy_upgrade_reducer;
+pub mod create_lobby_reducer;
+pub mod join_lobby_reducer;
+pub mod leave_lobby_reducer;
+pub mod lobby_table;
+pub mod lobby_type;
+pub mod member_table;
+pub mod member_type;
+pub mod shovel_reducer;
+pub mod tick_lobby_reducer;
 
-pub use engineer_table::*;
-pub use engineer_type::Engineer;
-pub use sync_engineer_reducer::sync_engineer;
+pub use buy_upgrade_reducer::buy_upgrade;
+pub use create_lobby_reducer::create_lobby;
+pub use join_lobby_reducer::join_lobby;
+pub use leave_lobby_reducer::leave_lobby;
+pub use lobby_table::*;
+pub use lobby_type::Lobby;
+pub use member_table::*;
+pub use member_type::Member;
+pub use shovel_reducer::shovel;
+pub use tick_lobby_reducer::tick_lobby;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -22,18 +36,12 @@ pub use sync_engineer_reducer::sync_engineer;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
-    SyncEngineer {
-        callsign: String,
-        distance: f64,
-        coal: f64,
-        fare: f64,
-        shovels: u64,
-        shovel_level: u32,
-        fire_level: u32,
-        wheel_level: u32,
-        stoker_level: u32,
-        conductor_level: u32,
-    },
+    BuyUpgrade { upgrade: u8 },
+    CreateLobby { name: String, callsign: String },
+    JoinLobby { code: String, callsign: String },
+    LeaveLobby,
+    Shovel,
+    TickLobby,
 }
 
 impl __sdk::InModule for Reducer {
@@ -43,36 +51,38 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
-            Reducer::SyncEngineer { .. } => "sync_engineer",
+            Reducer::BuyUpgrade { .. } => "buy_upgrade",
+            Reducer::CreateLobby { .. } => "create_lobby",
+            Reducer::JoinLobby { .. } => "join_lobby",
+            Reducer::LeaveLobby => "leave_lobby",
+            Reducer::Shovel => "shovel",
+            Reducer::TickLobby => "tick_lobby",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
-            Reducer::SyncEngineer {
-                callsign,
-                distance,
-                coal,
-                fare,
-                shovels,
-                shovel_level,
-                fire_level,
-                wheel_level,
-                stoker_level,
-                conductor_level,
-            } => __sats::bsatn::to_vec(&sync_engineer_reducer::SyncEngineerArgs {
-                callsign: callsign.clone(),
-                distance: distance.clone(),
-                coal: coal.clone(),
-                fare: fare.clone(),
-                shovels: shovels.clone(),
-                shovel_level: shovel_level.clone(),
-                fire_level: fire_level.clone(),
-                wheel_level: wheel_level.clone(),
-                stoker_level: stoker_level.clone(),
-                conductor_level: conductor_level.clone(),
-            }),
+            Reducer::BuyUpgrade { upgrade } => {
+                __sats::bsatn::to_vec(&buy_upgrade_reducer::BuyUpgradeArgs {
+                    upgrade: upgrade.clone(),
+                })
+            }
+            Reducer::CreateLobby { name, callsign } => {
+                __sats::bsatn::to_vec(&create_lobby_reducer::CreateLobbyArgs {
+                    name: name.clone(),
+                    callsign: callsign.clone(),
+                })
+            }
+            Reducer::JoinLobby { code, callsign } => {
+                __sats::bsatn::to_vec(&join_lobby_reducer::JoinLobbyArgs {
+                    code: code.clone(),
+                    callsign: callsign.clone(),
+                })
+            }
+            Reducer::LeaveLobby => __sats::bsatn::to_vec(&leave_lobby_reducer::LeaveLobbyArgs {}),
+            Reducer::Shovel => __sats::bsatn::to_vec(&shovel_reducer::ShovelArgs {}),
+            Reducer::TickLobby => __sats::bsatn::to_vec(&tick_lobby_reducer::TickLobbyArgs {}),
             _ => unreachable!(),
         }
     }
@@ -82,7 +92,8 @@ impl __sdk::Reducer for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
-    engineer: __sdk::TableUpdate<Engineer>,
+    lobby: __sdk::TableUpdate<Lobby>,
+    member: __sdk::TableUpdate<Member>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -91,9 +102,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in __sdk::transaction_update_iter_table_updates(raw) {
             match &table_update.table_name[..] {
-                "engineer" => db_update
-                    .engineer
-                    .append(engineer_table::parse_table_update(table_update)?),
+                "lobby" => db_update
+                    .lobby
+                    .append(lobby_table::parse_table_update(table_update)?),
+                "member" => db_update
+                    .member
+                    .append(member_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -120,8 +134,11 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.engineer = cache
-            .apply_diff_to_table::<Engineer>("engineer", &self.engineer)
+        diff.lobby = cache
+            .apply_diff_to_table::<Lobby>("lobby", &self.lobby)
+            .with_updates_by_pk(|row| &row.code);
+        diff.member = cache
+            .apply_diff_to_table::<Member>("member", &self.member)
             .with_updates_by_pk(|row| &row.identity);
 
         diff
@@ -130,8 +147,11 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "engineer" => db_update
-                    .engineer
+                "lobby" => db_update
+                    .lobby
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "member" => db_update
+                    .member
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -146,8 +166,11 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "engineer" => db_update
-                    .engineer
+                "lobby" => db_update
+                    .lobby
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "member" => db_update
+                    .member
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -164,7 +187,8 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
-    engineer: __sdk::TableAppliedDiff<'r, Engineer>,
+    lobby: __sdk::TableAppliedDiff<'r, Lobby>,
+    member: __sdk::TableAppliedDiff<'r, Member>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -178,7 +202,8 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
-        callbacks.invoke_table_row_callbacks::<Engineer>("engineer", &self.engineer, event);
+        callbacks.invoke_table_row_callbacks::<Lobby>("lobby", &self.lobby, event);
+        callbacks.invoke_table_row_callbacks::<Member>("member", &self.member, event);
     }
 }
 
@@ -863,7 +888,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type QueryBuilder = __sdk::QueryBuilder;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
-        engineer_table::register_table(client_cache);
+        lobby_table::register_table(client_cache);
+        member_table::register_table(client_cache);
     }
-    const ALL_TABLE_NAMES: &'static [&'static str] = &["engineer"];
+    const ALL_TABLE_NAMES: &'static [&'static str] = &["lobby", "member"];
 }

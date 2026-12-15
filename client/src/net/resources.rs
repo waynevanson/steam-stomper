@@ -1,22 +1,22 @@
 //! Networking resources shared by the connection systems and the UI.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
 use spacetimedb_sdk::Identity;
 
-use crate::module_bindings::Engineer;
+use crate::module_bindings::{Lobby, Member};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetStatus {
     /// SpacetimeDB was disabled with `CLEVELAND_STEAMER_OFFLINE=1`.
     Offline,
-    /// Connecting or waiting for the subscription.
+    /// Connecting or waiting for the subscriptions.
     Connecting,
-    /// A connection attempt failed or dropped; the client will keep retrying
-    /// while the game stays fully playable locally.
+    /// A connection attempt failed or dropped; the client will keep retrying.
     Retrying,
-    /// Subscribed to the rail board and syncing progress.
+    /// Subscribed to the lobby tables. The player may or may not be in a lobby.
     Online,
 }
 
@@ -24,9 +24,8 @@ pub enum NetStatus {
 pub struct NetState {
     pub status: NetStatus,
     pub identity: Option<Identity>,
-    pub merged: bool,
-    pub force_sync: bool,
-    pub(super) sync_timer: Timer,
+    pub current_lobby: Option<String>,
+    pub(super) tick_timer: Timer,
 }
 
 impl NetState {
@@ -34,56 +33,97 @@ impl NetState {
         Self {
             status,
             identity: None,
-            merged: false,
-            force_sync: false,
-            sync_timer: Timer::from_seconds(super::SYNC_INTERVAL_SECONDS, TimerMode::Repeating),
+            current_lobby: None,
+            tick_timer: Timer::from_seconds(super::TICK_INTERVAL_SECONDS, TimerMode::Repeating),
         }
     }
 
-    pub fn syncing(&self) -> bool {
-        self.status == NetStatus::Online && self.merged
+    pub fn is_offline(&self) -> bool {
+        self.status == NetStatus::Offline
+    }
+
+    pub fn in_lobby(&self) -> bool {
+        self.status == NetStatus::Online && self.current_lobby.is_some()
+    }
+
+    pub fn can_play(&self) -> bool {
+        self.is_offline() || self.in_lobby()
+    }
+
+    pub fn show_lobby_browser(&self) -> bool {
+        !self.is_offline() && !self.in_lobby()
     }
 
     pub fn status_label(&self) -> &'static str {
         match self.status {
-            NetStatus::Offline => "OFFLINE MODE",
+            NetStatus::Offline => "OFFLINE SOLO",
             NetStatus::Connecting => "CONNECTING...",
             NetStatus::Retrying => "SERVER OFFLINE - RETRYING",
-            NetStatus::Online if self.merged => "RAIL BOARD ONLINE",
-            NetStatus::Online => "SYNCING...",
+            NetStatus::Online => "LOBBY ONLINE",
         }
     }
 }
 
-/// All engineers mirrored from the SpacetimeDB `engineer` table.
-#[derive(Resource, Default, Debug)]
-pub struct RailBoard {
-    pub rows: HashMap<Identity, Engineer>,
+/// Reducer failures collected from SDK callbacks on the network thread and
+/// drained on the main thread.
+#[derive(Resource, Clone, Default, Debug)]
+pub struct ReducerFeedback {
+    errors: Arc<Mutex<Vec<String>>>,
 }
 
-impl RailBoard {
-    fn sorted(&self) -> Vec<&Engineer> {
-        let mut rows: Vec<&Engineer> = self.rows.values().collect();
+impl ReducerFeedback {
+    pub(super) fn push_error(&self, message: String) {
+        if let Ok(mut errors) = self.errors.lock() {
+            errors.push(message);
+        }
+    }
+
+    pub fn drain_errors(&self) -> Vec<String> {
+        self.errors
+            .lock()
+            .map(|mut errors| std::mem::take(&mut *errors))
+            .unwrap_or_default()
+    }
+}
+
+/// All lobbies and member rows mirrored from SpacetimeDB.
+#[derive(Resource, Default, Debug)]
+pub struct LobbyBoard {
+    pub lobbies: HashMap<String, Lobby>,
+    pub members: HashMap<Identity, Member>,
+}
+
+impl LobbyBoard {
+    /// Lobbies furthest down the line first, then by name.
+    pub fn sorted_lobbies(&self) -> Vec<&Lobby> {
+        let mut rows: Vec<&Lobby> = self.lobbies.values().collect();
         rows.sort_by(|a, b| {
             b.distance
                 .total_cmp(&a.distance)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        rows
+    }
+
+    /// Members of one lobby, biggest shovel contribution first.
+    pub fn members_of(&self, code: &str) -> Vec<&Member> {
+        let mut rows: Vec<&Member> = self
+            .members
+            .values()
+            .filter(|member| member.lobby_code == code)
+            .collect();
+        rows.sort_by(|a, b| {
+            b.shovels
+                .cmp(&a.shovels)
                 .then_with(|| a.callsign.cmp(&b.callsign))
         });
         rows
     }
 
-    /// The longest journeys first, capped at `limit`.
-    pub fn top(&self, limit: usize) -> Vec<&Engineer> {
-        let mut rows = self.sorted();
-        rows.truncate(limit);
-        rows
-    }
-
-    /// Zero-based rank and row for one engineer, if they are on the board.
-    pub fn rank_of(&self, identity: &Identity) -> Option<(usize, &Engineer)> {
-        let rows = self.sorted();
-        rows.iter()
-            .position(|row| row.identity == *identity)
-            .map(|index| (index, rows[index]))
+    pub fn member_count(&self, code: &str) -> usize {
+        self.members
+            .values()
+            .filter(|member| member.lobby_code == code)
+            .count()
     }
 }

@@ -11,3 +11,4 @@ crate-type = ["cdylib"]
 [dependencies]
 spacetimedb = "=2.18.0"
 log = "0.4"
+cleveland-steamer-sim = { path = "../sim" }

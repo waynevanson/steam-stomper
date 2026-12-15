@@ -30,6 +30,38 @@ pub(super) enum HudText {
     Toast,
 }
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LobbyField {
+    Name,
+    Code,
+}
+
+#[derive(Component)]
+pub(super) struct LobbyOverlay;
+
+#[derive(Component, Clone, Copy)]
+pub(super) enum LobbyText {
+    Input(LobbyField),
+    Status,
+    RowName(usize),
+    RowMeta(usize),
+}
+
+#[derive(Component)]
+pub(super) struct LobbyRow(pub(super) usize);
+
+#[derive(Component)]
+pub(super) struct LeaveLobbyButton;
+
+#[derive(Component, Clone, Copy)]
+pub(super) enum LobbyButton {
+    Create,
+    JoinCode,
+    JoinRow(usize),
+    Leave,
+    Focus(LobbyField),
+}
+
 #[derive(Component)]
 pub(super) struct FurnaceButton;
 

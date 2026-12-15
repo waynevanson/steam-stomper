@@ -1890,6 +1890,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_stdb",
+ "cleveland-steamer-sim",
  "serde",
  "serde_json",
  "spacetimedb-sdk",
@@ -1899,8 +1900,17 @@ dependencies = [
 name = "cleveland-steamer-server"
 version = "0.1.0"
 dependencies = [
+ "cleveland-steamer-sim",
  "log",
  "spacetimedb",
+]
+
+[[package]]
+name = "cleveland-steamer-sim"
+version = "0.1.0"
+dependencies = [
+ "bevy_ecs",
+ "serde",
 ]
 
 [[package]]

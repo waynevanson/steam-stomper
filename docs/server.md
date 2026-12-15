@@ -1,59 +1,92 @@
 # SpacetimeDB module
 
-The module in `server/` stores each engineer's endless run and exposes it as
-the public rail board. Clients simulate locally and push snapshots; the module
-sanitises the values and keeps one row per identity.
+The module in `server/` implements server-authoritative co-op lobbies. A lobby
+is one shared train; the module owns its simulation and clamps all values.
+Clients subscribe to the public lobby and member tables, send shovel and
+upgrade intents, and mirror the resulting snapshots. There are no permissions
+yet: any client can list, create, join, or leave lobbies.
+
+The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
+the client and module run the same code.
 
 ## Tables
 
-### `engineer` (public)
+### `lobby` (public)
 
-One row per SpacetimeDB identity.
+One row per shared train, keyed by its join code.
 
 | Column            | Type        | Meaning                                     |
 | ----------------- | ----------- | ------------------------------------------- |
-| `identity`        | `Identity`  | Primary key; the connected engineer         |
-| `callsign`        | `String`    | Sanitised display name, up to 16 characters |
+| `code`            | `String`    | Primary key; five-character join code       |
+| `name`            | `String`    | Sanitised display name, up to 24 characters |
+| `host`            | `Identity`  | Creator (informational; not enforced)       |
+| `created_at`      | `Timestamp` | Creation time                               |
+| `updated_at`      | `Timestamp` | Last simulation advance                     |
 | `distance`        | `f64`       | Total metres travelled (never resets)       |
 | `coal`            | `f64`       | Unburnt coal currently in the firebox       |
 | `fare`            | `f64`       | Unspent fare                                |
-| `shovels`         | `u64`       | Total shovels thrown into the firebox       |
+| `shovels`         | `u64`       | Total shovels thrown by all crew            |
 | `shovel_level`    | `u32`       | Bigger Shovel level                         |
 | `fire_level`      | `u32`       | Hotter Fire level                           |
 | `wheel_level`     | `u32`       | Greased Wheels level                        |
 | `stoker_level`    | `u32`       | Mechanical Stoker level                     |
 | `conductor_level` | `u32`       | Fare Conductor level                        |
-| `updated_at`      | `Timestamp` | Last accepted snapshot                      |
+
+### `member` (public)
+
+One row per SpacetimeDB identity currently in a lobby.
+
+| Column       | Type        | Meaning                                     |
+| ------------ | ----------- | ------------------------------------------- |
+| `identity`   | `Identity`  | Primary key; the connected engineer         |
+| `callsign`   | `String`    | Sanitised display name, up to 16 characters |
+| `lobby_code` | `String`    | Lobby the player belongs to                 |
+| `shovels`    | `u64`       | Personal shovels thrown in this lobby       |
+| `joined_at`  | `Timestamp` | When the player joined the current lobby    |
 
 ## Reducers
 
-### `sync_engineer`
+- `create_lobby(name, callsign) -> Result<(), String>` — creates a lobby with a
+  unique generated code, inserts the caller's member row, and returns.
+- `join_lobby(code, callsign) -> Result<(), String>` — joins an existing lobby
+  by code (case-insensitive). Errors if the code is unknown. Switching lobbies
+  resets personal shovels; rejoining the same lobby keeps them.
+- `leave_lobby() -> Result<(), String>` — removes the caller's member row and
+  deletes the lobby when the last member leaves.
+- `shovel() -> Result<(), String>` — advances the caller's lobby to the current
+  timestamp, shovels once, updates the lobby and the member's shovel count.
+- `buy_upgrade(upgrade: u8) -> Result<(), String>` — buys upgrade index `0..=4`
+  after advancing the lobby. Errors if the lobby cannot afford it.
+- `tick_lobby() -> Result<(), String>` — advances the caller's lobby to the
+  current timestamp and broadcasts the updated row.
 
-Creates or updates the caller's row. The client passes its full run:
+Every reducer that touches a lobby first catches it up from `updated_at` in
+fixed simulation substeps (capped at five minutes of absence per call), so the
+fire and automatic stoker run without a dedicated scheduled reducer. The
+client calls `tick_lobby` about once a second while playing so other members
+see movement promptly.
 
-```text
-sync_engineer(
-    callsign, distance, coal, fare, shovels,
-    shovel_level, fire_level, wheel_level, stoker_level, conductor_level,
-)
-```
-
-The reducer clamps amounts to finite, non-negative values, caps upgrade levels
-at 100,000, and reduces callsigns to ASCII letters, digits, spaces, `_`, and `-`
-(defaulting to `ENGINEER`). It is intentionally last-write-wins: the client owns
-the single-player simulation and this module is the shared save and rail board.
+The module clamps amounts to finite, non-negative values, caps upgrade levels
+at 100,000, reduces callsigns and lobby names to ASCII letters, digits, spaces,
+`_`, and `-` (defaulting to `ENGINEER` and `ENDLESS LINE`), and normalises join
+codes to uppercase ASCII alphanumerics.
 
 ## Client flow
 
 1. Connect to `CLEVELAND_STEAMER_URI` (default `http://127.0.0.1:3000`) with
    database `CLEVELAND_STEAMER_DB` (default `cleveland-steamer`) and the token
    from the local save, if any.
-2. Subscribe to `SELECT * FROM engineer` so all rows feed the Rail Board.
-3. After the subscription applies, compare the caller's row with the local run.
-   If the server row has travelled further, adopt it; otherwise keep the local
-   run and mark it for sync.
-4. Push `sync_engineer` at most once per second and immediately after buying an
-   upgrade. `CLEVELAND_STEAMER_OFFLINE=1` skips all of the above.
+2. Subscribe to `SELECT * FROM lobby` and `SELECT * FROM member`.
+3. Seed the local lobby board from the subscribed tables. If the caller's
+   member row exists, enter that lobby and load its snapshot.
+4. In the depot browser: create a lobby, enter a join code, or click an existing
+   lobby row. While in a lobby, the crew board lists members ranked by personal
+   shovels and a `LEAVE LOBBY` button returns to the browser.
+5. Shovel and upgrade actions apply locally for prediction and invoke the
+   matching reducer; reducer errors are surfaced as a toast. Each authoritative
+   `lobby` row update replaces the displayed `GameState`.
+6. Call `tick_lobby` once a second while in a lobby.
+   `CLEVELAND_STEAMER_OFFLINE=1` skips all of the above for local solo play.
 
 ## Local development
 
@@ -67,11 +100,13 @@ spacetime publish --server http://127.0.0.1:3000 \
   --yes cleveland-steamer
 ```
 
-Check the rows while the client is running:
+Inspect lobbies and members while the client is running:
 
 ```sh
 spacetime sql --server http://127.0.0.1:3000 cleveland-steamer \
-  "SELECT callsign, distance, fare, shovels FROM engineer"
+  "SELECT code, name, distance, fare, shovels FROM lobby"
+spacetime sql --server http://127.0.0.1:3000 cleveland-steamer \
+  "SELECT callsign, lobby_code, shovels FROM member"
 ```
 
 Regenerate the Rust client bindings after changing the module:
@@ -85,6 +120,6 @@ spacetime generate --lang rust \
 
 `devenv up` runs the node, a watched `server` process that publishes the module
 and applies changed client bindings, and a watched `client` process running
-`cargo run -p cleveland-steamer`. Saving server code republishes and updates
-bindings (with schema-conflict replacement); saving client code rebuilds and
-restarts the game.
+`cargo run -p cleveland-steamer`. Saving server or `sim/` code republishes and
+updates bindings (with schema-conflict replacement); saving client or `sim/`
+code rebuilds and restarts the game.

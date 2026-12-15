@@ -2,21 +2,23 @@
 
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
-use bevy::ui::Pressed;
+use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
 
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, GameState, UpgradeKind,
 };
-use crate::net::{NetState, NetStatus, RailBoard, LEADERBOARD_ROWS};
+use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, NetStatusDot, SmokePuff,
+    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, LeaveLobbyButton,
+    LobbyButton, LobbyField, LobbyOverlay, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
     StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
-use super::resources::{ShovelFx, Toast};
+use super::resources::{LobbyUi, ShovelFx, Toast};
 use super::style::*;
+use super::MAX_LOBBY_ROWS;
 
 // ---------------------------------------------------------------------------
 // Input and observers
@@ -25,30 +27,62 @@ use super::style::*;
 const HOLD_SHOVEL_INTERVAL: f32 = 0.12;
 const COAL_TOSS_FLIGHT: f32 = 0.36;
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
     upgrade_buttons: Query<&UpgradeButton>,
+    state: Res<NetState>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
-    mut net: ResMut<NetState>,
+    conn: Option<Res<StdbConn>>,
+    feedback: Res<ReducerFeedback>,
 ) {
+    if !state.can_play() {
+        return;
+    }
     if furnace_buttons.contains(activate.entity) {
         let amount = game.shovel();
         fx.trigger(amount);
+        if state.in_lobby() {
+            if let Some(conn) = conn.as_deref() {
+                crate::net::shovel(conn, &feedback);
+            }
+        }
     } else if let Ok(upgrade) = upgrade_buttons.get(activate.entity) {
-        try_purchase(upgrade.0, &mut game, &mut toast, &mut net);
+        try_purchase(
+            upgrade.0,
+            &mut game,
+            &mut toast,
+            &state,
+            conn.as_deref(),
+            &feedback,
+        );
     }
 }
 
-fn try_purchase(kind: UpgradeKind, game: &mut GameState, toast: &mut Toast, net: &mut NetState) {
+fn try_purchase(
+    kind: UpgradeKind,
+    game: &mut GameState,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    if !state.can_play() {
+        return;
+    }
     if game.buy_upgrade(kind) {
         toast.show(
             format!("{} is now level {}", kind.name(), game.level(kind)),
             true,
         );
-        net.force_sync = true;
+        if state.in_lobby() {
+            if let Some(conn) = conn {
+                crate::net::buy_upgrade(conn, feedback, kind);
+            }
+        }
     } else {
         let shortfall = (game.upgrade_cost(kind) - game.fare).ceil().max(0.0);
         toast.show(
@@ -62,30 +96,46 @@ fn try_purchase(kind: UpgradeKind, game: &mut GameState, toast: &mut Toast, net:
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     mut hold: Local<f32>,
+    state: Res<NetState>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
-    mut net: ResMut<NetState>,
+    conn: Option<Res<StdbConn>>,
+    feedback: Res<ReducerFeedback>,
 ) {
-    let mut shovelled = None;
+    if !state.can_play() {
+        *hold = 0.0;
+        return;
+    }
+    let mut shovels = 0u32;
     if keys.just_pressed(KeyCode::Space) {
-        shovelled = Some(game.shovel());
+        game.shovel();
+        shovels = 1;
         *hold = 0.0;
     } else if keys.pressed(KeyCode::Space) {
         *hold += time.delta_secs();
         while *hold >= HOLD_SHOVEL_INTERVAL {
             *hold -= HOLD_SHOVEL_INTERVAL;
-            shovelled = Some(game.shovel());
+            game.shovel();
+            shovels += 1;
         }
     } else {
         *hold = 0.0;
     }
-    if let Some(amount) = shovelled {
-        fx.trigger(amount);
+    if shovels > 0 {
+        fx.trigger(game.shovel_amount() * f64::from(shovels));
+        if state.in_lobby() {
+            if let Some(conn) = conn.as_deref() {
+                for _ in 0..shovels {
+                    crate::net::shovel(conn, &feedback);
+                }
+            }
+        }
     }
 
     const SHORTCUTS: [(KeyCode, UpgradeKind); 10] = [
@@ -102,7 +152,14 @@ pub(super) fn keyboard_input(
     ];
     for (key, kind) in SHORTCUTS {
         if keys.just_pressed(key) {
-            try_purchase(kind, &mut game, &mut toast, &mut net);
+            try_purchase(
+                kind,
+                &mut game,
+                &mut toast,
+                &state,
+                conn.as_deref(),
+                &feedback,
+            );
         }
     }
 }
@@ -113,11 +170,353 @@ pub(super) fn quit_on_escape(keys: Res<ButtonInput<KeyCode>>, mut exit: MessageW
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+pub(super) fn on_lobby_activate(
+    activate: On<Activate>,
+    buttons: Query<&LobbyButton>,
+    mut ui: ResMut<LobbyUi>,
+    state: Res<NetState>,
+    save: Res<SaveState>,
+    board: Res<LobbyBoard>,
+    conn: Option<Res<StdbConn>>,
+    feedback: Res<ReducerFeedback>,
+) {
+    let Ok(button) = buttons.get(activate.entity) else {
+        return;
+    };
+    match *button {
+        LobbyButton::Focus(field) => {
+            ui.focus = Some(field);
+        }
+        LobbyButton::Leave => {
+            if !state.in_lobby() {
+                return;
+            }
+            if let Some(conn) = conn.as_deref() {
+                crate::net::leave_lobby(conn, &feedback);
+            }
+        }
+        LobbyButton::Create => {
+            if !state.show_lobby_browser() {
+                return;
+            }
+            if let Some(conn) = conn.as_deref() {
+                crate::net::create_lobby(conn, &feedback, ui.name.clone(), save.callsign.clone());
+            }
+        }
+        LobbyButton::JoinCode => {
+            if !state.show_lobby_browser() {
+                return;
+            }
+            if let Some(conn) = conn.as_deref() {
+                crate::net::join_lobby(
+                    conn,
+                    &feedback,
+                    ui.join_code.clone(),
+                    save.callsign.clone(),
+                );
+            }
+        }
+        LobbyButton::JoinRow(index) => {
+            if !state.show_lobby_browser() {
+                return;
+            }
+            if let Some(lobby) = board.sorted_lobbies().get(index) {
+                if let Some(conn) = conn.as_deref() {
+                    crate::net::join_lobby(
+                        conn,
+                        &feedback,
+                        lobby.code.clone(),
+                        save.callsign.clone(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+const TEXT_KEYS: &[(KeyCode, char)] = &[
+    (KeyCode::KeyA, 'A'),
+    (KeyCode::KeyB, 'B'),
+    (KeyCode::KeyC, 'C'),
+    (KeyCode::KeyD, 'D'),
+    (KeyCode::KeyE, 'E'),
+    (KeyCode::KeyF, 'F'),
+    (KeyCode::KeyG, 'G'),
+    (KeyCode::KeyH, 'H'),
+    (KeyCode::KeyI, 'I'),
+    (KeyCode::KeyJ, 'J'),
+    (KeyCode::KeyK, 'K'),
+    (KeyCode::KeyL, 'L'),
+    (KeyCode::KeyM, 'M'),
+    (KeyCode::KeyN, 'N'),
+    (KeyCode::KeyO, 'O'),
+    (KeyCode::KeyP, 'P'),
+    (KeyCode::KeyQ, 'Q'),
+    (KeyCode::KeyR, 'R'),
+    (KeyCode::KeyS, 'S'),
+    (KeyCode::KeyT, 'T'),
+    (KeyCode::KeyU, 'U'),
+    (KeyCode::KeyV, 'V'),
+    (KeyCode::KeyW, 'W'),
+    (KeyCode::KeyX, 'X'),
+    (KeyCode::KeyY, 'Y'),
+    (KeyCode::KeyZ, 'Z'),
+    (KeyCode::Digit0, '0'),
+    (KeyCode::Digit1, '1'),
+    (KeyCode::Digit2, '2'),
+    (KeyCode::Digit3, '3'),
+    (KeyCode::Digit4, '4'),
+    (KeyCode::Digit5, '5'),
+    (KeyCode::Digit6, '6'),
+    (KeyCode::Digit7, '7'),
+    (KeyCode::Digit8, '8'),
+    (KeyCode::Digit9, '9'),
+    (KeyCode::Numpad0, '0'),
+    (KeyCode::Numpad1, '1'),
+    (KeyCode::Numpad2, '2'),
+    (KeyCode::Numpad3, '3'),
+    (KeyCode::Numpad4, '4'),
+    (KeyCode::Numpad5, '5'),
+    (KeyCode::Numpad6, '6'),
+    (KeyCode::Numpad7, '7'),
+    (KeyCode::Numpad8, '8'),
+    (KeyCode::Numpad9, '9'),
+    (KeyCode::Space, ' '),
+    (KeyCode::Minus, '-'),
+];
+
+pub(super) fn lobby_keyboard(
+    keys: Res<ButtonInput<KeyCode>>,
+    state: Res<NetState>,
+    mut ui: ResMut<LobbyUi>,
+    save: Res<SaveState>,
+    conn: Option<Res<StdbConn>>,
+    feedback: Res<ReducerFeedback>,
+) {
+    if !state.show_lobby_browser() {
+        return;
+    }
+    let Some(field) = ui.focus else {
+        return;
+    };
+
+    if keys.just_pressed(KeyCode::Backspace) {
+        match field {
+            LobbyField::Name => {
+                ui.name.pop();
+            }
+            LobbyField::Code => {
+                ui.join_code.pop();
+            }
+        }
+    }
+    if keys.just_pressed(KeyCode::Enter) {
+        if let Some(conn) = conn.as_deref() {
+            match field {
+                LobbyField::Name => crate::net::create_lobby(
+                    conn,
+                    &feedback,
+                    ui.name.clone(),
+                    save.callsign.clone(),
+                ),
+                LobbyField::Code => crate::net::join_lobby(
+                    conn,
+                    &feedback,
+                    ui.join_code.clone(),
+                    save.callsign.clone(),
+                ),
+            }
+        }
+    }
+    for &(key, ch) in TEXT_KEYS {
+        if !keys.just_pressed(key) {
+            continue;
+        }
+        if field == LobbyField::Code && !ch.is_ascii_alphanumeric() {
+            continue;
+        }
+        let (value, max_len) = match field {
+            LobbyField::Name => (&mut ui.name, 24),
+            LobbyField::Code => (&mut ui.join_code, 8),
+        };
+        if value.chars().count() < max_len {
+            value.push(ch);
+        }
+    }
+}
+
+pub(super) fn show_feedback(feedback: Res<ReducerFeedback>, mut toast: ResMut<Toast>) {
+    for message in feedback.drain_errors() {
+        toast.show(message, false);
+    }
+}
+
+type LobbyOverlayQuery<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut Node,
+    (
+        With<LobbyOverlay>,
+        Without<LobbyRow>,
+        Without<LeaveLobbyButton>,
+    ),
+>;
+
+type LeaveLobbyButtonQuery<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut Node,
+    (
+        With<LeaveLobbyButton>,
+        Without<LobbyOverlay>,
+        Without<LobbyRow>,
+    ),
+>;
+
+type LobbyRowQuery<'w, 's> = Query<
+    'w,
+    's,
+    (&'static LobbyRow, &'static mut Node),
+    (Without<LobbyOverlay>, Without<LeaveLobbyButton>),
+>;
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn update_lobby_ui(
+    state: Res<NetState>,
+    board: Res<LobbyBoard>,
+    ui: Res<LobbyUi>,
+    toast: Res<Toast>,
+    mut overlays: LobbyOverlayQuery,
+    mut leave_buttons: LeaveLobbyButtonQuery,
+    mut rows: LobbyRowQuery,
+    mut texts: Query<(&LobbyText, &mut Text, &mut TextColor)>,
+) {
+    let show_browser = state.show_lobby_browser();
+    for mut node in &mut overlays {
+        set_display(
+            &mut node,
+            if show_browser {
+                Display::Flex
+            } else {
+                Display::None
+            },
+        );
+    }
+    let show_leave = state.in_lobby();
+    for mut node in &mut leave_buttons {
+        set_display(
+            &mut node,
+            if show_leave {
+                Display::Flex
+            } else {
+                Display::None
+            },
+        );
+    }
+
+    let lobbies = board.sorted_lobbies();
+    for (row, mut node) in &mut rows {
+        let visible = show_browser && row.0 < lobbies.len() && row.0 < MAX_LOBBY_ROWS;
+        set_display(
+            &mut node,
+            if visible {
+                Display::Flex
+            } else {
+                Display::None
+            },
+        );
+    }
+
+    for (label, mut text, mut color) in &mut texts {
+        match *label {
+            LobbyText::Input(field) => {
+                let (value, placeholder, focused) = match field {
+                    LobbyField::Name => (
+                        &ui.name,
+                        "LOBBY NAME (OPTIONAL)",
+                        ui.focus == Some(LobbyField::Name),
+                    ),
+                    LobbyField::Code => (
+                        &ui.join_code,
+                        "JOIN CODE",
+                        ui.focus == Some(LobbyField::Code),
+                    ),
+                };
+                let shown = if value.is_empty() {
+                    placeholder.to_string()
+                } else if focused {
+                    format!("{value}_")
+                } else {
+                    value.clone()
+                };
+                set_text(&mut text, shown);
+                set_color(
+                    &mut color,
+                    if value.is_empty() && !focused {
+                        DIM
+                    } else {
+                        INK
+                    },
+                );
+            }
+            LobbyText::Status => {
+                if toast.timer > 0.0 {
+                    set_text(&mut text, toast.message.clone());
+                    set_color(&mut color, if toast.ok { GREEN } else { RED });
+                } else {
+                    let message = match state.status {
+                        NetStatus::Connecting => "Connecting to the depot...".to_string(),
+                        NetStatus::Retrying => "Server offline - retrying...".to_string(),
+                        NetStatus::Online => {
+                            "Choose an existing game or create a new one.".to_string()
+                        }
+                        NetStatus::Offline => "Playing offline solo.".to_string(),
+                    };
+                    set_text(&mut text, message);
+                    set_color(&mut color, MUTED);
+                }
+            }
+            LobbyText::RowName(index) => {
+                if let Some(lobby) = lobbies.get(index) {
+                    set_text(
+                        &mut text,
+                        format!("{}  ·  {}", lobby.name.to_uppercase(), lobby.code),
+                    );
+                    set_color(&mut color, INK);
+                } else {
+                    set_text(&mut text, "");
+                    set_color(&mut color, DIM);
+                }
+            }
+            LobbyText::RowMeta(index) => {
+                if let Some(lobby) = lobbies.get(index) {
+                    set_text(
+                        &mut text,
+                        format!(
+                            "{} · {} crew",
+                            format_distance(lobby.distance),
+                            board.member_count(&lobby.code)
+                        ),
+                    );
+                    set_color(&mut color, MUTED);
+                } else {
+                    set_text(&mut text, "");
+                    set_color(&mut color, DIM);
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Simulation and animation systems
 // ---------------------------------------------------------------------------
 
-pub(super) fn simulate(time: Res<Time>, mut game: ResMut<GameState>) {
+pub(super) fn simulate(time: Res<Time>, state: Res<NetState>, mut game: ResMut<GameState>) {
+    if !state.can_play() {
+        return;
+    }
     if game.is_burning() || game.auto_stoker() > 0.0 {
         let dt = time.delta_secs_f64();
         game.tick(dt);
@@ -466,7 +865,7 @@ pub(super) fn animate_scene(
 pub(super) fn update_hud(
     game: Res<GameState>,
     net: Res<NetState>,
-    board: Res<RailBoard>,
+    board: Res<LobbyBoard>,
     save: Res<SaveState>,
     fx: Res<ShovelFx>,
     toast: Res<Toast>,
@@ -474,9 +873,17 @@ pub(super) fn update_hud(
     mut status_dots: Query<&mut BackgroundColor, With<NetStatusDot>>,
     mut station_bars: Query<&mut Node, With<StationBarFill>>,
 ) {
-    let top = board.top(LEADERBOARD_ROWS);
+    let crew = net
+        .current_lobby
+        .as_deref()
+        .map(|code| board.members_of(code))
+        .unwrap_or_default();
     let identity = net.identity;
-    let own_rank = identity.as_ref().and_then(|id| board.rank_of(id));
+    let own_rank = identity.and_then(|id| {
+        crew.iter()
+            .position(|member| member.identity == id)
+            .map(|rank| (rank, crew[rank]))
+    });
 
     for (hud, mut text, mut color) in &mut texts {
         match *hud {
@@ -567,23 +974,29 @@ pub(super) fn update_hud(
             }
             HudText::BoardSummary => {
                 let summary = match net.status {
-                    NetStatus::Offline => "Local run - not on the board".to_string(),
+                    NetStatus::Offline => "Local run - playing solo".to_string(),
                     NetStatus::Connecting => "Connecting to the depot...".to_string(),
-                    NetStatus::Retrying => "Server offline - playing locally".to_string(),
-                    NetStatus::Online if net.merged => {
-                        format!("{} engineers on the line", board.rows.len())
-                    }
-                    NetStatus::Online => "Syncing...".to_string(),
+                    NetStatus::Retrying => "Server offline - retrying".to_string(),
+                    NetStatus::Online => match net
+                        .current_lobby
+                        .as_deref()
+                        .and_then(|code| board.lobbies.get(code))
+                    {
+                        Some(lobby) => {
+                            format!("{}  ·  {}", lobby.name.to_uppercase(), lobby.code)
+                        }
+                        None => "Choose a lobby to play".to_string(),
+                    },
                 };
                 set_text(&mut text, summary);
                 set_color(&mut color, MUTED);
             }
             HudText::LeaderName(index) => {
-                if let Some(row) = top.get(index) {
-                    let own = identity.is_some_and(|id| id == row.identity);
+                if let Some(member) = crew.get(index) {
+                    let own = identity.is_some_and(|id| id == member.identity);
                     set_text(
                         &mut text,
-                        format!("{}. {}", index + 1, row.callsign.to_uppercase()),
+                        format!("{}. {}", index + 1, member.callsign.to_uppercase()),
                     );
                     set_color(&mut color, if own { GOLD } else { INK });
                 } else {
@@ -592,9 +1005,12 @@ pub(super) fn update_hud(
                 }
             }
             HudText::LeaderDistance(index) => {
-                if let Some(row) = top.get(index) {
-                    let own = identity.is_some_and(|id| id == row.identity);
-                    set_text(&mut text, format_distance(row.distance));
+                if let Some(member) = crew.get(index) {
+                    let own = identity.is_some_and(|id| id == member.identity);
+                    set_text(
+                        &mut text,
+                        format!("{} shovels", group_thousands(member.shovels)),
+                    );
                     set_color(&mut color, if own { GOLD } else { MUTED });
                 } else {
                     set_text(&mut text, "");
@@ -602,26 +1018,31 @@ pub(super) fn update_hud(
                 }
             }
             HudText::LeaderSelf => match own_rank {
-                Some((rank, row)) => {
+                Some((rank, member)) => {
                     set_text(
                         &mut text,
-                        format!("You: #{} - {}", rank + 1, format_distance(row.distance)),
+                        format!(
+                            "You: #{} - {} shovels",
+                            rank + 1,
+                            group_thousands(member.shovels)
+                        ),
                     );
                     set_color(&mut color, GOLD);
                 }
-                None if net.syncing() => {
+                None if net.in_lobby() => {
+                    set_text(&mut text, "You: unranked");
+                    set_color(&mut color, GOLD);
+                }
+                None if net.is_offline() => {
                     set_text(
                         &mut text,
-                        format!("You: not synced yet - {}", format_distance(game.distance)),
+                        format!("You: {} (solo)", format_distance(game.distance)),
                     );
-                    set_color(&mut color, MUTED);
+                    set_color(&mut color, GOLD);
                 }
                 None => {
-                    set_text(
-                        &mut text,
-                        format!("You: {} (local)", format_distance(game.distance)),
-                    );
-                    set_color(&mut color, GOLD);
+                    set_text(&mut text, "Join a lobby to get shovelling");
+                    set_color(&mut color, MUTED);
                 }
             },
             HudText::UpgradeLevel(kind) => {
@@ -665,10 +1086,16 @@ pub(super) fn update_hud(
 
 fn net_color(net: &NetState) -> Color {
     match net.status {
-        NetStatus::Online if net.merged => GREEN,
-        NetStatus::Online | NetStatus::Connecting => GOLD,
+        NetStatus::Online => GREEN,
+        NetStatus::Connecting => GOLD,
         NetStatus::Retrying => RED,
         NetStatus::Offline => DIM,
+    }
+}
+
+fn set_display(node: &mut Node, value: Display) {
+    if node.display != value {
+        node.display = value;
     }
 }
 

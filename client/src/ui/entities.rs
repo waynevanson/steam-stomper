@@ -3,13 +3,15 @@
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
+use bevy::ui::Display;
 use bevy::ui_widgets::{ActivateOnPress, Button};
 
 use crate::game::ALL_UPGRADES;
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, NetStatusDot, SmokePuff,
+    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, LeaveLobbyButton,
+    LobbyButton, LobbyField, LobbyOverlay, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
     StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::Fonts;
@@ -124,6 +126,8 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
                 });
                 spawn_footer(page, &fonts);
             });
+
+            spawn_lobby_overlay(root, &fonts);
         });
 }
 
@@ -794,7 +798,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     paper_style(),
                 ))
                 .with_children(|card| {
-                    card.spawn(heading_label("RAIL BOARD", fonts, EMBER, 11.5));
+                    card.spawn(heading_label("CREW BOARD", fonts, EMBER, 11.5));
                     spawn_ornament_rule(card, CARD_INNER);
                     card.spawn((
                         Text::new("Connecting to the depot..."),
@@ -853,6 +857,43 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         TextColor(GOLD),
                         HudText::LeaderSelf,
                     ));
+
+                    card.spawn((
+                        Button,
+                        ActivateOnPress,
+                        Hovered::default(),
+                        LobbyButton::Leave,
+                        LeaveLobbyButton,
+                        Node {
+                            display: Display::None,
+                            width: percent(100.0),
+                            height: px(28.0),
+                            margin: UiRect {
+                                top: px(4.0),
+                                ..default()
+                            },
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::Center,
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(2.0)),
+                            ..default()
+                        },
+                        BackgroundColor(PANEL_DIM),
+                        BorderColor::all(CARD_BORDER),
+                    ))
+                    .with_children(|button| {
+                        button.spawn((
+                            Text::new("LEAVE LOBBY"),
+                            TextFont {
+                                font: fonts.heading.clone().into(),
+                                font_size: FontSize::Px(9.5),
+                                weight: FontWeight::BOLD,
+                                ..default()
+                            },
+                            TextColor(EMBER),
+                            LetterSpacing::Px(1.4),
+                        ));
+                    });
                 });
         });
 }
@@ -1573,6 +1614,250 @@ fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
                     ..default()
                 },
                 BackgroundColor(color),
+            ));
+        });
+}
+
+fn spawn_lobby_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    root.spawn((
+        Node {
+            display: Display::None,
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
+            width: percent(100.0),
+            height: percent(100.0),
+            padding: UiRect::all(px(20.0)),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.02, 0.03, 0.025, 0.72)),
+        LobbyOverlay,
+    ))
+    .with_children(|overlay| {
+        overlay
+            .spawn((
+                Node {
+                    width: px(640.0),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::all(px(18.0)),
+                    row_gap: px(8.0),
+                    border: UiRect::all(px(2.0)),
+                    border_radius: BorderRadius::all(px(4.0)),
+                    ..default()
+                },
+                paper_style(),
+            ))
+            .with_children(|card| {
+                card.spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn(heading_label("THE DEPOT", fonts, EMBER, 14.0));
+                    row.spawn((
+                        Text::new("All aboard - pick a train or start your own"),
+                        TextFont {
+                            font: fonts.italic.clone().into(),
+                            font_size: FontSize::Px(11.5),
+                            ..default()
+                        },
+                        TextColor(MUTED),
+                    ));
+                });
+
+                card.spawn((
+                    Text::new("Choose an existing game or create a new one."),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(12.0),
+                        ..default()
+                    },
+                    TextColor(MUTED),
+                    LobbyText::Status,
+                ));
+
+                spawn_ornament_rule(card, CARD_INNER);
+
+                card.spawn(heading_label("NEW GAME", fonts, MUTED, 9.0));
+                card.spawn(Node {
+                    width: percent(100.0),
+                    column_gap: px(8.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    spawn_lobby_field(row, fonts, LobbyField::Name, "LOBBY NAME (OPTIONAL)");
+                    spawn_lobby_button(row, fonts, "CREATE NEW GAME", LobbyButton::Create);
+                });
+
+                card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 9.0));
+                card.spawn(Node {
+                    width: percent(100.0),
+                    column_gap: px(8.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    spawn_lobby_field(row, fonts, LobbyField::Code, "JOIN CODE");
+                    spawn_lobby_button(row, fonts, "JOIN BY CODE", LobbyButton::JoinCode);
+                });
+
+                spawn_ornament_rule(card, CARD_INNER);
+
+                card.spawn(heading_label(
+                    "LOBBY BOARD - CLICK TO JOIN",
+                    fonts,
+                    MUTED,
+                    9.0,
+                ));
+                for index in 0..super::MAX_LOBBY_ROWS {
+                    card.spawn((
+                        Button,
+                        ActivateOnPress,
+                        Hovered::default(),
+                        LobbyButton::JoinRow(index),
+                        LobbyRow(index),
+                        Node {
+                            display: Display::None,
+                            width: percent(100.0),
+                            height: px(34.0),
+                            padding: UiRect {
+                                left: px(10.0),
+                                right: px(10.0),
+                                top: px(0.0),
+                                bottom: px(0.0),
+                            },
+                            align_items: AlignItems::Center,
+                            justify_content: JustifyContent::SpaceBetween,
+                            column_gap: px(8.0),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(2.0)),
+                            ..default()
+                        },
+                        BackgroundColor(PANEL_LIGHT),
+                        BorderColor::all(CARD_INNER),
+                    ))
+                    .with_children(|row| {
+                        row.spawn((
+                            Text::new(""),
+                            TextFont {
+                                font: fonts.bold.clone().into(),
+                                font_size: FontSize::Px(12.5),
+                                ..default()
+                            },
+                            TextColor(INK),
+                            LobbyText::RowName(index),
+                        ));
+                        row.spawn((
+                            Text::new(""),
+                            TextFont {
+                                font: fonts.body.clone().into(),
+                                font_size: FontSize::Px(11.5),
+                                ..default()
+                            },
+                            TextColor(MUTED),
+                            LobbyText::RowMeta(index),
+                        ));
+                    });
+                }
+
+                card.spawn((
+                    Text::new("Click a field and type to enter a name or code."),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(10.5),
+                        ..default()
+                    },
+                    TextColor(DIM),
+                ));
+            });
+    });
+}
+
+fn spawn_lobby_field(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    field: LobbyField,
+    placeholder: &str,
+) {
+    parent
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            LobbyButton::Focus(field),
+            Node {
+                flex_grow: 1.0,
+                height: px(34.0),
+                padding: UiRect {
+                    left: px(10.0),
+                    right: px(10.0),
+                    ..default()
+                },
+                align_items: AlignItems::Center,
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(PANEL_LIGHT),
+            BorderColor::all(CARD_INNER),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new(placeholder),
+                TextFont {
+                    font: fonts.bold.clone().into(),
+                    font_size: FontSize::Px(12.0),
+                    ..default()
+                },
+                TextColor(DIM),
+                LetterSpacing::Px(0.4),
+                LobbyText::Input(field),
+            ));
+        });
+}
+
+fn spawn_lobby_button(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    label: &str,
+    action: LobbyButton,
+) {
+    parent
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            action,
+            Node {
+                height: px(34.0),
+                padding: UiRect {
+                    left: px(14.0),
+                    right: px(14.0),
+                    ..default()
+                },
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(PANEL_DIM),
+            BorderColor::all(CARD_BORDER),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new(label),
+                TextFont {
+                    font: fonts.heading.clone().into(),
+                    font_size: FontSize::Px(9.5),
+                    weight: FontWeight::BOLD,
+                    ..default()
+                },
+                TextColor(EMBER),
+                LetterSpacing::Px(1.4),
             ));
         });
 }

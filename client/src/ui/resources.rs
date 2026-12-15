@@ -2,6 +2,8 @@
 
 use bevy::prelude::*;
 
+use super::components::LobbyField;
+
 const FEEDBACK_SECONDS: f32 = 0.55;
 const TOAST_SECONDS: f32 = 1.7;
 
@@ -44,6 +46,13 @@ impl ShovelFx {
         self.timer = (self.timer - dt).max(0.0);
         self.pulse = (self.pulse - dt * 5.0).max(0.0);
     }
+}
+
+#[derive(Resource, Default)]
+pub(super) struct LobbyUi {
+    pub(super) name: String,
+    pub(super) join_code: String,
+    pub(super) focus: Option<LobbyField>,
 }
 
 #[derive(Resource)]

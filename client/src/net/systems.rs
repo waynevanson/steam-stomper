@@ -2,15 +2,17 @@
 
 use bevy::prelude::*;
 use bevy_stdb::prelude::*;
-use spacetimedb_sdk::Identity;
+use spacetimedb_sdk::{Identity, Table};
 
-use crate::game::GameState;
+use crate::game::{game_from_lobby, GameState};
 use crate::module_bindings::{
-    engineerQueryTableAccess, sync_engineer as SyncEngineerExt, Engineer, EngineerTableAccess,
+    lobbyQueryTableAccess, memberQueryTableAccess, Lobby, LobbyTableAccess, Member,
+    MemberTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
 
-use super::resources::{NetState, NetStatus, RailBoard};
+use super::actions;
+use super::resources::{LobbyBoard, NetState, NetStatus};
 use super::{StdbCmds, StdbConn, StdbSubs, SubKey};
 
 pub(super) fn on_connected(
@@ -19,7 +21,7 @@ pub(super) fn on_connected(
     mut save: ResMut<SaveState>,
     mut subs: ResMut<StdbSubs>,
     mut cmds: StdbCmds<'_, '_>,
-    mut board: ResMut<RailBoard>,
+    mut board: ResMut<LobbyBoard>,
 ) {
     for message in connected.read() {
         info!(
@@ -28,15 +30,21 @@ pub(super) fn on_connected(
         );
         state.status = NetStatus::Connecting;
         state.identity = Some(message.identity);
-        state.merged = false;
-        board.rows.clear();
+        state.current_lobby = None;
+        board.lobbies.clear();
+        board.members.clear();
 
         if save.token.as_deref() != Some(message.access_token.as_str()) {
             save.token = Some(message.access_token.clone());
             save.dirty = true;
         }
+        if save.callsign == DEFAULT_CALLSIGN {
+            save.callsign = format!("ENG-{}", short_identity(&message.identity));
+            save.dirty = true;
+        }
         cmds.set_token(message.access_token.clone());
-        subs.subscribe_query(SubKey::Engineers, |q| q.from.engineer());
+        subs.subscribe_query(SubKey::Lobbies, |q| q.from.lobby());
+        subs.subscribe_query(SubKey::Members, |q| q.from.member());
     }
 }
 
@@ -46,58 +54,103 @@ pub(super) fn on_subscription_events(
     conn: Option<Res<StdbConn>>,
     mut state: ResMut<NetState>,
     mut game: ResMut<GameState>,
-    mut save: ResMut<SaveState>,
-    mut board: ResMut<RailBoard>,
+    mut board: ResMut<LobbyBoard>,
 ) {
     for message in errors.read() {
         error!("SpacetimeDB subscription failed: {}", message.err);
         state.status = NetStatus::Connecting;
-        state.merged = false;
     }
 
     for message in applied.read() {
-        if !message.is(&SubKey::Engineers) {
+        if !message.is(&SubKey::Lobbies) && !message.is(&SubKey::Members) {
             continue;
         }
         state.status = NetStatus::Online;
-        state.merged = true;
-        state.force_sync = true;
-
-        let Some(conn) = conn.as_deref() else {
-            continue;
-        };
-        let Some(identity) = conn.try_identity() else {
-            continue;
-        };
-
-        if let Some(row) = conn.db().engineer().identity().find(&identity) {
-            board.rows.insert(row.identity, row.clone());
-            if game.merge_from_server(&row) {
-                info!("adopted server progress: {:.0} m", row.distance);
-            }
-            if save.callsign == DEFAULT_CALLSIGN && row.callsign != DEFAULT_CALLSIGN {
-                save.callsign = row.callsign.clone();
-            }
+        if let Some(conn) = conn.as_deref() {
+            seed_from_cache(conn, &mut state, &mut board, &mut game);
         }
-
-        if save.callsign == DEFAULT_CALLSIGN {
-            save.callsign = format!("ENG-{}", short_identity(&identity));
-        }
-        save.dirty = true;
     }
 }
 
-pub(super) fn on_table_changes(
-    mut changes: ReadTableChangeMessage<Engineer>,
-    mut board: ResMut<RailBoard>,
+fn seed_from_cache(
+    conn: &StdbConn,
+    state: &mut NetState,
+    board: &mut LobbyBoard,
+    game: &mut GameState,
+) {
+    board.lobbies.clear();
+    for row in conn.db().lobby().iter() {
+        board.lobbies.insert(row.code.clone(), row);
+    }
+    board.members.clear();
+    for row in conn.db().member().iter() {
+        board.members.insert(row.identity, row);
+    }
+
+    let Some(identity) = state.identity else {
+        return;
+    };
+    state.current_lobby = board
+        .members
+        .get(&identity)
+        .map(|member| member.lobby_code.clone());
+    if let Some(code) = state.current_lobby.clone() {
+        if let Some(lobby) = board.lobbies.get(&code) {
+            *game = game_from_lobby(lobby);
+        }
+    }
+}
+
+pub(super) fn on_lobby_changes(
+    mut changes: ReadTableChangeMessage<Lobby>,
+    mut board: ResMut<LobbyBoard>,
+    net: Res<NetState>,
+    mut game: ResMut<GameState>,
 ) {
     for change in changes.read() {
         match change {
             TableChange::Insert { row, .. } | TableChange::Update { new: row, .. } => {
-                board.rows.insert(row.identity, row.clone());
+                let is_current = net.current_lobby.as_deref() == Some(row.code.as_str());
+                let code = row.code.clone();
+                board.lobbies.insert(code, row.clone());
+                if is_current {
+                    *game = game_from_lobby(row);
+                }
             }
             TableChange::Delete { row, .. } => {
-                board.rows.remove(&row.identity);
+                board.lobbies.remove(&row.code);
+            }
+        }
+    }
+}
+
+pub(super) fn on_member_changes(
+    mut changes: ReadTableChangeMessage<Member>,
+    mut board: ResMut<LobbyBoard>,
+    mut net: ResMut<NetState>,
+    mut game: ResMut<GameState>,
+) {
+    let identity = net.identity;
+    for change in changes.read() {
+        match change {
+            TableChange::Insert { row, .. } | TableChange::Update { new: row, .. } => {
+                let own = Some(row.identity) == identity;
+                let code = row.lobby_code.clone();
+                board.members.insert(row.identity, row.clone());
+                if own && net.current_lobby.as_deref() != Some(code.as_str()) {
+                    info!("entered lobby {code}");
+                    net.current_lobby = Some(code.clone());
+                    if let Some(lobby) = board.lobbies.get(&code) {
+                        *game = game_from_lobby(lobby);
+                    }
+                }
+            }
+            TableChange::Delete { row, .. } => {
+                board.members.remove(&row.identity);
+                if Some(row.identity) == identity {
+                    info!("left lobby");
+                    net.current_lobby = None;
+                }
             }
         }
     }
@@ -106,25 +159,24 @@ pub(super) fn on_table_changes(
 pub(super) fn on_disconnected(
     mut disconnected: ReadStdbDisconnectedMessage,
     mut state: ResMut<NetState>,
-    mut board: ResMut<RailBoard>,
+    mut board: ResMut<LobbyBoard>,
 ) {
     for message in disconnected.read() {
         match &message.result {
             Ok(DisconnectIntent::Requested) => {
                 info!("disconnected from SpacetimeDB");
-                state.status = NetStatus::Offline;
             }
             Ok(DisconnectIntent::Lost) => {
                 warn!("lost SpacetimeDB connection; reconnecting");
-                state.status = NetStatus::Retrying;
             }
             Err(err) => {
                 warn!("SpacetimeDB connection closed: {err}");
-                state.status = NetStatus::Retrying;
             }
         }
-        state.merged = false;
-        board.rows.clear();
+        state.status = NetStatus::Retrying;
+        state.current_lobby = None;
+        board.lobbies.clear();
+        board.members.clear();
     }
 }
 
@@ -136,24 +188,25 @@ pub(super) fn on_connection_errors(
     for message in errors.read() {
         debug!("SpacetimeDB connection attempt failed: {}", message.err);
         state.status = NetStatus::Retrying;
-        state.merged = false;
+        state.current_lobby = None;
     }
     for _ in exhausted.read() {
         warn!("gave up reconnecting to SpacetimeDB");
         state.status = NetStatus::Offline;
-        state.merged = false;
+        state.current_lobby = None;
     }
 }
 
-pub(super) fn sync_progress(
+pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
-    game: Res<GameState>,
     mut state: ResMut<NetState>,
-    save: Res<SaveState>,
     conn: Option<Res<StdbConn>>,
 ) {
-    state.sync_timer.tick(time.delta());
-    if !state.syncing() {
+    state.tick_timer.tick(time.delta());
+    if state.status != NetStatus::Online || state.current_lobby.is_none() {
+        return;
+    }
+    if !state.tick_timer.just_finished() {
         return;
     }
     let Some(conn) = conn.as_ref() else {
@@ -162,31 +215,8 @@ pub(super) fn sync_progress(
     if !conn.is_active() {
         return;
     }
-    if !state.sync_timer.just_finished() && !state.force_sync {
-        return;
-    }
-
-    let result = conn.reducers().sync_engineer(
-        save.callsign.clone(),
-        game.distance,
-        game.coal,
-        game.fare,
-        game.shovels,
-        game.shovel_level,
-        game.fire_level,
-        game.wheel_level,
-        game.stoker_level,
-        game.conductor_level,
-    );
-
-    match result {
-        Ok(()) => {
-            state.sync_timer.reset();
-            state.force_sync = false;
-        }
-        Err(err) => {
-            warn!("could not send sync_engineer: {err}");
-        }
+    if let Err(err) = actions::tick_lobby(conn) {
+        warn!("could not send tick_lobby: {err}");
     }
 }
 

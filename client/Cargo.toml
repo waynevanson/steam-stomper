@@ -34,6 +34,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 ] }
 # Patched copy of bevy_stdb 0.14.0 that compiles against spacetimedb-sdk 2.18.
 bevy_stdb = { path = "../vendor/bevy_stdb" }
+cleveland-steamer-sim = { path = "../sim", features = ["bevy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 spacetimedb-sdk = "=2.18.0"

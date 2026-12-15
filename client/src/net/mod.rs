@@ -1,14 +1,11 @@
 //! SpacetimeDB integration.
 //!
-//! The client simulates the train locally and pushes snapshots through the
-//! `sync_engineer` reducer. The `engineer` table doubles as the global rail
-//! board, so the same subscription powers the leaderboard and restores a run
-//! when the local save is behind the server.
-//!
-//! The module is split by ECS role: [`resources`] holds connection and rail
-//! board state, while [`systems`] turns SpacetimeDB messages into resource
-//! updates and pushes progress snapshots.
+//! Lobbies are server-authoritative shared trains. Clients subscribe to the
+//! public `lobby` and `member` tables, send intents through reducers, and
+//! mirror lobby snapshots into the local [`GameState`](crate::game::GameState)
+//! for display and prediction.
 
+mod actions;
 mod resources;
 mod systems;
 
@@ -17,16 +14,18 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy_stdb::prelude::*;
 
-use crate::module_bindings::{DbConnection, EngineerTableAccessor, RemoteModule};
+use crate::module_bindings::{DbConnection, LobbyTableAccessor, MemberTableAccessor, RemoteModule};
 
-pub use resources::{NetState, NetStatus, RailBoard};
+pub use actions::{buy_upgrade, create_lobby, join_lobby, leave_lobby, shovel};
+pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 
-const SYNC_INTERVAL_SECONDS: f32 = 1.0;
+const TICK_INTERVAL_SECONDS: f32 = 1.0;
 pub const LEADERBOARD_ROWS: usize = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SubKey {
-    Engineers,
+    Lobbies,
+    Members,
 }
 
 pub type StdbConn = StdbConnection<DbConnection>;
@@ -62,10 +61,12 @@ impl NetConfig {
 
 /// Register the SpacetimeDB plugin and systems, unless offline mode is set.
 pub fn add_networking(app: &mut App, config: &NetConfig) {
+    app.init_resource::<ReducerFeedback>();
+
     if !config.enabled {
         info!("SpacetimeDB disabled (CLEVELAND_STEAMER_OFFLINE=1); playing locally");
         app.insert_resource(NetState::new(NetStatus::Offline))
-            .insert_resource(RailBoard::default());
+            .insert_resource(LobbyBoard::default());
         return;
     }
 
@@ -86,7 +87,8 @@ pub fn add_networking(app: &mut App, config: &NetConfig) {
             max_attempts: 0,
         })
         .with_subscriptions::<SubKey>()
-        .add_table::<EngineerTableAccessor>();
+        .add_table::<LobbyTableAccessor>()
+        .add_table::<MemberTableAccessor>();
 
     if let Some(token) = config.token.clone() {
         plugin = plugin.with_token(token);
@@ -94,16 +96,17 @@ pub fn add_networking(app: &mut App, config: &NetConfig) {
 
     app.add_plugins(plugin)
         .insert_resource(NetState::new(NetStatus::Connecting))
-        .insert_resource(RailBoard::default())
+        .insert_resource(LobbyBoard::default())
         .add_systems(
             Update,
             (
                 systems::on_connected,
                 systems::on_subscription_events,
-                systems::on_table_changes,
+                systems::on_lobby_changes,
+                systems::on_member_changes,
                 systems::on_disconnected,
                 systems::on_connection_errors,
-                systems::sync_progress,
+                systems::tick_lobby,
             )
                 .chain(),
         );

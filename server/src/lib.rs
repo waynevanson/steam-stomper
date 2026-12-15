@@ -1,40 +1,47 @@
 //! Cleveland Steamer's SpacetimeDB module.
 //!
-//! Each engineer has one endlessly growing run: distance travelled, coal in the
-//! firebox, fare earned, and the levels of the five upgrades. The client
-//! simulates the train locally so the game stays playable offline, then
-//! mirrors its progress here. The `engineer` table doubles as the public rail
-//! board: clients subscribe to it to show the longest journeys.
+//! A lobby is a shared train. The server owns the simulation: clients send
+//! intents (shovel, buy upgrade) and receive lobby snapshots. Every reducer
+//! advances its lobby using wall-clock time since `updated_at`, so the train
+//! keeps running without a scheduled ticker.
 
+use cleveland_steamer_sim::{GameState, UpgradeKind};
 use spacetimedb::{reducer, table, Identity, ReducerContext, Table, Timestamp};
 
-/// Upper bound on upgrade levels accepted from a client. The client's costs
-/// overflow to infinity long before this, but the cap keeps stored state sane.
-const MAX_LEVEL: u32 = 100_000;
-
-/// Characters kept from a callsign before sanitising.
 const MAX_CALLSIGN_CHARS: usize = 16;
+const MAX_LOBBY_NAME_CHARS: usize = 24;
+const CODE_LEN: usize = 5;
+const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/// One row per SpacetimeDB identity.
-#[table(accessor = engineer, public)]
-pub struct Engineer {
+/// One shared train that players can join by code.
+#[table(accessor = lobby, public)]
+pub struct Lobby {
     #[primary_key]
-    pub identity: Identity,
-    pub callsign: String,
-    /// Total metres travelled. This never resets: the line has no end.
+    pub code: String,
+    pub name: String,
+    pub host: Identity,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
     pub distance: f64,
-    /// Unburnt coal currently in the firebox.
     pub coal: f64,
-    /// Fare collected and available to spend on upgrades.
     pub fare: f64,
-    /// Total shovels of coal thrown into the firebox.
     pub shovels: u64,
     pub shovel_level: u32,
     pub fire_level: u32,
     pub wheel_level: u32,
     pub stoker_level: u32,
     pub conductor_level: u32,
-    pub updated_at: Timestamp,
+}
+
+/// One player's current lobby membership and personal contribution.
+#[table(accessor = member, public)]
+pub struct Member {
+    #[primary_key]
+    pub identity: Identity,
+    pub callsign: String,
+    pub lobby_code: String,
+    pub shovels: u64,
+    pub joined_at: Timestamp,
 }
 
 #[reducer(init)]
@@ -49,78 +56,221 @@ pub fn identity_connected(ctx: &ReducerContext) {
 
 #[reducer(client_disconnected)]
 pub fn identity_disconnected(ctx: &ReducerContext) {
+    // Keep the member row so the player re-enters their lobby on reconnect.
     log::debug!("engineer disconnected: {}", ctx.sender());
 }
 
-/// Create or update the calling engineer's public run.
-///
-/// The client owns the single-player simulation and sends snapshots as it
-/// travels. Values are sanitised so a malformed client cannot poison the
-/// public rail board.
 #[reducer]
-#[allow(clippy::too_many_arguments)]
-pub fn sync_engineer(
-    ctx: &ReducerContext,
-    callsign: String,
-    distance: f64,
-    coal: f64,
-    fare: f64,
-    shovels: u64,
-    shovel_level: u32,
-    fire_level: u32,
-    wheel_level: u32,
-    stoker_level: u32,
-    conductor_level: u32,
-) {
+pub fn create_lobby(ctx: &ReducerContext, name: String, callsign: String) -> Result<(), String> {
+    let name = clean_lobby_name(name);
     let callsign = clean_callsign(callsign);
-    let distance = sanitize_amount(distance);
-    let coal = sanitize_amount(coal);
-    let fare = sanitize_amount(fare);
-    let shovel_level = shovel_level.min(MAX_LEVEL);
-    let fire_level = fire_level.min(MAX_LEVEL);
-    let wheel_level = wheel_level.min(MAX_LEVEL);
-    let stoker_level = stoker_level.min(MAX_LEVEL);
-    let conductor_level = conductor_level.min(MAX_LEVEL);
+    let code = generate_code(ctx);
     let now = ctx.timestamp;
-    let table = ctx.db.engineer();
 
-    if let Some(mut engineer) = table.identity().find(ctx.sender()) {
-        engineer.callsign = callsign;
-        engineer.distance = distance;
-        engineer.coal = coal;
-        engineer.fare = fare;
-        engineer.shovels = shovels;
-        engineer.shovel_level = shovel_level;
-        engineer.fire_level = fire_level;
-        engineer.wheel_level = wheel_level;
-        engineer.stoker_level = stoker_level;
-        engineer.conductor_level = conductor_level;
-        engineer.updated_at = now;
-        table.identity().update(engineer);
+    ctx.db.lobby().insert(Lobby {
+        code: code.clone(),
+        name,
+        host: ctx.sender(),
+        created_at: now,
+        updated_at: now,
+        distance: 0.0,
+        coal: 0.0,
+        fare: 0.0,
+        shovels: 0,
+        shovel_level: 0,
+        fire_level: 0,
+        wheel_level: 0,
+        stoker_level: 0,
+        conductor_level: 0,
+    });
+    upsert_member(ctx, code, callsign, now);
+    Ok(())
+}
+
+#[reducer]
+pub fn join_lobby(ctx: &ReducerContext, code: String, callsign: String) -> Result<(), String> {
+    let code = normalize_code(&code);
+    let Some(mut lobby) = ctx.db.lobby().code().find(&code) else {
+        return Err(format!("Lobby {code} was not found"));
+    };
+
+    advance_lobby(ctx, &mut lobby);
+    ctx.db.lobby().code().update(lobby);
+
+    upsert_member(ctx, code, clean_callsign(callsign), ctx.timestamp);
+    Ok(())
+}
+
+#[reducer]
+pub fn leave_lobby(ctx: &ReducerContext) -> Result<(), String> {
+    let members = ctx.db.member();
+    let Some(member) = members.identity().find(ctx.sender()) else {
+        return Ok(());
+    };
+    let code = member.lobby_code;
+    members.identity().delete(ctx.sender());
+    delete_lobby_if_empty(ctx, &code);
+    Ok(())
+}
+
+#[reducer]
+pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
+    let members = ctx.db.member();
+    let Some(mut member) = members.identity().find(ctx.sender()) else {
+        return Err("Join a lobby before shovelling".to_string());
+    };
+    let lobbies = ctx.db.lobby();
+    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
+        return Err("This lobby no longer exists".to_string());
+    };
+
+    let mut game = advance_lobby(ctx, &mut lobby);
+    game.shovel();
+    write_game(&mut lobby, &game);
+    lobbies.code().update(lobby);
+
+    member.shovels = member.shovels.saturating_add(1);
+    members.identity().update(member);
+    Ok(())
+}
+
+#[reducer]
+pub fn buy_upgrade(ctx: &ReducerContext, upgrade: u8) -> Result<(), String> {
+    let kind = UpgradeKind::from_index(upgrade).ok_or_else(|| "Unknown upgrade".to_string())?;
+    let Some(member) = ctx.db.member().identity().find(ctx.sender()) else {
+        return Err("Join a lobby first".to_string());
+    };
+    let lobbies = ctx.db.lobby();
+    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
+        return Err("This lobby no longer exists".to_string());
+    };
+
+    let mut game = advance_lobby(ctx, &mut lobby);
+    if !game.buy_upgrade(kind) {
+        return Err(format!("Not enough fare for {}", kind.name()));
+    }
+    write_game(&mut lobby, &game);
+    lobbies.code().update(lobby);
+    Ok(())
+}
+
+#[reducer]
+pub fn tick_lobby(ctx: &ReducerContext) -> Result<(), String> {
+    let Some(member) = ctx.db.member().identity().find(ctx.sender()) else {
+        return Ok(());
+    };
+    let lobbies = ctx.db.lobby();
+    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
+        return Ok(());
+    };
+    advance_lobby(ctx, &mut lobby);
+    lobbies.code().update(lobby);
+    Ok(())
+}
+
+fn advance_lobby(ctx: &ReducerContext, lobby: &mut Lobby) -> GameState {
+    let elapsed_micros = ctx
+        .timestamp
+        .to_micros_since_unix_epoch()
+        .saturating_sub(lobby.updated_at.to_micros_since_unix_epoch())
+        .max(0);
+    let mut game = read_game(lobby);
+    if elapsed_micros > 0 {
+        game.advance(elapsed_micros as f64 / 1_000_000.0);
+    }
+    lobby.updated_at = ctx.timestamp;
+    write_game(lobby, &game);
+    game
+}
+
+fn read_game(lobby: &Lobby) -> GameState {
+    let mut game = GameState {
+        coal: lobby.coal,
+        distance: lobby.distance,
+        fare: lobby.fare,
+        shovels: lobby.shovels,
+        shovel_level: lobby.shovel_level,
+        fire_level: lobby.fire_level,
+        wheel_level: lobby.wheel_level,
+        stoker_level: lobby.stoker_level,
+        conductor_level: lobby.conductor_level,
+    };
+    game.sanitize();
+    game
+}
+
+fn write_game(lobby: &mut Lobby, game: &GameState) {
+    lobby.coal = game.coal;
+    lobby.distance = game.distance;
+    lobby.fare = game.fare;
+    lobby.shovels = game.shovels;
+    lobby.shovel_level = game.shovel_level;
+    lobby.fire_level = game.fire_level;
+    lobby.wheel_level = game.wheel_level;
+    lobby.stoker_level = game.stoker_level;
+    lobby.conductor_level = game.conductor_level;
+}
+
+fn upsert_member(ctx: &ReducerContext, code: String, callsign: String, now: Timestamp) {
+    let members = ctx.db.member();
+    if let Some(mut member) = members.identity().find(ctx.sender()) {
+        let previous = member.lobby_code.clone();
+        if previous != code {
+            member.lobby_code = code.clone();
+            member.shovels = 0;
+            member.joined_at = now;
+        }
+        member.callsign = callsign;
+        members.identity().update(member);
+        if previous != code {
+            delete_lobby_if_empty(ctx, &previous);
+        }
     } else {
-        table.insert(Engineer {
+        members.insert(Member {
             identity: ctx.sender(),
             callsign,
-            distance,
-            coal,
-            fare,
-            shovels,
-            shovel_level,
-            fire_level,
-            wheel_level,
-            stoker_level,
-            conductor_level,
-            updated_at: now,
+            lobby_code: code,
+            shovels: 0,
+            joined_at: now,
         });
     }
 }
 
-fn sanitize_amount(value: f64) -> f64 {
-    if value.is_finite() {
-        value.max(0.0)
-    } else {
-        0.0
+fn delete_lobby_if_empty(ctx: &ReducerContext, code: &str) {
+    let occupied = ctx.db.member().iter().any(|m| m.lobby_code == code);
+    if !occupied {
+        ctx.db.lobby().code().delete(code.to_string());
     }
+}
+
+fn generate_code(ctx: &ReducerContext) -> String {
+    let mut seed = ctx.timestamp.to_micros_since_unix_epoch() as u64;
+    for byte in ctx.sender().to_be_byte_array() {
+        seed ^= u64::from(byte);
+        seed = seed.wrapping_mul(0x100_0000_01b3);
+    }
+    loop {
+        let mut x = seed;
+        let mut code = String::with_capacity(CODE_LEN);
+        for _ in 0..CODE_LEN {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            code.push(CODE_ALPHABET[(x % CODE_ALPHABET.len() as u64) as usize] as char);
+        }
+        if ctx.db.lobby().code().find(&code).is_none() {
+            return code;
+        }
+        seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    }
+}
+
+fn normalize_code(raw: &str) -> String {
+    raw.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(8)
+        .collect::<String>()
+        .to_ascii_uppercase()
 }
 
 fn clean_callsign(raw: String) -> String {
@@ -129,10 +279,23 @@ fn clean_callsign(raw: String) -> String {
         .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '_' || *c == '-')
         .take(MAX_CALLSIGN_CHARS)
         .collect();
-
     let trimmed = cleaned.trim();
     if trimmed.is_empty() {
         "ENGINEER".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn clean_lobby_name(raw: String) -> String {
+    let cleaned: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '_' || *c == '-')
+        .take(MAX_LOBBY_NAME_CHARS)
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "ENDLESS LINE".to_string()
     } else {
         trimmed.to_string()
     }
