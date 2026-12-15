@@ -10,20 +10,20 @@ sanitises the values and keeps one row per identity.
 
 One row per SpacetimeDB identity.
 
-| Column            | Type        | Meaning                                      |
-| ----------------- | ----------- | -------------------------------------------- |
-| `identity`        | `Identity`  | Primary key; the connected engineer          |
-| `callsign`        | `String`    | Sanitised display name, up to 16 characters  |
-| `distance`        | `f64`       | Total metres travelled (never resets)        |
-| `coal`            | `f64`       | Unburnt coal currently in the firebox        |
-| `fare`            | `f64`       | Unspent fare                                 |
-| `shovels`         | `u64`       | Total shovels thrown into the firebox        |
-| `shovel_level`    | `u32`       | Bigger Shovel level                          |
-| `fire_level`      | `u32`       | Hotter Fire level                            |
-| `wheel_level`     | `u32`       | Greased Wheels level                         |
-| `stoker_level`    | `u32`       | Mechanical Stoker level                      |
-| `conductor_level` | `u32`       | Fare Conductor level                         |
-| `updated_at`      | `Timestamp` | Last accepted snapshot                       |
+| Column            | Type        | Meaning                                     |
+| ----------------- | ----------- | ------------------------------------------- |
+| `identity`        | `Identity`  | Primary key; the connected engineer         |
+| `callsign`        | `String`    | Sanitised display name, up to 16 characters |
+| `distance`        | `f64`       | Total metres travelled (never resets)       |
+| `coal`            | `f64`       | Unburnt coal currently in the firebox       |
+| `fare`            | `f64`       | Unspent fare                                |
+| `shovels`         | `u64`       | Total shovels thrown into the firebox       |
+| `shovel_level`    | `u32`       | Bigger Shovel level                         |
+| `fire_level`      | `u32`       | Hotter Fire level                           |
+| `wheel_level`     | `u32`       | Greased Wheels level                        |
+| `stoker_level`    | `u32`       | Mechanical Stoker level                     |
+| `conductor_level` | `u32`       | Fare Conductor level                        |
+| `updated_at`      | `Timestamp` | Last accepted snapshot                      |
 
 ## Reducers
 
@@ -83,5 +83,8 @@ spacetime generate --lang rust \
   --yes
 ```
 
-`devenv up` runs the node and `spacetime dev` watcher together, including
-automatic binding regeneration and schema-conflict replacement.
+`devenv up` runs the node, a watched `server` process that publishes the module
+and applies changed client bindings, and a watched `client` process running
+`cargo run -p cleveland-steamer`. Saving server code republishes and updates
+bindings (with schema-conflict replacement); saving client code rebuilds and
+restarts the game.

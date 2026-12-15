@@ -12,7 +12,8 @@
 # normal-priority values for the same options and takes precedence.
 #
 # SpacetimeDB node comes from waynevanson/nix-config's devenv module
-# (`services.spacetime`); dev/watch mode runs `spacetime dev` against it.
+# (`services.spacetime`). The `server` and `client` processes are watched by
+# devenv so `devenv up` keeps the module, bindings, and game in sync.
 let
   rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
@@ -38,23 +39,80 @@ let
     exec ${lib.getExe' pkgs.binaryen "wasm-opt"} "$@" --disable-compact-imports
   '';
 
-  devOptions = {
-    server = spacetimeUrl;
-    module-path = "server";
-    module-bindings-path = "client/src/module_bindings";
-    client-lang = "rust";
-    server-only = true;
-    no-config = true;
-    yes = true;
-  };
+  # Watch paths are evaluated inside the Nix store when the flake is pure,
+  # which would leave devenv watching read-only copies of the source. Use the
+  # live working directory when Nix is evaluated impurely (nix develop/devenv).
+  # In a pure-eval shell such as direnv, resolve /proc/self/cwd at watch time
+  # (the process manager runs from the project root), and fall back to the
+  # store copy on other platforms so pure devShell evaluation still succeeds.
+  pwd = builtins.getEnv "PWD";
+  liveRoot =
+    if pwd != "" then
+      pwd
+    else if pkgs.stdenv.hostPlatform.isLinux then
+      "/proc/self/cwd"
+    else
+      null;
+  watchPath = rel: if liveRoot != null then "${liveRoot}/${rel}" else "${toString (./. + "/${rel}")}";
 
-  devCommand = lib.concatStringsSep " " [
-    (lib.getExe config.services.spacetime.package)
-    "dev"
-    (lib.escapeShellArg publishDatabase)
-    (lib.cli.toCommandLineShellGNU { } devOptions)
-    "--delete-data=on-conflict"
-  ];
+  spacetimeCli = lib.getExe config.services.spacetime.package;
+
+  # One-shot server sync: wait for the node, publish the module, then
+  # regenerate the Rust client bindings. devenv re-runs this whenever watched
+  # server sources change. Startup waiting lives here rather than in an
+  # `after` edge so the watched process has no cross-process task dependency.
+  syncServer = pkgs.writeShellScriptBin "cleveland-steamer-sync-server" ''
+    set -euo pipefail
+    cd ${lib.escapeShellArg (toString config.devenv.root)}
+
+    echo "==> Waiting for SpacetimeDB at ${spacetimeUrl}"
+    attempt=0
+    until ${spacetimeCli} server ping ${lib.escapeShellArg spacetimeUrl} >/dev/null 2>&1; do
+      attempt=$((attempt + 1))
+      if [ "$attempt" -ge 60 ]; then
+        echo "SpacetimeDB did not become ready at ${spacetimeUrl}" >&2
+        exit 1
+      fi
+      sleep 0.5
+    done
+
+    echo "==> Publishing SpacetimeDB module to ${spacetimeUrl}"
+    ${spacetimeCli} publish \
+      --server ${lib.escapeShellArg spacetimeUrl} \
+      --module-path server \
+      --delete-data=on-conflict \
+      --yes ${lib.escapeShellArg publishDatabase}
+
+    echo "==> Regenerating Rust client bindings"
+    bindings_dir=$(mktemp -d)
+    trap 'rm -rf "$bindings_dir"' EXIT
+    ${spacetimeCli} generate \
+      --lang rust \
+      --module-path server \
+      --out-dir "$bindings_dir" \
+      --yes
+
+    # Only touch bindings that actually changed, so server-only edits do not
+    # trigger a client rebuild and restart.
+    mkdir -p client/src/module_bindings
+    for generated in "$bindings_dir"/*.rs; do
+      name=$(basename "$generated")
+      target="client/src/module_bindings/$name"
+      if ! cmp -s "$generated" "$target" 2>/dev/null; then
+        cp "$generated" "$target"
+        echo "    updated $target"
+      fi
+    done
+    for existing in client/src/module_bindings/*.rs; do
+      name=$(basename "$existing")
+      if [ ! -f "$bindings_dir/$name" ]; then
+        rm -f "$existing"
+        echo "    removed $existing"
+      fi
+    done
+
+    echo "==> Server module and client bindings are up to date"
+  '';
 
   desktopLibs = lib.optionals pkgs.stdenv.hostPlatform.isLinux (
     with pkgs;
@@ -132,26 +190,67 @@ in
     echo "  CLEVELAND STEAMER // ENDLESS LINE"
     echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
-    echo "  devenv up                          start SpacetimeDB + watch/publish server changes"
-    echo "  publish                            watch the server module and refresh client bindings"
+    echo "  devenv up                          start SpacetimeDB + server + game, restart on changes"
+    echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
     echo "  cargo run -p cleveland-steamer     shovel coal, go forever"
     echo ""
   '';
 
-  processes.publish = {
-    exec = "exec ${devCommand}";
-    after = lib.optional config.services.spacetime.enable "devenv:processes:spacetimedb@ready";
+  processes.server = {
+    exec = lib.getExe syncServer;
     start.enable = true;
-    restart.on = "on_failure";
+    # The file watcher owns re-runs for watched processes. Disabling crash-loop
+    # restarts keeps a failed build from killing the watcher before the next fix.
+    restart.on = "never";
+    watch = {
+      paths = map watchPath [
+        "server"
+        "Cargo.toml"
+        "Cargo.lock"
+      ];
+      extensions = [
+        "rs"
+        "toml"
+        "lock"
+      ];
+      ignore = [ "target" ];
+    };
+  };
+
+  processes.client = {
+    exec = "cargo run -p cleveland-steamer";
+    cwd = toString config.devenv.root;
+    start.enable = true;
+    restart.on = "never";
+    watch = {
+      paths = map watchPath [
+        "client/src"
+        "client/assets"
+        "client/Cargo.toml"
+        "Cargo.toml"
+        "Cargo.lock"
+      ];
+      extensions = [
+        "rs"
+        "toml"
+        "lock"
+        "ttf"
+        "png"
+      ];
+      ignore = [
+        "target"
+        "*.log"
+      ];
+    };
   };
 
   scripts.publish = {
-    description = "Watch the SpacetimeDB module and regenerate client bindings";
+    description = "Publish the SpacetimeDB module and regenerate client bindings";
     exec = ''
       set -euo pipefail
       cd ${lib.escapeShellArg (toString config.devenv.root)}
-      exec ${devCommand}
+      exec ${lib.getExe syncServer}
     '';
   };
 
