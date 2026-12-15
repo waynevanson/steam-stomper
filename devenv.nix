@@ -168,7 +168,8 @@ in
   services.spacetime = {
     enable = true;
     package = spacetimedb;
-    dataDir = ".spacetime/data";
+    # The database lives entirely in memory and starts empty with every node.
+    inMemory = true;
   };
 
   env = {

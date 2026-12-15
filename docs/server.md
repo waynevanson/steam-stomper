@@ -2,9 +2,9 @@
 
 The module in `server/` implements server-authoritative co-op lobbies. A lobby
 is one shared train; the module owns its simulation and clamps all values.
-Clients subscribe to the public lobby and member tables, send shovel and
-upgrade intents, and mirror the resulting snapshots. There are no permissions
-yet: any client can list, create, join, or leave lobbies.
+Clients subscribe to the public lobby and member tables, send shovel, water,
+kindling, and upgrade intents, and mirror the resulting snapshots. There are no
+permissions yet: any client can list, create, join, or leave lobbies.
 
 The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
 the client and module run the same code.
@@ -24,6 +24,9 @@ One row per shared train, keyed by its join code.
 | `updated_at`      | `Timestamp` | Last simulation advance                     |
 | `distance`        | `f64`       | Total metres travelled (never resets)       |
 | `coal`            | `f64`       | Unburnt coal currently in the firebox       |
+| `boiler_water`    | `f64`       | Water in the boiler, ready to become steam  |
+| `tender_water`    | `f64`       | Water remaining in the tender reservoir     |
+| `fire_heat`       | `f64`       | Firebox heat in `0.0..=1.0`; zero is out    |
 | `fare`            | `f64`       | Unspent fare                                |
 | `shovels`         | `u64`       | Total shovels thrown by all crew            |
 | `shovel_level`    | `u32`       | Bigger Shovel level                         |
@@ -55,6 +58,14 @@ One row per SpacetimeDB identity currently in a lobby.
   deletes the lobby when the last member leaves.
 - `shovel() -> Result<(), String>` — advances the caller's lobby to the current
   timestamp, shovels once, updates the lobby and the member's shovel count.
+  Rejects a cold firebox that already holds its kindling limit and a lit
+  firebox that is full.
+- `add_water() -> Result<(), String>` — advances the lobby and moves
+  `WATER_TRANSFER` water from the tender into the boiler. Errors when the
+  boiler is full or the tender is empty.
+- `kindle() -> Result<(), String>` — advances the lobby and lights a cold
+  firebox with wool and oily rags. Requires water in the boiler and a little
+  coal (up to `KINDLE_COAL_MAX`); errors otherwise.
 - `buy_upgrade(upgrade: u8) -> Result<(), String>` — buys upgrade index `0..=4`
   after advancing the lobby. Errors if the lobby cannot afford it.
 - `tick_lobby() -> Result<(), String>` — advances the caller's lobby to the
@@ -65,6 +76,13 @@ fixed simulation substeps (capped at five minutes of absence per call), so the
 fire and automatic stoker run without a dedicated scheduled reducer. The
 client calls `tick_lobby` about once a second while playing so other members
 see movement promptly.
+
+A lit firebox burns coal at `burn_rate * fire_heat` and turns boiler water
+into steam at the same rate. Only steam moves the train, so a dry boiler wastes
+coal. A kindling bed supports only a small fire; adding more coal raises it
+toward an even, full-heat fire, while coal above `FIREBOX_OVERFEED` chokes the
+fire, lowering both its heat and its steam efficiency. Passing a station
+refills the tender to capacity.
 
 The module clamps amounts to finite, non-negative values, caps upgrade levels
 at 100,000, reduces callsigns and lobby names to ASCII letters, digits, spaces,
@@ -82,9 +100,9 @@ codes to uppercase ASCII alphanumerics.
 4. In the depot browser: create a lobby, enter a join code, or click an existing
    lobby row. While in a lobby, the crew board lists members ranked by personal
    shovels and a `LEAVE LOBBY` button returns to the browser.
-5. Shovel and upgrade actions apply locally for prediction and invoke the
-   matching reducer; reducer errors are surfaced as a toast. Each authoritative
-   `lobby` row update replaces the displayed `GameState`.
+5. Shovel, water, kindling, and upgrade actions apply locally for prediction
+   and invoke the matching reducer; reducer errors are surfaced as a toast.
+   Each authoritative `lobby` row update replaces the displayed `GameState`.
 6. Call `tick_lobby` once a second while in a lobby.
    `CLEVELAND_STEAMER_OFFLINE=1` skips all of the above for local solo play.
 
@@ -93,7 +111,7 @@ codes to uppercase ASCII alphanumerics.
 Run a node and publish the module:
 
 ```sh
-spacetime start --data-dir .spacetime/data --listen-addr 127.0.0.1:3000 --non-interactive
+spacetime start --in-memory --data-dir .spacetime/data --listen-addr 127.0.0.1:3000 --non-interactive
 spacetime publish --server http://127.0.0.1:3000 \
   --module-path server \
   --delete-data=always \
@@ -118,8 +136,9 @@ spacetime generate --lang rust \
   --yes
 ```
 
-`devenv up` runs the node and a watched `server` process that publishes the
-module and applies changed client bindings. Saving server or `sim/` code
-republishes and updates bindings (replacing local database data). Run the
-client with `bacon run-long` (or `cargo run -p cleveland-steamer`); it rebuilds
-and restarts the game when its sources or generated bindings change.
+`devenv up` runs the ephemeral in-memory node and a watched `server` process
+that publishes the module and applies changed client bindings. Saving server
+or `sim/` code republishes and updates bindings (replacing the in-memory
+database). Run the client with `bacon run-long` (or
+`cargo run -p cleveland-steamer`); it rebuilds and restarts the game when its
+sources or generated bindings change.

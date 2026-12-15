@@ -10,9 +10,9 @@ use crate::game::ALL_UPGRADES;
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText, LeaveLobbyButton,
-    LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
-    StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
+    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot,
+    SmokePuff, StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::Fonts;
 use super::style::*;
@@ -742,7 +742,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         row.spawn(hud_text("0.0", &fonts.bold, 19.0, INK, HudText::Coal));
                     });
                     card.spawn((
-                        Text::new("Dead fire - shovel coal!"),
+                        Text::new("Dead fire - add wool & oily rags"),
                         TextFont {
                             font: fonts.italic.clone().into(),
                             font_size: FontSize::Px(12.0),
@@ -973,12 +973,38 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn(hud_heading(
-                    "CLICK FURNACE OR PRESS SPACE TO STOKE",
+                    "ADD WATER TO THE BOILER (W)",
                     fonts,
                     9.5,
                     MUTED,
                     HudText::Feedback,
                 ));
+            });
+
+            card.spawn(Node {
+                width: percent(100.0),
+                column_gap: px(8.0),
+                ..default()
+            })
+            .with_children(|row| {
+                spawn_action_button(
+                    row,
+                    fonts,
+                    ActionButton::Water,
+                    "ADD WATER  ·  W",
+                    "Boiler 0/20  ·  Tender 120/120",
+                    HudText::WaterDetail,
+                    WATER_BUTTON,
+                );
+                spawn_action_button(
+                    row,
+                    fonts,
+                    ActionButton::Kindle,
+                    "WOOL & OILY RAGS  ·  K",
+                    "Light the firebox",
+                    HudText::KindleDetail,
+                    KINDLE_BUTTON,
+                );
             });
 
             card.spawn(Node {
@@ -1017,7 +1043,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn((
-                    Text::new("Click the furnace or hold SPACE  ·  1–5 buys upgrades"),
+                    Text::new("CLICK / SPACE stokes  ·  W water  ·  K kindling  ·  1–5 upgrades"),
                     TextFont {
                         font: fonts.italic.clone().into(),
                         font_size: FontSize::Px(12.0),
@@ -1283,6 +1309,64 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
     }
 }
 
+fn spawn_action_button(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    action: ActionButton,
+    title: &str,
+    detail: &str,
+    hud: HudText,
+    background: Color,
+) {
+    parent
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            action,
+            Node {
+                flex_grow: 1.0,
+                flex_direction: FlexDirection::Column,
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                padding: UiRect {
+                    left: px(8.0),
+                    right: px(8.0),
+                    top: px(4.0),
+                    bottom: px(4.0),
+                },
+                row_gap: px(1.0),
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(background),
+            BorderColor::all(INK_DARK),
+            BoxShadow::new(
+                Color::srgba(0.02, 0.015, 0.01, 0.28),
+                px(0.0),
+                px(1.0),
+                px(0.0),
+                px(3.0),
+            ),
+            UiTransform::default(),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new(title),
+                TextFont {
+                    font: fonts.heading.clone().into(),
+                    font_size: FontSize::Px(9.0),
+                    weight: FontWeight::BOLD,
+                    ..default()
+                },
+                TextColor(PANEL_LIGHT),
+                LetterSpacing::Px(1.0),
+            ));
+            button.spawn(hud_text(detail, &fonts.body, 10.5, PANEL_LIGHT, hud));
+        });
+}
+
 fn spawn_center_stat(
     parent: &mut ChildSpawnerCommands,
     fonts: &Fonts,
@@ -1522,7 +1606,9 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     })
     .with_children(|row| {
         row.spawn((
-            Text::new("SPACE hold - shovel   ·   1–5 - buy upgrade   ·   ESC - quit"),
+            Text::new(
+                "SPACE shovel   ·   W water   ·   K wool & rags   ·   1–5 upgrade   ·   ESC quit",
+            ),
             TextFont {
                 font: fonts.heading.clone().into(),
                 font_size: FontSize::Px(9.0),

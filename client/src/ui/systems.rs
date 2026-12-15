@@ -6,15 +6,17 @@ use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
 
 use crate::game::{
-    format_count, format_decimal, format_distance, group_thousands, GameState, UpgradeKind,
+    format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
+    UpgradeKind, BOILER_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_OVERFEED, KINDLE_COAL_MAX,
+    TENDER_CAPACITY,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText, LeaveLobbyButton,
-    LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
-    StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
+    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot,
+    SmokePuff, StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::{LobbyUi, ShovelFx, Toast};
 use super::style::*;
@@ -31,6 +33,7 @@ const COAL_TOSS_FLIGHT: f32 = 0.36;
 pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
+    action_buttons: Query<&ActionButton>,
     upgrade_buttons: Query<&UpgradeButton>,
     state: Res<NetState>,
     mut game: ResMut<GameState>,
@@ -43,11 +46,21 @@ pub(super) fn on_activate(
         return;
     }
     if furnace_buttons.contains(activate.entity) {
-        let amount = game.shovel();
-        fx.trigger(amount);
-        if state.in_lobby() {
-            if let Some(conn) = conn.as_deref() {
-                crate::net::shovel(conn, &feedback);
+        shovel_once(
+            &mut game,
+            &mut fx,
+            &mut toast,
+            &state,
+            conn.as_deref(),
+            &feedback,
+        );
+    } else if let Ok(action) = action_buttons.get(activate.entity) {
+        match *action {
+            ActionButton::Water => {
+                add_water_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
+            }
+            ActionButton::Kindle => {
+                kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
             }
         }
     } else if let Ok(upgrade) = upgrade_buttons.get(activate.entity) {
@@ -59,6 +72,70 @@ pub(super) fn on_activate(
             conn.as_deref(),
             &feedback,
         );
+    }
+}
+
+fn shovel_once(
+    game: &mut GameState,
+    fx: &mut ShovelFx,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    match game.shovel() {
+        Ok(amount) => {
+            fx.trigger(amount);
+            if state.in_lobby() {
+                if let Some(conn) = conn {
+                    crate::net::shovel(conn, feedback);
+                }
+            }
+        }
+        Err(message) => toast.show(message, false),
+    }
+}
+
+fn add_water_once(
+    game: &mut GameState,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    match game.add_water() {
+        Ok(amount) => {
+            toast.show(
+                format!("Added {} water to the boiler", format_decimal(amount, 0)),
+                true,
+            );
+            if state.in_lobby() {
+                if let Some(conn) = conn {
+                    crate::net::add_water(conn, feedback);
+                }
+            }
+        }
+        Err(message) => toast.show(message, false),
+    }
+}
+
+fn kindle_once(
+    game: &mut GameState,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    match game.kindle() {
+        Ok(()) => {
+            toast.show("Wool and oily rags lit the firebox", true);
+            if state.in_lobby() {
+                if let Some(conn) = conn {
+                    crate::net::kindle(conn, feedback);
+                }
+            }
+        }
+        Err(message) => toast.show(message, false),
     }
 }
 
@@ -112,23 +189,44 @@ pub(super) fn keyboard_input(
         *hold = 0.0;
         return;
     }
+    if keys.just_pressed(KeyCode::KeyW) {
+        add_water_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
+    }
+    if keys.just_pressed(KeyCode::KeyK) {
+        kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
+    }
+
     let mut shovels = 0u32;
+    let mut added = 0.0;
     if keys.just_pressed(KeyCode::Space) {
-        game.shovel();
-        shovels = 1;
+        match game.shovel() {
+            Ok(amount) => {
+                added += amount;
+                shovels = 1;
+            }
+            Err(message) => toast.show(message, false),
+        }
         *hold = 0.0;
     } else if keys.pressed(KeyCode::Space) {
         *hold += time.delta_secs();
         while *hold >= HOLD_SHOVEL_INTERVAL {
             *hold -= HOLD_SHOVEL_INTERVAL;
-            game.shovel();
-            shovels += 1;
+            match game.shovel() {
+                Ok(amount) => {
+                    added += amount;
+                    shovels += 1;
+                }
+                Err(_) => {
+                    *hold = 0.0;
+                    break;
+                }
+            }
         }
     } else {
         *hold = 0.0;
     }
     if shovels > 0 {
-        fx.trigger(game.shovel_amount() * f64::from(shovels));
+        fx.trigger(added);
         if state.in_lobby() {
             if let Some(conn) = conn.as_deref() {
                 for _ in 0..shovels {
@@ -558,7 +656,7 @@ pub(super) fn simulate(time: Res<Time>, state: Res<NetState>, mut game: ResMut<G
     if !state.can_play() {
         return;
     }
-    if game.is_burning() || game.auto_stoker() > 0.0 {
+    if game.is_burning() {
         let dt = time.delta_secs_f64();
         game.tick(dt);
     }
@@ -677,6 +775,57 @@ pub(super) fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButto
     }
 }
 
+type ActionButtonQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static ActionButton,
+        &'static Hovered,
+        Has<Pressed>,
+        &'static mut BackgroundColor,
+        &'static mut BorderColor,
+        &'static mut UiTransform,
+    ),
+>;
+
+pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionButtonQuery) {
+    for (action, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
+        let available = match action {
+            ActionButton::Water => game.can_add_water(),
+            ActionButton::Kindle => game.can_kindle(),
+        };
+        let (base, hover, down) = match action {
+            ActionButton::Water => (WATER_BUTTON, WATER_BUTTON_HOVER, WATER_BUTTON_PRESSED),
+            ActionButton::Kindle => (KINDLE_BUTTON, KINDLE_BUTTON_HOVER, KINDLE_BUTTON_PRESSED),
+        };
+        let color = if !available {
+            ACTION_BUTTON_DISABLED
+        } else if pressed {
+            down
+        } else if hovered.get() {
+            hover
+        } else {
+            base
+        };
+        set_bg(&mut bg, color);
+        border.set_all(if pressed && available {
+            BRASS
+        } else if hovered.get() && available {
+            BRASS.with_alpha(0.82)
+        } else {
+            INK_DARK
+        });
+        let scale = if pressed && available {
+            Vec2::splat(0.985)
+        } else {
+            Vec2::ONE
+        };
+        if transform.scale != scale {
+            transform.scale = scale;
+        }
+    }
+}
+
 type FurnaceFlameQuery<'w, 's> = Query<
     'w,
     's,
@@ -716,20 +865,22 @@ pub(super) fn animate_furnace(
 ) {
     let elapsed = time.elapsed_secs();
     let burning = game.is_burning();
+    let heat = game.fire_heat.clamp(0.0, 1.0) as f32;
     let boost = fx.pulse;
 
     for (flame, mut bg, mut transform) in &mut flames {
-        if !burning {
+        if !burning || heat <= 0.0 {
             if transform.scale != Vec2::ZERO {
                 transform.scale = Vec2::ZERO;
             }
             set_bg(&mut bg, flame.color.with_alpha(0.0));
             continue;
         }
+        let strength = 0.35 + 0.65 * heat;
         let wave = (elapsed * flame.speed + flame.phase).sin();
         let flicker = (elapsed * flame.speed * 1.7 + flame.phase * 2.0).sin();
-        let scale_y = (0.84 + 0.16 * wave + 0.05 * flicker + 0.22 * boost).max(0.05);
-        let scale_x = (0.94 + 0.06 * flicker + 0.10 * boost).max(0.05);
+        let scale_y = ((0.84 + 0.16 * wave + 0.05 * flicker + 0.22 * boost) * strength).max(0.05);
+        let scale_x = ((0.94 + 0.06 * flicker + 0.10 * boost) * (0.75 + 0.25 * strength)).max(0.05);
         let anchor_y = -flame.height * 0.5 * (scale_y - 1.0);
         let translation = Val2::px(flicker * 2.2, anchor_y - boost * 2.0);
         if transform.translation != translation {
@@ -743,13 +894,13 @@ pub(super) fn animate_furnace(
         if transform.scale != scale {
             transform.scale = scale;
         }
-        let alpha = (flame.alpha * (0.82 + 0.18 * wave) + 0.15 * boost).clamp(0.0, 1.0);
+        let alpha = (flame.alpha * (0.82 + 0.18 * wave) * strength + 0.15 * boost).clamp(0.0, 1.0);
         set_bg(&mut bg, flame.color.with_alpha(alpha));
     }
 
     for mut bg in &mut glows {
         let alpha = if burning {
-            0.34 + 0.08 * (elapsed * 4.5).sin() + 0.28 * boost
+            (0.10 + 0.24 * heat) + 0.06 * (elapsed * 4.5).sin() * heat + 0.28 * boost
         } else {
             0.05
         };
@@ -935,7 +1086,10 @@ pub(super) fn update_hud(
             HudText::Speed => {
                 let speed = format!("{} m/s", format_decimal(game.current_speed(), 1));
                 set_text(&mut text, speed);
-                set_color(&mut color, if game.is_burning() { INK } else { DIM });
+                set_color(
+                    &mut color,
+                    if game.current_speed() > 0.0 { INK } else { DIM },
+                );
             }
             HudText::Fare => {
                 set_text(&mut text, format_count(game.fare.floor()));
@@ -946,19 +1100,28 @@ pub(super) fn update_hud(
                 set_color(&mut color, INK);
             }
             HudText::Burn => {
-                if game.is_burning() {
-                    set_text(
-                        &mut text,
+                let (message, tone) = match game.fire_status() {
+                    FireStatus::Out if game.coal > 0.0 => {
+                        ("Fire out - add wool & oily rags".to_string(), RED)
+                    }
+                    FireStatus::Out => ("Dead fire - shovel coal!".to_string(), RED),
+                    FireStatus::Dying => ("Dying - shovel coal!".to_string(), RED),
+                    FireStatus::Choked => ("Choked - too much coal".to_string(), RED),
+                    FireStatus::Kindling => ("Kindling - add coal".to_string(), GOLD),
+                    FireStatus::Building => ("Fire building - add coal".to_string(), GOLD),
+                    FireStatus::Even if game.boiler_water <= 0.0 => {
+                        ("Dry boiler - add water!".to_string(), RED)
+                    }
+                    FireStatus::Even => (
                         format!(
-                            "Burning - {}s of fire left",
+                            "Even fire - {}s coal left",
                             format_decimal(game.coal_seconds_left(), 1)
                         ),
-                    );
-                    set_color(&mut color, GOLD);
-                } else {
-                    set_text(&mut text, "Dead fire - shovel coal!");
-                    set_color(&mut color, RED);
-                }
+                        GOLD,
+                    ),
+                };
+                set_text(&mut text, message);
+                set_color(&mut color, tone);
             }
             HudText::Station => {
                 set_text(
@@ -995,14 +1158,77 @@ pub(super) fn update_hud(
                 );
                 set_color(&mut color, BRASS);
             }
+            HudText::WaterDetail => {
+                set_text(
+                    &mut text,
+                    format!(
+                        "Boiler {}/{}  ·  Tender {}/{}",
+                        format_decimal(game.boiler_water, 0),
+                        format_decimal(BOILER_CAPACITY, 0),
+                        format_decimal(game.tender_water, 0),
+                        format_decimal(TENDER_CAPACITY, 0),
+                    ),
+                );
+                let tone = if game.boiler_water <= 0.0 {
+                    FIRE_HOT
+                } else if !game.can_add_water() {
+                    FOOTER_DIM
+                } else {
+                    PANEL_LIGHT
+                };
+                set_color(&mut color, tone);
+            }
+            HudText::KindleDetail => {
+                let (message, tone) = if game.is_lit() {
+                    ("Firebox lit".to_string(), FOOTER_DIM)
+                } else if game.can_kindle() {
+                    (
+                        "Wool & oily rags light the firebox".to_string(),
+                        PANEL_LIGHT,
+                    )
+                } else if game.boiler_water <= 0.0 {
+                    ("Add water to the boiler first".to_string(), BRASS)
+                } else if game.coal <= 0.0 {
+                    ("Shovel a little coal first".to_string(), BRASS)
+                } else if game.coal > KINDLE_COAL_MAX {
+                    ("Too much coal - light the firebox".to_string(), FIRE_HOT)
+                } else {
+                    ("Light the firebox".to_string(), PANEL_LIGHT)
+                };
+                set_text(&mut text, message);
+                set_color(&mut color, tone);
+            }
             HudText::Feedback => {
                 if fx.timer > 0.0 {
                     let alpha = (fx.timer / fx.duration).clamp(0.0, 1.0);
                     set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
-                    set_text(&mut text, "CLICK FURNACE OR PRESS SPACE TO STOKE");
-                    set_color(&mut color, MUTED);
+                    let (hint, tone) = if !game.is_lit() {
+                        if game.boiler_water <= 0.0 {
+                            ("ADD WATER TO THE BOILER (W)", MUTED)
+                        } else if game.coal <= 0.0 {
+                            ("SHOVEL A LITTLE COAL (SPACE)", MUTED)
+                        } else if game.coal > KINDLE_COAL_MAX {
+                            ("TOO MUCH COAL - LIGHT THE FIREBOX (K)", RED)
+                        } else {
+                            ("ADD WOOL & OILY RAGS TO LIGHT THE FIRE (K)", MUTED)
+                        }
+                    } else if game.coal <= 0.0 {
+                        ("DYING FIRE - SHOVEL COAL (SPACE)", RED)
+                    } else if game.coal > FIREBOX_OVERFEED {
+                        ("TOO MUCH COAL - LET THE FIRE BREATHE", RED)
+                    } else if game.fire_heat < EVEN_FIRE_HEAT {
+                        ("ADD MORE COAL FOR A BIGGER EVEN FIRE", MUTED)
+                    } else if game.boiler_water <= 0.0 {
+                        ("BOILER DRY - ADD WATER (W)", RED)
+                    } else if game.boiler_water < 5.0 {
+                        ("BOILER RUNNING LOW - ADD WATER (W)", GOLD)
+                    } else {
+                        ("KEEP COAL AND WATER UP - CLICK OR SPACE", MUTED)
+                    };
+                    set_text(&mut text, hint);
+                    set_color(&mut color, tone);
                 }
             }
             HudText::NetStatus => {

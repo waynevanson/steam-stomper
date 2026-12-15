@@ -16,7 +16,7 @@ use bevy_stdb::prelude::*;
 
 use crate::module_bindings::{DbConnection, LobbyTableAccessor, MemberTableAccessor, RemoteModule};
 
-pub use actions::{buy_upgrade, create_lobby, join_lobby, leave_lobby, shovel};
+pub use actions::{add_water, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel};
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 
 const TICK_INTERVAL_SECONDS: f32 = 1.0;

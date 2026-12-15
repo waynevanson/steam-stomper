@@ -53,6 +53,14 @@ pub(super) const TRAIN_RED: Color = Color::srgb(0.494, 0.145, 0.098);
 pub(super) const TRAIN_METAL: Color = Color::srgb(0.718, 0.573, 0.294);
 pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 
+pub(super) const WATER_BUTTON: Color = Color::srgb(0.153, 0.282, 0.361);
+pub(super) const WATER_BUTTON_HOVER: Color = Color::srgb(0.184, 0.333, 0.424);
+pub(super) const WATER_BUTTON_PRESSED: Color = Color::srgb(0.122, 0.227, 0.290);
+pub(super) const KINDLE_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
+pub(super) const KINDLE_BUTTON_HOVER: Color = Color::srgb(0.541, 0.184, 0.122);
+pub(super) const KINDLE_BUTTON_PRESSED: Color = Color::srgb(0.349, 0.110, 0.075);
+pub(super) const ACTION_BUTTON_DISABLED: Color = Color::srgb(0.302, 0.282, 0.231);
+
 pub(super) const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
 pub(super) const FURNACE_BRICK_HOVER: Color = Color::srgb(0.502, 0.220, 0.149);
 pub(super) const FURNACE_BRICK_PRESSED: Color = Color::srgb(0.349, 0.141, 0.098);

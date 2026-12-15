@@ -6,9 +6,11 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
+pub mod add_water_reducer;
 pub mod buy_upgrade_reducer;
 pub mod create_lobby_reducer;
 pub mod join_lobby_reducer;
+pub mod kindle_reducer;
 pub mod leave_lobby_reducer;
 pub mod lobby_table;
 pub mod lobby_type;
@@ -17,9 +19,11 @@ pub mod member_type;
 pub mod shovel_reducer;
 pub mod tick_lobby_reducer;
 
+pub use add_water_reducer::add_water;
 pub use buy_upgrade_reducer::buy_upgrade;
 pub use create_lobby_reducer::create_lobby;
 pub use join_lobby_reducer::join_lobby;
+pub use kindle_reducer::kindle;
 pub use leave_lobby_reducer::leave_lobby;
 pub use lobby_table::*;
 pub use lobby_type::Lobby;
@@ -36,9 +40,11 @@ pub use tick_lobby_reducer::tick_lobby;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    AddWater,
     BuyUpgrade { upgrade: u8 },
     CreateLobby { name: String, callsign: String },
     JoinLobby { code: String, callsign: String },
+    Kindle,
     LeaveLobby,
     Shovel,
     TickLobby,
@@ -51,9 +57,11 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::AddWater => "add_water",
             Reducer::BuyUpgrade { .. } => "buy_upgrade",
             Reducer::CreateLobby { .. } => "create_lobby",
             Reducer::JoinLobby { .. } => "join_lobby",
+            Reducer::Kindle => "kindle",
             Reducer::LeaveLobby => "leave_lobby",
             Reducer::Shovel => "shovel",
             Reducer::TickLobby => "tick_lobby",
@@ -63,6 +71,7 @@ impl __sdk::Reducer for Reducer {
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::AddWater => __sats::bsatn::to_vec(&add_water_reducer::AddWaterArgs {}),
             Reducer::BuyUpgrade { upgrade } => {
                 __sats::bsatn::to_vec(&buy_upgrade_reducer::BuyUpgradeArgs {
                     upgrade: upgrade.clone(),
@@ -80,6 +89,7 @@ impl __sdk::Reducer for Reducer {
                     callsign: callsign.clone(),
                 })
             }
+            Reducer::Kindle => __sats::bsatn::to_vec(&kindle_reducer::KindleArgs {}),
             Reducer::LeaveLobby => __sats::bsatn::to_vec(&leave_lobby_reducer::LeaveLobbyArgs {}),
             Reducer::Shovel => __sats::bsatn::to_vec(&shovel_reducer::ShovelArgs {}),
             Reducer::TickLobby => __sats::bsatn::to_vec(&tick_lobby_reducer::TickLobbyArgs {}),

@@ -1,6 +1,9 @@
 //! Client-side view of the shared simulation rules and number formatting.
 
-pub use cleveland_steamer_sim::{GameState, UpgradeKind, ALL_UPGRADES};
+pub use cleveland_steamer_sim::{
+    FireStatus, GameState, UpgradeKind, ALL_UPGRADES, BOILER_CAPACITY, EVEN_FIRE_HEAT,
+    FIREBOX_OVERFEED, KINDLE_COAL_MAX, TENDER_CAPACITY,
+};
 
 use crate::module_bindings::Lobby;
 
@@ -8,6 +11,9 @@ use crate::module_bindings::Lobby;
 pub fn game_from_lobby(row: &Lobby) -> GameState {
     let mut game = GameState {
         coal: row.coal,
+        boiler_water: row.boiler_water,
+        tender_water: row.tender_water,
+        fire_heat: row.fire_heat,
         distance: row.distance,
         fare: row.fare,
         shovels: row.shovels,

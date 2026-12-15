@@ -11,6 +11,33 @@ pub const STATION_SPACING: f64 = 1_000.0;
 /// Base fare earned per metre travelled, before the conductor bonus.
 pub const BASE_FARE_PER_METER: f64 = 0.25;
 
+/// Water held by the boiler. One unit of water boils into one unit of steam.
+pub const BOILER_CAPACITY: f64 = 20.0;
+
+/// Water carried in the tender reservoir.
+pub const TENDER_CAPACITY: f64 = 120.0;
+
+/// Water moved from the tender into the boiler by one fill action.
+pub const WATER_TRANSFER: f64 = 5.0;
+
+/// Coal an unlit firebox accepts before the kindling is smothered.
+pub const KINDLE_COAL_MAX: f64 = 4.0;
+
+/// Coal the lit firebox can hold before it is completely full.
+pub const FIREBOX_COAL_CAPACITY: f64 = 12.0;
+
+/// Coal needed to support an even, full-heat fire.
+pub const FIREBOX_EVEN_COAL: f64 = 5.0;
+
+/// Coal above this level chokes the fire instead of feeding it.
+pub const FIREBOX_OVERFEED: f64 = 6.0;
+
+/// Heat right after the wool and oily rags catch.
+pub const KINDLING_HEAT: f64 = 0.3;
+
+/// Heat at or above which the fire is considered even and fully lit.
+pub const EVEN_FIRE_HEAT: f64 = 0.95;
+
 /// Largest simulation step accepted from a single frame. A long stall (window
 /// drag, suspended laptop) should not teleport the train down the line.
 const MAX_TICK_SECONDS: f64 = 0.25;
@@ -18,6 +45,21 @@ const MAX_TICK_SECONDS: f64 = 0.25;
 /// Longest wall-clock gap a lobby catches up in one server call. Longer
 /// absences are truncated rather than letting an idle stoker run away.
 pub const MAX_CATCHUP_SECONDS: f64 = 300.0;
+
+/// How fast the fire climbs toward its target heat, per second.
+const HEAT_UP_RATE: f64 = 0.55;
+
+/// How fast the fire cools when starved or choked, per second.
+const HEAT_DOWN_RATE: f64 = 0.65;
+
+/// Fraction of heat lost at a completely full firebox.
+const OVERFEED_HEAT_PENALTY: f64 = 0.4;
+
+/// Fraction of steam lost at a completely full firebox.
+const OVERFEED_EFFICIENCY_PENALTY: f64 = 0.5;
+
+/// Water boiled per coal burnt by a clean, even fire.
+const WATER_PER_COAL: f64 = 1.0;
 
 /// The five endlessly repeatable upgrades.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -52,7 +94,7 @@ impl UpgradeKind {
         match self {
             Self::Shovel => "+25% coal per shovel",
             Self::Fire => "+20% coal burnt per second",
-            Self::Wheels => "+30% distance per coal",
+            Self::Wheels => "+30% distance per steam",
             Self::Stoker => "+25% automatic shovelling per second",
             Self::Conductor => "+30% fare per metre",
         }
@@ -106,6 +148,17 @@ impl UpgradeKind {
     }
 }
 
+/// The state of the firebox, derived from its coal and heat.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FireStatus {
+    Out,
+    Dying,
+    Choked,
+    Kindling,
+    Building,
+    Even,
+}
+
 /// The whole state of one endless run.
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::prelude::Resource))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -113,6 +166,12 @@ impl UpgradeKind {
 pub struct GameState {
     /// Unburnt coal sitting in the firebox.
     pub coal: f64,
+    /// Water currently in the boiler, waiting to be turned into steam.
+    pub boiler_water: f64,
+    /// Water remaining in the tender reservoir.
+    pub tender_water: f64,
+    /// Firebox heat in `0.0..=1.0`. Zero means the fire is out.
+    pub fire_heat: f64,
     /// Total metres travelled. Never resets.
     pub distance: f64,
     /// Fare collected and not yet spent.
@@ -130,6 +189,9 @@ impl Default for GameState {
     fn default() -> Self {
         Self {
             coal: 0.0,
+            boiler_water: 0.0,
+            tender_water: TENDER_CAPACITY,
+            fire_heat: 0.0,
             distance: 0.0,
             fare: 0.0,
             shovels: 0,
@@ -149,6 +211,7 @@ impl Default for GameState {
 pub struct TickOutcome {
     pub coal_added: f64,
     pub coal_burned: f64,
+    pub water_used: f64,
     pub distance_gained: f64,
     pub fare_gained: f64,
 }
@@ -159,12 +222,12 @@ impl GameState {
         2.0 * 1.25_f64.powf(self.shovel_level as f64)
     }
 
-    /// Coal consumed by the fire per second while there is coal to burn.
+    /// Coal consumed by the fire per second at an even fire.
     pub fn burn_rate(&self) -> f64 {
         1.2_f64.powf(self.fire_level as f64)
     }
 
-    /// Metres travelled per coal burnt.
+    /// Metres travelled per unit of water turned into steam.
     pub fn distance_per_coal(&self) -> f64 {
         10.0 * 1.3_f64.powf(self.wheel_level as f64)
     }
@@ -184,27 +247,114 @@ impl GameState {
         BASE_FARE_PER_METER * 1.3_f64.powf(self.conductor_level as f64)
     }
 
-    /// Cruising speed in metres per second while the fire is lit.
+    /// True while there is any heat left in the firebox.
+    pub fn is_lit(&self) -> bool {
+        self.fire_heat > 0.0
+    }
+
+    /// Alias kept for the UI and old callers: a lit firebox shows flames.
+    pub fn is_burning(&self) -> bool {
+        self.is_lit()
+    }
+
+    /// How cleanly the fire is burning. A choked fire turns less coal into
+    /// steam, so overfeeding wastes fuel as well as slowing the engine.
+    pub fn combustion_efficiency(&self) -> f64 {
+        if self.coal <= FIREBOX_OVERFEED {
+            1.0
+        } else {
+            let over = ((self.coal - FIREBOX_OVERFEED)
+                / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
+                .clamp(0.0, 1.0);
+            1.0 - OVERFEED_EFFICIENCY_PENALTY * over
+        }
+    }
+
+    /// The heat the fire is trying to reach with its current coal bed.
+    /// Kindling carries a small fire; more coal builds it to an even fire.
+    fn fire_heat_target(&self) -> f64 {
+        if self.coal <= 0.0 {
+            0.0
+        } else if self.coal > FIREBOX_OVERFEED {
+            let over = ((self.coal - FIREBOX_OVERFEED)
+                / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
+                .clamp(0.0, 1.0);
+            1.0 - OVERFEED_HEAT_PENALTY * over
+        } else {
+            let bed = (self.coal / FIREBOX_EVEN_COAL).clamp(0.0, 1.0);
+            KINDLING_HEAT + (1.0 - KINDLING_HEAT) * bed
+        }
+    }
+
+    pub fn fire_status(&self) -> FireStatus {
+        if !self.is_lit() {
+            FireStatus::Out
+        } else if self.coal <= 0.0 {
+            FireStatus::Dying
+        } else if self.coal > FIREBOX_OVERFEED {
+            FireStatus::Choked
+        } else if self.fire_heat < 0.5 {
+            FireStatus::Kindling
+        } else if self.fire_heat < EVEN_FIRE_HEAT {
+            FireStatus::Building
+        } else {
+            FireStatus::Even
+        }
+    }
+
+    /// Cruising speed in metres per second at an even fire.
     pub fn cruising_speed(&self) -> f64 {
         self.burn_rate() * self.distance_per_coal()
     }
 
-    /// Current speed: zero when the firebox is empty.
+    /// Current speed: zero without heat, coal, or boiler water.
     pub fn current_speed(&self) -> f64 {
-        if self.coal > 0.0 {
-            self.cruising_speed()
+        if self.is_lit() && self.coal > 0.0 && self.boiler_water > 0.0 {
+            self.burn_rate()
+                * self.fire_heat
+                * self.distance_per_coal()
+                * self.combustion_efficiency()
         } else {
             0.0
         }
     }
 
-    pub fn is_burning(&self) -> bool {
-        self.coal > 0.0
+    /// Water turned into steam per second at the current fire and boiler.
+    pub fn steam_rate(&self) -> f64 {
+        if self.is_lit() && self.coal > 0.0 && self.boiler_water > 0.0 {
+            self.burn_rate() * self.fire_heat * WATER_PER_COAL * self.combustion_efficiency()
+        } else {
+            0.0
+        }
     }
 
-    /// Seconds of fire left at the current burn rate.
+    /// Seconds of coal left at the current heat.
     pub fn coal_seconds_left(&self) -> f64 {
-        self.coal / self.burn_rate()
+        let burn = self.burn_rate() * self.fire_heat;
+        if self.is_lit() && burn > 0.0 {
+            self.coal / burn
+        } else {
+            0.0
+        }
+    }
+
+    pub fn boiler_fraction(&self) -> f64 {
+        (self.boiler_water / BOILER_CAPACITY).clamp(0.0, 1.0)
+    }
+
+    pub fn tender_fraction(&self) -> f64 {
+        (self.tender_water / TENDER_CAPACITY).clamp(0.0, 1.0)
+    }
+
+    pub fn can_add_water(&self) -> bool {
+        self.boiler_water < BOILER_CAPACITY - 1e-9 && self.tender_water > 1e-9
+    }
+
+    pub fn can_kindle(&self) -> bool {
+        !self.is_lit()
+            && self.boiler_water > 0.0
+            && self.coal > 0.0
+            && self.coal <= KINDLE_COAL_MAX + 1e-9
     }
 
     /// Whole stations passed so far.
@@ -261,39 +411,128 @@ impl GameState {
         true
     }
 
-    /// Shovel coal into the firebox. Returns how much coal was added.
-    pub fn shovel(&mut self) -> f64 {
-        let added = self.shovel_amount();
+    /// Shovel coal into the firebox. An unlit firebox only takes a little coal
+    /// so the kindling is not smothered; a lit firebox takes coal up to full.
+    pub fn shovel(&mut self) -> Result<f64, &'static str> {
+        let limit = if self.is_lit() {
+            FIREBOX_COAL_CAPACITY
+        } else {
+            KINDLE_COAL_MAX
+        };
+        let room = (limit - self.coal).max(0.0);
+        if room <= 1e-9 {
+            return Err(if self.is_lit() {
+                "The firebox is full - let it burn down"
+            } else {
+                "Too much coal for kindling - light the firebox"
+            });
+        }
+        let added = self.shovel_amount().min(room);
         self.coal += added;
         self.shovels = self.shovels.saturating_add(1);
-        added
+        Ok(added)
+    }
+
+    /// Move water from the tender reservoir into the boiler.
+    pub fn add_water(&mut self) -> Result<f64, &'static str> {
+        if self.boiler_water >= BOILER_CAPACITY - 1e-9 {
+            return Err("The boiler is full");
+        }
+        if self.tender_water <= 1e-9 {
+            return Err("The tender is empty");
+        }
+        let amount = WATER_TRANSFER
+            .min(BOILER_CAPACITY - self.boiler_water)
+            .min(self.tender_water);
+        self.boiler_water += amount;
+        self.tender_water -= amount;
+        if self.tender_water < 1e-9 {
+            self.tender_water = 0.0;
+        }
+        Ok(amount)
+    }
+
+    /// Add wool and oily rags to a cold firebox and light it. The boiler must
+    /// already hold water, and the coal must be just a little so it does not
+    /// smother the kindling.
+    pub fn kindle(&mut self) -> Result<(), &'static str> {
+        if self.is_lit() {
+            return Err("The firebox is already lit");
+        }
+        if self.boiler_water <= 0.0 {
+            return Err("Fill the boiler with water first");
+        }
+        if self.coal <= 0.0 {
+            return Err("Add a little coal to the firebox first");
+        }
+        if self.coal > KINDLE_COAL_MAX + 1e-9 {
+            return Err("Too much coal smothers the kindling");
+        }
+        self.fire_heat = KINDLING_HEAT;
+        Ok(())
     }
 
     /// Advance the simulation by `dt` seconds.
     pub fn tick(&mut self, dt: f64) -> TickOutcome {
         let dt = dt.clamp(0.0, MAX_TICK_SECONDS);
-        if dt <= 0.0 {
+        if dt <= 0.0 || !self.is_lit() {
             return TickOutcome::default();
         }
 
-        let coal_added = self.auto_stoker() * dt;
-        self.coal += coal_added;
+        // The mechanical stoker feeds a lit fire, but never past an even bed.
+        let auto = self.auto_stoker();
+        let coal_added = if auto > 0.0 {
+            let room = (FIREBOX_OVERFEED - self.coal).max(0.0);
+            let added = (auto * dt).min(room);
+            self.coal += added;
+            added
+        } else {
+            0.0
+        };
 
-        let wanted = self.burn_rate() * dt;
+        let target = self.fire_heat_target();
+        let rate = if target >= self.fire_heat {
+            HEAT_UP_RATE
+        } else {
+            HEAT_DOWN_RATE
+        };
+        self.fire_heat = move_toward(self.fire_heat, target, rate * dt);
+        if self.fire_heat < 1e-9 {
+            self.fire_heat = 0.0;
+        }
+
+        let efficiency = self.combustion_efficiency();
+        let wanted = self.burn_rate() * self.fire_heat * dt;
         let coal_burned = self.coal.min(wanted);
         self.coal -= coal_burned;
         if self.coal < 1e-9 {
             self.coal = 0.0;
         }
 
-        let distance_gained = coal_burned * self.distance_per_coal();
+        // Only boiler water becomes steam; a dry boiler wastes the coal's heat.
+        let water_used = self
+            .boiler_water
+            .min(coal_burned * WATER_PER_COAL * efficiency);
+        self.boiler_water -= water_used;
+        if self.boiler_water < 1e-9 {
+            self.boiler_water = 0.0;
+        }
+
+        let stations_before = self.stations_passed();
+        let distance_gained = water_used * self.distance_per_coal();
         let fare_gained = distance_gained * self.fare_per_meter();
         self.distance += distance_gained;
         self.fare += fare_gained;
 
+        // Passing a station tops up the tender from the water column.
+        if self.stations_passed() > stations_before {
+            self.tender_water = TENDER_CAPACITY;
+        }
+
         TickOutcome {
             coal_added,
             coal_burned,
+            water_used,
             distance_gained,
             fare_gained,
         }
@@ -314,6 +553,17 @@ impl GameState {
     /// Clamp values that might have been corrupted in a save or sent by a peer.
     pub fn sanitize(&mut self) {
         self.coal = sanitize_non_negative(self.coal);
+        self.boiler_water = sanitize_non_negative(self.boiler_water).min(BOILER_CAPACITY);
+        self.tender_water = sanitize_non_negative(self.tender_water).min(TENDER_CAPACITY);
+        self.fire_heat = sanitize_non_negative(self.fire_heat).min(1.0);
+        if self.fire_heat <= 0.0 {
+            self.fire_heat = 0.0;
+            // Old saves and corrupted rows may hold a huge unlit pile; keep
+            // only what kindling can use so the firebox cannot soft-lock.
+            self.coal = self.coal.min(KINDLE_COAL_MAX);
+        } else {
+            self.coal = self.coal.min(FIREBOX_COAL_CAPACITY);
+        }
         self.distance = sanitize_non_negative(self.distance);
         self.fare = sanitize_non_negative(self.fare);
         self.shovel_level = self.shovel_level.min(100_000);
@@ -321,6 +571,16 @@ impl GameState {
         self.wheel_level = self.wheel_level.min(100_000);
         self.stoker_level = self.stoker_level.min(100_000);
         self.conductor_level = self.conductor_level.min(100_000);
+    }
+}
+
+fn move_toward(current: f64, target: f64, max_delta: f64) -> f64 {
+    if (target - current).abs() <= max_delta {
+        target
+    } else if target > current {
+        current + max_delta
+    } else {
+        current - max_delta
     }
 }
 
@@ -339,7 +599,7 @@ mod tests {
     #[test]
     fn shovelling_adds_coal_and_counts_shovels() {
         let mut game = GameState::default();
-        let added = game.shovel();
+        let added = game.shovel().unwrap();
         assert_eq!(added, 2.0);
         assert_eq!(game.coal, 2.0);
         assert_eq!(game.shovels, 1);
@@ -353,6 +613,7 @@ mod tests {
             let outcome = game.tick(step);
             total.coal_added += outcome.coal_added;
             total.coal_burned += outcome.coal_burned;
+            total.water_used += outcome.water_used;
             total.distance_gained += outcome.distance_gained;
             total.fare_gained += outcome.fare_gained;
             remaining -= step;
@@ -361,16 +622,58 @@ mod tests {
     }
 
     #[test]
-    fn burning_coal_moves_the_train_and_earns_fare() {
+    fn startup_needs_water_little_coal_and_kindling() {
         let mut game = GameState::default();
-        game.shovel();
+        assert_eq!(game.tender_water, TENDER_CAPACITY);
+        assert_eq!(game.kindle(), Err("Fill the boiler with water first"));
+
+        assert_eq!(game.add_water().unwrap(), WATER_TRANSFER);
+        assert_eq!(game.kindle(), Err("Add a little coal to the firebox first"));
+
+        assert_eq!(game.shovel().unwrap(), 2.0);
+        assert!(game.can_kindle());
+        assert_eq!(game.kindle(), Ok(()));
+        assert!(game.is_lit());
+        assert!((game.fire_heat - KINDLING_HEAT).abs() < 1e-9);
+        assert_eq!(game.kindle(), Err("The firebox is already lit"));
+
+        // A cold firebox only takes a little coal so kindling is not smothered.
+        let mut cold = GameState::default();
+        assert_eq!(cold.shovel().unwrap(), 2.0);
+        assert_eq!(cold.shovel().unwrap(), 2.0);
+        assert!(cold.shovel().is_err());
+        assert_eq!(cold.coal, KINDLE_COAL_MAX);
+    }
+
+    #[test]
+    fn water_moves_from_tender_to_boiler() {
+        let mut game = GameState::default();
+        for _ in 0..4 {
+            assert!(game.add_water().is_ok());
+        }
+        assert_eq!(game.boiler_water, BOILER_CAPACITY);
+        assert_eq!(game.tender_water, TENDER_CAPACITY - BOILER_CAPACITY);
+        assert_eq!(game.add_water(), Err("The boiler is full"));
+        assert_eq!(game.boiler_fraction(), 1.0);
+    }
+
+    #[test]
+    fn steam_moves_the_train_and_earns_fare() {
+        let mut game = GameState {
+            coal: FIREBOX_OVERFEED,
+            boiler_water: 2.0,
+            fire_heat: 1.0,
+            ..Default::default()
+        };
         let outcome = tick_for(&mut game, 1.0);
         assert!((outcome.coal_burned - 1.0).abs() < 1e-9);
+        assert!((outcome.water_used - 1.0).abs() < 1e-9);
         assert!((outcome.distance_gained - 10.0).abs() < 1e-9);
         assert!((outcome.fare_gained - 2.5).abs() < 1e-9);
         assert!((game.distance - 10.0).abs() < 1e-9);
         assert!((game.fare - 2.5).abs() < 1e-9);
-        assert!((game.coal - 1.0).abs() < 1e-9);
+        assert!((game.coal - (FIREBOX_OVERFEED - 1.0)).abs() < 1e-9);
+        assert!((game.boiler_water - 1.0).abs() < 1e-9);
     }
 
     #[test]
@@ -384,53 +687,131 @@ mod tests {
     }
 
     #[test]
+    fn a_dry_boiler_burns_coal_without_steam() {
+        let mut game = GameState {
+            coal: FIREBOX_OVERFEED,
+            boiler_water: 0.0,
+            fire_heat: 1.0,
+            ..Default::default()
+        };
+        let outcome = tick_for(&mut game, 1.0);
+        assert!((outcome.coal_burned - 1.0).abs() < 1e-9);
+        assert_eq!(outcome.water_used, 0.0);
+        assert_eq!(outcome.distance_gained, 0.0);
+        assert_eq!(game.current_speed(), 0.0);
+    }
+
+    #[test]
     fn the_fire_only_burns_coal_that_is_in_the_firebox() {
         let mut game = GameState {
             coal: 0.25,
+            boiler_water: 1.0,
+            fire_heat: 1.0,
             ..Default::default()
         };
         let outcome = tick_for(&mut game, 1.0);
         assert!((outcome.coal_burned - 0.25).abs() < 1e-9);
         assert_eq!(game.coal, 0.0);
+        assert!((outcome.water_used - 0.25).abs() < 1e-9);
         assert!((game.distance - 2.5).abs() < 1e-9);
     }
 
     #[test]
     fn long_frames_are_clamped_so_the_train_cannot_teleport() {
         let mut game = GameState {
-            coal: 100.0,
+            coal: FIREBOX_OVERFEED,
+            boiler_water: 100.0,
+            fire_heat: 1.0,
             ..Default::default()
         };
         game.tick(60.0);
-        assert!((game.coal - (100.0 - 0.25)).abs() < 1e-9);
+        assert!((game.coal - (FIREBOX_OVERFEED - 0.25)).abs() < 1e-9);
+        assert!((game.boiler_water - (100.0 - 0.25)).abs() < 1e-9);
     }
 
     #[test]
     fn advance_catches_up_in_substeps_and_caps_long_absences() {
         let mut advanced = GameState {
-            coal: 100.0,
+            coal: FIREBOX_OVERFEED,
+            boiler_water: 100.0,
+            fire_heat: 1.0,
             ..Default::default()
         };
         advanced.advance(1.0);
-        assert!((advanced.coal - 99.0).abs() < 1e-9);
+        assert!((advanced.coal - (FIREBOX_OVERFEED - 1.0)).abs() < 1e-9);
+        assert!((advanced.boiler_water - 99.0).abs() < 1e-9);
 
+        // A very strong stoker keeps the firebox at the even level so the
+        // boiler water records exactly how long `advance` simulated.
         let mut capped = GameState {
-            coal: 1_000.0,
+            coal: FIREBOX_OVERFEED,
+            boiler_water: 1_000.0,
+            fire_heat: 1.0,
+            stoker_level: 100,
             ..Default::default()
         };
         capped.advance(MAX_CATCHUP_SECONDS + 60.0);
-        assert!((capped.coal - (1_000.0 - MAX_CATCHUP_SECONDS)).abs() < 1e-6);
+        assert!((capped.boiler_water - (1_000.0 - MAX_CATCHUP_SECONDS)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn adding_coal_builds_an_even_fire_and_overfeeding_chokes_it() {
+        let mut game = GameState {
+            boiler_water: 10.0,
+            ..Default::default()
+        };
+        game.shovel().unwrap();
+        game.kindle().unwrap();
+        assert_eq!(game.fire_status(), FireStatus::Kindling);
+
+        tick_for(&mut game, 1.0);
+        assert_eq!(game.fire_status(), FireStatus::Building);
+
+        // The little kindling bed alone cannot reach an even fire.
+        assert!(game.fire_heat < EVEN_FIRE_HEAT);
+        while game.coal < FIREBOX_EVEN_COAL {
+            game.shovel().unwrap();
+        }
+        tick_for(&mut game, 1.0);
+        assert!(game.fire_heat >= EVEN_FIRE_HEAT);
+        assert_eq!(game.fire_status(), FireStatus::Even);
+
+        game.coal = FIREBOX_OVERFEED + (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED) / 2.0;
+        assert_eq!(game.fire_status(), FireStatus::Choked);
+        assert!(game.combustion_efficiency() < 1.0);
+        let before = game.fire_heat;
+        tick_for(&mut game, 1.0);
+        assert!(game.fire_heat < before);
     }
 
     #[test]
     fn a_mechanical_stoker_shovels_without_clicks() {
         let mut game = GameState {
+            coal: FIREBOX_EVEN_COAL,
+            boiler_water: 10.0,
+            fire_heat: 1.0,
             stoker_level: 1,
             ..Default::default()
         };
         assert!((game.auto_stoker() - 0.5).abs() < 1e-9);
         let outcome = tick_for(&mut game, 1.0);
         assert!((outcome.coal_added - 0.5).abs() < 1e-9);
+    }
+
+    #[test]
+    fn passing_a_station_refills_the_tender() {
+        let mut game = GameState {
+            distance: 995.0,
+            coal: 10.0,
+            boiler_water: BOILER_CAPACITY,
+            tender_water: 5.0,
+            fire_heat: 1.0,
+            ..Default::default()
+        };
+        let outcome = tick_for(&mut game, 1.0);
+        assert!(outcome.distance_gained > 0.0);
+        assert!(game.distance >= STATION_SPACING);
+        assert_eq!(game.tender_water, TENDER_CAPACITY);
     }
 
     #[test]
@@ -503,6 +884,9 @@ mod tests {
     fn sanitize_clears_bad_values() {
         let mut game = GameState {
             coal: f64::NAN,
+            boiler_water: f64::NAN,
+            tender_water: -4.0,
+            fire_heat: f64::NAN,
             distance: -4.0,
             fare: f64::INFINITY,
             shovel_level: u32::MAX,
@@ -510,8 +894,24 @@ mod tests {
         };
         game.sanitize();
         assert_eq!(game.coal, 0.0);
+        assert_eq!(game.boiler_water, 0.0);
+        assert_eq!(game.tender_water, 0.0);
+        assert_eq!(game.fire_heat, 0.0);
         assert_eq!(game.distance, 0.0);
         assert_eq!(game.fare, 0.0);
         assert_eq!(game.shovel_level, 100_000);
+
+        let mut high = GameState {
+            coal: 99.0,
+            boiler_water: 99.0,
+            tender_water: 500.0,
+            fire_heat: 2.0,
+            ..Default::default()
+        };
+        high.sanitize();
+        assert_eq!(high.fire_heat, 1.0);
+        assert_eq!(high.coal, FIREBOX_COAL_CAPACITY);
+        assert_eq!(high.boiler_water, BOILER_CAPACITY);
+        assert_eq!(high.tender_water, TENDER_CAPACITY);
     }
 }

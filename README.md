@@ -3,37 +3,49 @@
 An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 
 You are the engineer of an old steam engine with a firebox that will not stoke
-itself. Shovel coal into it, keep the fire burning, and the train rolls further
-down an endless line. Every metre travelled earns fare; fare buys bigger
-shovels, hotter fires, better wheels, and a mechanical stoker that keeps working
-while you rest. There is no last stop and no ending: every upgrade repeats
-forever and the distance counter only goes up.
+itself. Fill the boiler with water, lay a little coal, light the wool and oily
+rags, then build an even fire and keep the water and coal balanced so the train
+rolls further down an endless line. Every metre travelled earns fare; fare buys
+bigger shovels, hotter fires, better wheels, and a mechanical stoker that keeps
+working while you rest. There is no last stop and no ending: every upgrade
+repeats forever and the distance counter only goes up.
 
 ## How it plays
 
-- **Shovel coal.** Click the furnace or hold `Space`. Each shovel throws coal
-  into the firebox (2 coal to begin with).
-- **Burn coal to travel.** The fire consumes coal continuously (1 coal per
-  second to begin with). Each coal burnt moves the train 10 metres. When the
-  firebox is empty the train stops, so keep shovelling.
+- **Start the fire.** Add water from the tender to the boiler (`W` or the
+  `ADD WATER` button), shovel a little coal into the firebox (`Space` or click
+  the furnace), then add wool and oily rags (`K` or the `WOOL & OILY RAGS`
+  button) to light it. The boiler needs water before it will light, and too much
+  coal smothers the kindling.
+- **Build an even fire.** Once lit, add more coal so the firebox grows from a
+  kindling flame to a full, even fire. A bed of about five coal holds an even
+  fire; above six coal chokes and wastes fuel, while an empty firebox lets the
+  fire die out.
+- **Boil water into steam.** Heat from the firebox turns boiler water into
+  steam, and steam drives the train 10 metres per unit of water. A dry boiler
+  burns coal without moving the train, so keep topping the boiler up from the
+  tender.
+- **Keep the balance.** Coal burns at 1 per second at an even fire. The tender
+  refills whenever the train passes a station (every 1,000 metres), so keep
+  transferring water into the boiler and shovelling coal as the fire burns.
 - **Earn fare.** Every metre travelled earns fare (0.25 per metre to begin
   with). Fare is spent on upgrades; it is never a score that ends the run.
 - **Buy upgrades forever.** Costs rise each level, effects compound, and the
   list never runs out. Upgrades can be clicked or bought with `1`–`5`.
-- **Pass stations.** A station marker passes every 1,000 metres. Stations are
-  progress markers only — the line continues without end.
 - **Build an engine that runs itself.** The Mechanical Stoker shovels coal
-  automatically, so an upgraded engine keeps travelling even while you watch.
+  automatically into a lit fire and never overfeeds it, so an upgraded engine
+  keeps travelling even while you watch.
 - **Share a train.** Online, the depot lobby browser lets you create a new game
   or join an existing one by code or by clicking it. Everyone in a lobby shares
-  one firebox, fare and upgrades; the crew board ranks each engineer's shovels.
-  With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a local solo run.
+  one boiler, tender, firebox, fare and upgrades; the crew board ranks each
+  engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a
+  local solo run.
 
 | #   | Upgrade           | Effect                               | Base cost |
 | --- | ----------------- | ------------------------------------ | --------- |
 | 1   | Bigger Shovel     | +25% coal per shovel                 | 25 fare   |
 | 2   | Hotter Fire       | +20% coal burnt per second (faster)  | 40 fare   |
-| 3   | Greased Wheels    | +30% distance per coal               | 60 fare   |
+| 3   | Greased Wheels    | +30% distance per steam              | 60 fare   |
 | 4   | Mechanical Stoker | +25% automatic shovelling per second | 100 fare  |
 | 5   | Fare Conductor    | +30% fare per metre travelled        | 140 fare  |
 
@@ -42,16 +54,18 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 
 ## Controls
 
-| Input                       | Action                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------- |
-| Click the furnace           | Throw coal into the firebox                                                           |
-| `Space` (tap or hold)       | Shovel coal; holding repeats automatically                                            |
-| Click an upgrade            | Buy one level if you have enough fare                                                 |
-| `1` / `2` / `3` / `4` / `5` | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
-| Click a field and type      | Enter a lobby name or join code in the depot browser                                  |
-| `Enter`                     | Create or join from the focused lobby field                                           |
-| Click `LEAVE LOBBY`         | Return to the lobby browser                                                           |
-| `Esc`                       | Quit (local progress is saved)                                                        |
+| Input                           | Action                                                                                |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire                             |
+| `Space` (tap or hold)           | Shovel coal; holding repeats automatically                                            |
+| Click `ADD WATER` or `W`        | Move water from the tender reservoir into the boiler                                  |
+| Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it                                           |
+| Click an upgrade                | Buy one level if you have enough fare                                                 |
+| `1` / `2` / `3` / `4` / `5`     | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
+| Click a field and type          | Enter a lobby name or join code in the depot browser                                  |
+| `Enter`                         | Create or join from the focused lobby field                                           |
+| Click `LEAVE LOBBY`             | Return to the lobby browser                                                           |
+| `Esc`                           | Quit (local progress is saved)                                                        |
 
 ## Play
 
@@ -88,13 +102,14 @@ cargo run -p cleveland-steamer  # run the client by itself
 
 `devenv up` keeps the backend running:
 
-- The **SpacetimeDB** process starts a local node at `http://127.0.0.1:3000`
-  with its data under `.spacetime/data`.
+- The **SpacetimeDB** process starts an ephemeral in-memory node at
+  `http://127.0.0.1:3000`. Lobbies and members are lost whenever the node
+  stops; `services.spacetime.inMemory` is enabled in `devenv.nix`.
 - The watched **server** process publishes `server/` and regenerates
   `client/src/module_bindings/` whenever server sources or workspace manifests
   change. Bindings are only written when their contents actually changed.
-  Publishing uses `--delete-data=always`, so schema changes over an older local
-  database replace its data automatically.
+  Publishing uses `--delete-data=always`, so schema changes replace the
+  in-memory database automatically.
 
 The shell also provides [bacon](https://dystroy.org/bacon) with jobs for the
 workspace: `bacon` checks all targets, `bacon clippy` runs clippy with
@@ -181,9 +196,10 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the latest run (`coal`, `distance`, `fare`, `shovels`, and upgrade levels). In a
-lobby the server is the source of truth; the saved run keeps offline solo play
-working and caches the last snapshot seen.
+the latest run (`coal`, `boiler_water`, `tender_water`, `fire_heat`, `distance`,
+`fare`, `shovels`, and upgrade levels). In a lobby the server is the source of
+truth; the saved run keeps offline solo play working and caches the last
+snapshot seen.
 
 - Windows: `%APPDATA%\ClevelandSteamer\save.json`
 - macOS: `~/Library/Application Support/ClevelandSteamer/save.json`

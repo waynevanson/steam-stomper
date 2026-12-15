@@ -18,6 +18,8 @@ pub(super) enum HudText {
     PerShovel,
     AutoStoker,
     ShovelHint,
+    WaterDetail,
+    KindleDetail,
     Feedback,
     NetStatus,
     Callsign,
@@ -68,6 +70,12 @@ pub(super) enum LobbyButton {
 
 #[derive(Component)]
 pub(super) struct FurnaceButton;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ActionButton {
+    Water,
+    Kindle,
+}
 
 #[derive(Component)]
 pub(super) struct FurnaceFlame {
