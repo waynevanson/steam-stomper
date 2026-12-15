@@ -1,4 +1,4 @@
-# TRAIN RANCH
+# CLEVELAND STEAMER
 
 A comic-strip game about a steam train, six ranches, and a boiler that will not
 stoke itself.
@@ -14,7 +14,7 @@ bearings, and eventually catenary wire, electric motors, and a white-and-red
 bullet train. The last stop is Neon Junction. The future has a cab and a love
 seat.
 
-> **Adults only.** Train Ranch is a flirty, suggestive comedy for players aged
+> **Adults only.** Cleveland Steamer is a flirty, suggestive comedy for players aged
 > 18 and over. It contains innuendo and sexual themes, but it is not explicit:
 > the camera stays on the curtains, the sparks, and the morning after. Every
 > character is an adult. Every encounter is consensual, can be declined, and can
@@ -75,10 +75,10 @@ Rust toolchain, not rust-overlay. Intel Macs can use the `macos-15-intel` CI
 binary, or build from source with Cargo.
 
 ```sh
-nix run .#              # build and play
-nix build .#            # result/bin/train-ranch
+nix run .#client        # build and play
+nix build .#client      # result/bin/cleveland-steamer
 nix develop             # devenv shell: Rust, Bevy libs, SpacetimeDB services
-nix run .#spacetimedb -- --version
+nix run .#server -- --version
 ```
 
 With direnv, `.envrc` is already set to `use flake`:
@@ -94,12 +94,12 @@ a local SpacetimeDB node service and a module watcher:
 devenv up       # start SpacetimeDB and watch/publish the server module
 publish         # watch server module and regenerate client bindings
 spacetime-ping  # check the local node
-cargo run -p train-ranch
+cargo run -p cleveland-steamer
 ```
 
 The node stores its data under `.spacetime/data` and listens on
-`http://127.0.0.1:3000` by default. The shell exports `TRAIN_RANCH_URI` and
-`TRAIN_RANCH_DB` to match.
+`http://127.0.0.1:3000` by default. The shell exports `CLEVELAND_STEAMER_URI` and
+`CLEVELAND_STEAMER_DB` to match.
 
 ### From source
 
@@ -108,14 +108,14 @@ platform. Linux also needs ALSA, udev, OpenSSL, X11/Wayland and their pkg-config
 files.
 
 ```sh
-cargo run --release -p train-ranch
+cargo run --release -p cleveland-steamer
 ```
 
 Build a redistributable binary with:
 
 ```sh
-cargo build --release -p train-ranch
-# target/release/train-ranch(.exe)
+cargo build --release -p cleveland-steamer
+# target/release/cleveland-steamer(.exe)
 ```
 
 ## The Rail Board (optional)
@@ -130,12 +130,12 @@ anything from the parlour stay local. The server module source is in `server/`.
 
 Environment variables:
 
-| Variable              | Default                 | Meaning                                 |
-| --------------------- | ----------------------- | --------------------------------------- |
-| `TRAIN_RANCH_OFFLINE` | unset                   | set to `1` to skip SpacetimeDB entirely |
-| `TRAIN_RANCH_URI`     | `http://127.0.0.1:3000` | SpacetimeDB server URI                  |
-| `TRAIN_RANCH_DB`      | `train-ranch`           | database name                           |
-| `TRAIN_RANCH_SAVE`    | platform save path      | override the save file location         |
+| Variable                    | Default                 | Meaning                                 |
+| --------------------------- | ----------------------- | --------------------------------------- |
+| `CLEVELAND_STEAMER_OFFLINE` | unset                   | set to `1` to skip SpacetimeDB entirely |
+| `CLEVELAND_STEAMER_URI`     | `http://127.0.0.1:3000` | SpacetimeDB server URI                  |
+| `CLEVELAND_STEAMER_DB`      | `cleveland-steamer`     | database name                           |
+| `CLEVELAND_STEAMER_SAVE`    | platform save path      | override the save file location         |
 
 For development, the `devenv up` command starts the node and the module watcher.
 The watcher regenerates `client/src/module_bindings/` from the published module.
@@ -147,12 +147,12 @@ the board locally.
 Progress saves automatically when a journey starts, at payout, after upgrades,
 and on departure.
 
-- Windows: `%APPDATA%\TrainRanch\save.json`
-- macOS: `~/Library/Application Support/TrainRanch/save.json`
-- Linux: `$XDG_DATA_HOME/train-ranch/save.json`, or
-  `~/.local/share/train-ranch/save.json`
+- Windows: `%APPDATA%\ClevelandSteamer\save.json`
+- macOS: `~/Library/Application Support/ClevelandSteamer/save.json`
+- Linux: `$XDG_DATA_HOME/cleveland-steamer/save.json`, or
+  `~/.local/share/cleveland-steamer/save.json`
 
-Set `TRAIN_RANCH_SAVE` to choose a different file. Delete the file to reset.
+Set `CLEVELAND_STEAMER_SAVE` to choose a different file. Delete the file to reset.
 Callsign and the age acknowledgement are kept when starting a new run with `R`;
 the journey, cash, upgrades, and engine stage reset.
 
@@ -160,13 +160,13 @@ the journey, cash, upgrades, and engine stage reset.
 
 ```sh
 cargo fmt --all --check
-cargo test -p train-ranch
+cargo test -p cleveland-steamer
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check --workspace
 ```
 
 ```sh
-cargo check -p train-ranch-server --target wasm32-unknown-unknown
+cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown
 ```
 
 The client's `src/module_bindings/` is generated SpacetimeDB output and is
@@ -184,7 +184,7 @@ checks the wasm server module, and builds the flake package on Linux.
 
 ## License
 
-Train Ranch is dual-licensed under either of:
+Cleveland Steamer is dual-licensed under either of:
 
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
 - MIT license ([LICENSE-MIT](LICENSE-MIT))

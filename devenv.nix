@@ -17,7 +17,7 @@ let
   rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
 
-  publishDatabase = "train-ranch";
+  publishDatabase = "cleveland-steamer";
 
   clientHost =
     if config.services.spacetime.listenAddress == "0.0.0.0" then
@@ -88,8 +88,8 @@ in
   );
 
   devenv.root = lib.mkOverride 500 ".";
-  devenv.dotfile = lib.mkOverride 500 "/tmp/train-ranch-devenv";
-  devenv.runtime = lib.mkOverride 500 "/tmp/train-ranch-devenv-runtime";
+  devenv.dotfile = lib.mkOverride 500 "/tmp/cleveland-steamer-devenv";
+  devenv.runtime = lib.mkOverride 500 "/tmp/cleveland-steamer-devenv-runtime";
   devenv.tmpdir = lib.mkOverride 500 "/tmp";
 
   packages = [
@@ -117,8 +117,8 @@ in
     # Wrap rustc so Cargo reuses compiled artifacts across clean builds and
     # checkouts. The dev shell supplies sccache, so the name resolves on PATH.
     RUSTC_WRAPPER = "sccache";
-    TRAIN_RANCH_URI = spacetimeUrl;
-    TRAIN_RANCH_DB = publishDatabase;
+    CLEVELAND_STEAMER_URI = spacetimeUrl;
+    CLEVELAND_STEAMER_DB = publishDatabase;
   }
   // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
     # Bevy's windowing and graphics libraries are dlopen'd at runtime rather
@@ -128,13 +128,13 @@ in
 
   enterShell = ''
     echo ""
-    echo "  TRAIN RANCH // ALL ABOARD"
+    echo "  CLEVELAND STEAMER // ALL ABOARD"
     echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
     echo "  devenv up                          start SpacetimeDB + watch/publish server changes"
     echo "  publish                            watch the server module and refresh client bindings"
     echo "  spacetime-ping                     check the local node"
-    echo "  cargo run -p train-ranch           start the game"
+    echo "  cargo run -p cleveland-steamer     start the game"
     echo ""
   '';
 
@@ -156,6 +156,6 @@ in
 
   scripts.train.exec = ''
     set -euo pipefail
-    cargo run -p train-ranch
+    cargo run -p cleveland-steamer
   '';
 }

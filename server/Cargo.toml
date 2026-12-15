@@ -1,9 +1,9 @@
 [package]
-name = "train-ranch-server"
+name = "cleveland-steamer-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "SpacetimeDB module for Train Ranch profiles and journey logs"
+description = "SpacetimeDB module for Cleveland Steamer profiles and journey logs"
 
 [lib]
 crate-type = ["cdylib"]

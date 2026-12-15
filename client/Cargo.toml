@@ -1,10 +1,10 @@
 [package]
-name = "train-ranch"
+name = "cleveland-steamer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Train Ranch — a comic-strip steam train romance game"
-default-run = "train-ranch"
+description = "Cleveland Steamer — a comic-strip steam train romance game"
+default-run = "cleveland-steamer"
 
 [dependencies]
 bevy = { version = "0.20.1", default-features = false, features = [

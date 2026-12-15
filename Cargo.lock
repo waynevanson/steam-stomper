@@ -1818,6 +1818,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cleveland-steamer"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "serde",
+ "serde_json",
+ "spacetimedb-sdk",
+]
+
+[[package]]
+name = "cleveland-steamer-server"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "spacetimedb",
+]
+
+[[package]]
 name = "clipboard-win"
 version = "5.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5745,24 +5763,6 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "train-ranch"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "serde",
- "serde_json",
- "spacetimedb-sdk",
-]
-
-[[package]]
-name = "train-ranch-server"
-version = "0.1.0"
-dependencies = [
- "log",
- "spacetimedb",
 ]
 
 [[package]]

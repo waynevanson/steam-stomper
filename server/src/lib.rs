@@ -1,4 +1,4 @@
-//! Train Ranch's SpacetimeDB module.
+//! Cleveland Steamer's SpacetimeDB module.
 //!
 //! The game is fully playable offline. When a SpacetimeDB instance is
 //! available, the client mirrors its run summary here so the Rail Board can
@@ -39,7 +39,7 @@ pub struct JourneyLog {
 
 #[reducer(init)]
 pub fn init(_ctx: &ReducerContext) {
-    log::info!("Train Ranch module initialised. All aboard.");
+    log::info!("Cleveland Steamer module initialised. All aboard.");
 }
 
 #[reducer(client_connected)]

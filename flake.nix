@@ -1,5 +1,5 @@
 {
-  description = "Train Ranch — a comic-strip steam train romance game";
+  description = "Cleveland Steamer — a comic-strip steam train romance game";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -103,8 +103,8 @@
             NIX_LDFLAGS = darwinLdFlags;
           };
 
-          train-ranch = rustPlatform.buildRustPackage {
-            pname = "train-ranch";
+          cleveland-steamer = rustPlatform.buildRustPackage {
+            pname = "cleveland-steamer";
             version = "0.1.0";
             src = lib.cleanSourceWith {
               src = ./.;
@@ -143,18 +143,18 @@
             # binary needs an explicit library path; Darwin binaries link
             # against the system frameworks directly.
             postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
-              wrapProgram $out/bin/train-ranch \
+              wrapProgram $out/bin/cleveland-steamer \
                 --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath linuxRuntimeLibs}
             '';
 
             meta = {
-              description = "Train Ranch — a comic-strip steam train romance game";
+              description = "";
               homepage = "https://github.com/waynevanson/train-ramch";
               license = with lib.licenses; [
                 mit
                 asl20
               ];
-              mainProgram = "train-ranch";
+              mainProgram = "cleveland-steamer";
               platforms = [
                 "x86_64-linux"
                 "aarch64-linux"
@@ -164,18 +164,16 @@
           };
         in
         {
-          packages.default = train-ranch;
-          packages.train-ranch = train-ranch;
-          packages.spacetimedb = spacetimedb;
-          packages.spacetime = spacetimedb;
+          packages.client = cleveland-steamer;
+          packages.server = spacetimedb;
 
-          apps.default = {
+          apps.client = {
             type = "app";
-            program = "${train-ranch}/bin/train-ranch";
-            meta.description = "Play Train Ranch";
+            program = "${cleveland-steamer}/bin/cleveland-steamer";
+            meta.description = "Play Cleveland Steamer";
           };
 
-          apps.spacetimedb = {
+          apps.server = {
             type = "app";
             program = "${spacetimedb}/bin/spacetime";
             meta.description = "SpacetimeDB 2.18.0 CLI from the upstream release";

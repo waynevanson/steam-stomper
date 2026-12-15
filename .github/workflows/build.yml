@@ -23,20 +23,20 @@ jobs:
         include:
           - name: Linux x86_64
             os: ubuntu-latest
-            artifact: train-ranch-linux-x86_64
-            binary: target/release/train-ranch
+            artifact: cleveland-steamer-linux-x86_64
+            binary: target/release/cleveland-steamer
           - name: macOS x86_64
             os: macos-15-intel
-            artifact: train-ranch-macos-x86_64
-            binary: target/release/train-ranch
+            artifact: cleveland-steamer-macos-x86_64
+            binary: target/release/cleveland-steamer
           - name: macOS aarch64
             os: macos-15
-            artifact: train-ranch-macos-aarch64
-            binary: target/release/train-ranch
+            artifact: cleveland-steamer-macos-aarch64
+            binary: target/release/cleveland-steamer
           - name: Windows x86_64
             os: windows-latest
-            artifact: train-ranch-windows-x86_64
-            binary: target/release/train-ranch.exe
+            artifact: cleveland-steamer-windows-x86_64
+            binary: target/release/cleveland-steamer.exe
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -60,7 +60,7 @@ jobs:
           workspaces: .
 
       - name: Build release binary
-        run: cargo build --release --locked -p train-ranch
+        run: cargo build --release --locked -p cleveland-steamer
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
@@ -86,7 +86,7 @@ jobs:
           workspaces: .
 
       - name: Check wasm module
-        run: cargo check -p train-ranch-server --target wasm32-unknown-unknown --locked
+        run: cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown --locked
 
   nix-linux:
     name: Nix package (Linux x86_64)
@@ -100,11 +100,11 @@ jobs:
         run: nix flake check --no-build
 
       - name: Build from the flake
-        run: nix build .# --print-build-logs
+        run: nix build .#client --print-build-logs
 
       - name: Upload Nix binary
         uses: actions/upload-artifact@v4
         with:
-          name: train-ranch-linux-x86_64-nix
-          path: result/bin/train-ranch
+          name: cleveland-steamer-linux-x86_64-nix
+          path: result/bin/cleveland-steamer
           if-no-files-found: error
