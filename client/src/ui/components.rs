@@ -37,12 +37,16 @@ pub(super) enum LobbyField {
 }
 
 #[derive(Component)]
-pub(super) struct LobbyOverlay;
+pub(super) struct LobbyPage;
+
+#[derive(Component)]
+pub(super) struct GamePage;
 
 #[derive(Component, Clone, Copy)]
 pub(super) enum LobbyText {
     Input(LobbyField),
     Status,
+    BoardEmpty,
     RowName(usize),
     RowMeta(usize),
 }

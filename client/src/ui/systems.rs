@@ -12,8 +12,8 @@ use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, LeaveLobbyButton,
-    LobbyButton, LobbyField, LobbyOverlay, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
+    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText, LeaveLobbyButton,
+    LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
     StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::{LobbyUi, ShovelFx, Toast};
@@ -352,12 +352,25 @@ pub(super) fn show_feedback(feedback: Res<ReducerFeedback>, mut toast: ResMut<To
     }
 }
 
-type LobbyOverlayQuery<'w, 's> = Query<
+type LobbyPageQuery<'w, 's> = Query<
     'w,
     's,
     &'static mut Node,
     (
-        With<LobbyOverlay>,
+        With<LobbyPage>,
+        Without<GamePage>,
+        Without<LobbyRow>,
+        Without<LeaveLobbyButton>,
+    ),
+>;
+
+type GamePageQuery<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut Node,
+    (
+        With<GamePage>,
+        Without<LobbyPage>,
         Without<LobbyRow>,
         Without<LeaveLobbyButton>,
     ),
@@ -369,7 +382,8 @@ type LeaveLobbyButtonQuery<'w, 's> = Query<
     &'static mut Node,
     (
         With<LeaveLobbyButton>,
-        Without<LobbyOverlay>,
+        Without<LobbyPage>,
+        Without<GamePage>,
         Without<LobbyRow>,
     ),
 >;
@@ -378,7 +392,11 @@ type LobbyRowQuery<'w, 's> = Query<
     'w,
     's,
     (&'static LobbyRow, &'static mut Node),
-    (Without<LobbyOverlay>, Without<LeaveLobbyButton>),
+    (
+        Without<LobbyPage>,
+        Without<GamePage>,
+        Without<LeaveLobbyButton>,
+    ),
 >;
 
 #[allow(clippy::too_many_arguments)]
@@ -387,19 +405,30 @@ pub(super) fn update_lobby_ui(
     board: Res<LobbyBoard>,
     ui: Res<LobbyUi>,
     toast: Res<Toast>,
-    mut overlays: LobbyOverlayQuery,
+    mut lobby_pages: LobbyPageQuery,
+    mut game_pages: GamePageQuery,
     mut leave_buttons: LeaveLobbyButtonQuery,
     mut rows: LobbyRowQuery,
     mut texts: Query<(&LobbyText, &mut Text, &mut TextColor)>,
 ) {
     let show_browser = state.show_lobby_browser();
-    for mut node in &mut overlays {
+    for mut node in &mut lobby_pages {
         set_display(
             &mut node,
             if show_browser {
                 Display::Flex
             } else {
                 Display::None
+            },
+        );
+    }
+    for mut node in &mut game_pages {
+        set_display(
+            &mut node,
+            if show_browser {
+                Display::None
+            } else {
+                Display::Flex
             },
         );
     }
@@ -475,6 +504,18 @@ pub(super) fn update_lobby_ui(
                     };
                     set_text(&mut text, message);
                     set_color(&mut color, MUTED);
+                }
+            }
+            LobbyText::BoardEmpty => {
+                if lobbies.is_empty() {
+                    set_text(
+                        &mut text,
+                        "No trains are boarding yet - start the first game.",
+                    );
+                    set_color(&mut color, MUTED);
+                } else {
+                    set_text(&mut text, "Click a lobby to join its crew.");
+                    set_color(&mut color, DIM);
                 }
             }
             LobbyText::RowName(index) => {

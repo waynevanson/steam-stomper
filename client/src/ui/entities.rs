@@ -10,8 +10,8 @@ use crate::game::ALL_UPGRADES;
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, HudText, LeaveLobbyButton,
-    LobbyButton, LobbyField, LobbyOverlay, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
+    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText, LeaveLobbyButton,
+    LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot, SmokePuff,
     StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::Fonts;
@@ -100,14 +100,17 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
                 ));
             }
 
-            root.spawn(Node {
-                width: percent(100.0),
-                height: percent(100.0),
-                flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(12.0)),
-                row_gap: px(8.0),
-                ..default()
-            })
+            root.spawn((
+                Node {
+                    width: percent(100.0),
+                    height: percent(100.0),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::all(px(12.0)),
+                    row_gap: px(8.0),
+                    ..default()
+                },
+                GamePage,
+            ))
             .with_children(|page| {
                 spawn_header(page, &fonts);
                 spawn_scene(page, &fonts);
@@ -127,7 +130,7 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
                 spawn_footer(page, &fonts);
             });
 
-            spawn_lobby_overlay(root, &fonts);
+            spawn_lobby_page(root, &fonts);
         });
 }
 
@@ -1618,28 +1621,34 @@ fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
         });
 }
 
-fn spawn_lobby_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn((
         Node {
             display: Display::None,
-            position_type: PositionType::Absolute,
-            left: px(0.0),
-            top: px(0.0),
             width: percent(100.0),
             height: percent(100.0),
-            padding: UiRect::all(px(20.0)),
+            flex_direction: FlexDirection::Column,
+            padding: UiRect::all(px(12.0)),
+            row_gap: px(8.0),
+            ..default()
+        },
+        LobbyPage,
+    ))
+    .with_children(|page| {
+        spawn_header(page, fonts);
+        page.spawn(Node {
+            width: percent(100.0),
+            flex_grow: 1.0,
+            min_height: px(0.0),
             align_items: AlignItems::Center,
             justify_content: JustifyContent::Center,
             ..default()
-        },
-        BackgroundColor(Color::srgba(0.02, 0.03, 0.025, 0.72)),
-        LobbyOverlay,
-    ))
-    .with_children(|overlay| {
-        overlay
-            .spawn((
+        })
+        .with_children(|body| {
+            body.spawn((
                 Node {
-                    width: px(640.0),
+                    width: px(760.0),
+                    max_width: percent(100.0),
                     flex_direction: FlexDirection::Column,
                     padding: UiRect::all(px(18.0)),
                     row_gap: px(8.0),
@@ -1712,6 +1721,16 @@ fn spawn_lobby_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     MUTED,
                     9.0,
                 ));
+                card.spawn((
+                    Text::new("No trains are boarding yet - start the first game."),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(10.5),
+                        ..default()
+                    },
+                    TextColor(MUTED),
+                    LobbyText::BoardEmpty,
+                ));
                 for index in 0..super::MAX_LOBBY_ROWS {
                     card.spawn((
                         Button,
@@ -1773,6 +1792,8 @@ fn spawn_lobby_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     TextColor(DIM),
                 ));
             });
+        });
+        spawn_lobby_footer(page, fonts);
     });
 }
 
@@ -1860,4 +1881,43 @@ fn spawn_lobby_button(
                 LetterSpacing::Px(1.4),
             ));
         });
+}
+
+fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    root.spawn(Node {
+        width: percent(100.0),
+        align_items: AlignItems::Center,
+        justify_content: JustifyContent::SpaceBetween,
+        padding: UiRect {
+            left: px(4.0),
+            right: px(4.0),
+            top: px(1.0),
+            bottom: px(0.0),
+        },
+        ..default()
+    })
+    .with_children(|row| {
+        row.spawn((
+            Text::new("CLICK A FIELD AND TYPE   ·   ENTER - create or join   ·   ESC - quit"),
+            TextFont {
+                font: fonts.heading.clone().into(),
+                font_size: FontSize::Px(9.0),
+                weight: FontWeight::MEDIUM,
+                ..default()
+            },
+            TextColor(FOOTER_DIM),
+            LetterSpacing::Px(1.1),
+        ));
+        row.spawn((
+            Text::new("PICK A LINE. START A CREW."),
+            TextFont {
+                font: fonts.heading.clone().into(),
+                font_size: FontSize::Px(9.5),
+                weight: FontWeight::BOLD,
+                ..default()
+            },
+            TextColor(BRASS),
+            LetterSpacing::Px(1.8),
+        ));
+    });
 }
