@@ -1,9 +1,9 @@
 //! Bevy UI for the endless train clicker.
 //!
 //! Everything is built from flat, ink-outlined UI nodes: an animated strip of
-//! track and train at the top, engine gauges on the left, the big shovel
-//! button in the middle, repeatable upgrades on the right, and the SpacetimeDB
-//! rail board underneath the gauges.
+//! track and train at the top, engine gauges on the left, the firebox furnace
+//! in the middle, repeatable upgrades on the right, and the SpacetimeDB rail
+//! board underneath the gauges.
 
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
@@ -32,7 +32,6 @@ const DIM: Color = Color::srgb(0.38, 0.42, 0.50);
 
 const EMBER: Color = Color::srgb(0.96, 0.42, 0.16);
 const EMBER_HOVER: Color = Color::srgb(1.0, 0.52, 0.22);
-const EMBER_PRESSED: Color = Color::srgb(0.84, 0.32, 0.10);
 const GOLD: Color = Color::srgb(1.0, 0.78, 0.30);
 const GREEN: Color = Color::srgb(0.36, 0.82, 0.55);
 const RED: Color = Color::srgb(0.96, 0.36, 0.36);
@@ -51,6 +50,18 @@ const TRAIN_RED: Color = Color::srgb(0.58, 0.14, 0.11);
 const TRAIN_METAL: Color = Color::srgb(0.34, 0.38, 0.46);
 const OUTLINE: Color = Color::srgb(0.02, 0.025, 0.035);
 
+const FURNACE_BRICK: Color = Color::srgb(0.34, 0.16, 0.115);
+const FURNACE_BRICK_HOVER: Color = Color::srgb(0.41, 0.20, 0.14);
+const FURNACE_BRICK_PRESSED: Color = Color::srgb(0.27, 0.12, 0.085);
+const FURNACE_MORTAR: Color = Color::srgb(0.21, 0.095, 0.07);
+const FURNACE_IRON: Color = Color::srgb(0.15, 0.16, 0.20);
+const FIREBOX_DARK: Color = Color::srgb(0.035, 0.026, 0.024);
+const FIRE_DEEP: Color = Color::srgb(0.62, 0.13, 0.05);
+const FIRE_HOT: Color = Color::srgb(1.0, 0.72, 0.20);
+const FIRE_CORE: Color = Color::srgb(1.0, 0.95, 0.72);
+const COAL_LUMP: Color = Color::srgb(0.07, 0.062, 0.068);
+const COAL_EDGE: Color = Color::srgb(0.28, 0.26, 0.30);
+
 const SCENE_HEIGHT: f32 = 128.0;
 const SCENE_BORDER: f32 = 2.0;
 const SLEEPER_SPACING: f32 = 56.0;
@@ -62,6 +73,7 @@ const CLOUD_SPAN: f32 = 1_600.0;
 const HOLD_SHOVEL_INTERVAL: f32 = 0.12;
 const FEEDBACK_SECONDS: f32 = 0.55;
 const TOAST_SECONDS: f32 = 1.7;
+const COAL_TOSS_FLIGHT: f32 = 0.36;
 
 // ---------------------------------------------------------------------------
 // Components and resources
@@ -97,7 +109,65 @@ enum HudText {
 }
 
 #[derive(Component)]
-struct ShovelButton;
+struct FurnaceButton;
+
+#[derive(Component)]
+struct FurnaceFlame {
+    phase: f32,
+    speed: f32,
+    height: f32,
+    color: Color,
+    alpha: f32,
+}
+
+#[derive(Component)]
+struct FurnaceGlow;
+
+#[derive(Component)]
+struct CoalToss {
+    delay: f32,
+    start: Vec2,
+    end: Vec2,
+    arc: f32,
+    spin: f32,
+}
+
+#[derive(Clone, Copy)]
+struct CoalTossSpec {
+    delay: f32,
+    start: Vec2,
+    end: Vec2,
+    arc: f32,
+    spin: f32,
+    size: f32,
+}
+
+const COAL_TOSSES: [CoalTossSpec; 3] = [
+    CoalTossSpec {
+        delay: 0.0,
+        start: Vec2::new(16.0, 16.0),
+        end: Vec2::new(49.0, 62.0),
+        arc: 17.0,
+        spin: -2.6,
+        size: 16.0,
+    },
+    CoalTossSpec {
+        delay: 0.09,
+        start: Vec2::new(24.0, 9.0),
+        end: Vec2::new(52.0, 64.0),
+        arc: 20.0,
+        spin: 2.2,
+        size: 14.0,
+    },
+    CoalTossSpec {
+        delay: 0.18,
+        start: Vec2::new(11.0, 25.0),
+        end: Vec2::new(50.0, 61.0),
+        arc: 15.0,
+        spin: -1.8,
+        size: 15.0,
+    },
+];
 
 #[derive(Component)]
 struct UpgradeButton(UpgradeKind);
@@ -205,7 +275,8 @@ pub fn add_ui(app: &mut App) {
                 simulate,
                 tick_ui_fx,
                 animate_scene,
-                update_shovel_button,
+                animate_furnace,
+                update_furnace_button,
                 update_upgrade_buttons,
                 update_hud,
                 quit_on_escape,
@@ -897,40 +968,20 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 Button,
                 ActivateOnPress,
                 Hovered::default(),
-                ShovelButton,
+                FurnaceButton,
                 Node {
                     width: percent(100.0),
-                    height: px(158.0),
-                    flex_direction: FlexDirection::Column,
-                    justify_content: JustifyContent::Center,
-                    align_items: AlignItems::Center,
-                    row_gap: px(4.0),
+                    height: px(214.0),
                     border: UiRect::all(px(4.0)),
-                    border_radius: BorderRadius::all(px(18.0)),
+                    border_radius: BorderRadius::px(28.0, 28.0, 14.0, 14.0),
+                    overflow: Overflow::clip(),
                     ..default()
                 },
-                BackgroundColor(EMBER),
+                BackgroundColor(FURNACE_BRICK),
                 BorderColor::all(INK_DARK),
                 UiTransform::default(),
             ))
-            .with_children(|button| {
-                button.spawn((
-                    Text::new("SHOVEL COAL"),
-                    TextFont {
-                        font: fonts.bold.clone().into(),
-                        font_size: FontSize::Px(34.0),
-                        ..default()
-                    },
-                    TextColor(INK_DARK),
-                ));
-                button.spawn(hud_text(
-                    "+2.0 COAL - CLICK / SPACE",
-                    &fonts.bold,
-                    15.0,
-                    INK_DARK.with_alpha(0.82),
-                    HudText::ShovelHint,
-                ));
-            });
+            .with_children(|button| spawn_furnace(button, fonts));
 
             card.spawn(Node {
                 width: percent(100.0),
@@ -941,7 +992,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn(hud_text(
-                    "CLICK OR PRESS SPACE TO STOKE THE FIRE",
+                    "CLICK THE FURNACE OR PRESS SPACE TO STOKE",
                     &fonts.bold,
                     14.0,
                     MUTED,
@@ -985,7 +1036,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn((
-                    Text::new("Hold SPACE to keep shovelling  |  1-5 buys upgrades"),
+                    Text::new("Click the furnace or hold SPACE  |  1-5 buys upgrades"),
                     TextFont {
                         font: fonts.regular.clone().into(),
                         font_size: FontSize::Px(12.0),
@@ -995,6 +1046,258 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ));
             });
         });
+}
+
+fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    // Brick courses and staggered joints across the furnace body.
+    for row in 0..6 {
+        let top = 18.0 + row as f32 * 31.0;
+        button.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0.0),
+                top: px(top),
+                width: percent(100.0),
+                height: px(2.0),
+                ..default()
+            },
+            BackgroundColor(FURNACE_MORTAR),
+        ));
+        for (index, x) in [7.0_f32, 25.0, 41.0, 59.0, 75.0, 93.0]
+            .into_iter()
+            .enumerate()
+        {
+            if (index + row) % 2 != 0 {
+                continue;
+            }
+            button.spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: percent(x),
+                    top: px(top + 4.0),
+                    width: px(2.0),
+                    height: px(23.0),
+                    ..default()
+                },
+                BackgroundColor(FURNACE_MORTAR),
+            ));
+        }
+    }
+
+    // Cast-iron lintel and base with rivets.
+    button.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
+            width: percent(100.0),
+            height: px(16.0),
+            ..default()
+        },
+        BackgroundColor(FURNACE_IRON),
+    ));
+    for index in 0..9 {
+        button.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: percent(5.0 + index as f32 * 11.25),
+                top: px(5.0),
+                width: px(6.0),
+                height: px(6.0),
+                border_radius: BorderRadius::MAX,
+                ..default()
+            },
+            BackgroundColor(TRAIN_METAL),
+        ));
+    }
+    button.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            bottom: px(0.0),
+            width: percent(100.0),
+            height: px(10.0),
+            ..default()
+        },
+        BackgroundColor(FURNACE_IRON),
+    ));
+
+    // Arched firebox opening with glowing coals and flickering flames.
+    button
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(44.0),
+            width: percent(100.0),
+            height: px(132.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|wrap| {
+            wrap.spawn((
+                Node {
+                    width: px(236.0),
+                    height: px(132.0),
+                    border: UiRect::all(px(5.0)),
+                    border_radius: BorderRadius::px(110.0, 110.0, 12.0, 12.0),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                BackgroundColor(FIREBOX_DARK),
+                BorderColor::all(INK_DARK),
+            ))
+            .with_children(|firebox| {
+                firebox.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: percent(8.0),
+                        top: percent(12.0),
+                        width: percent(84.0),
+                        height: percent(82.0),
+                        border_radius: BorderRadius::MAX_ELLIPTICAL,
+                        ..default()
+                    },
+                    BackgroundColor(EMBER.with_alpha(0.08)),
+                    FurnaceGlow,
+                ));
+
+                const FLAMES: [(f32, f32, f32, Color, f32, f32, f32); 9] = [
+                    (88.0, 40.0, 66.0, FIRE_DEEP, 0.0, 7.5, 0.72),
+                    (140.0, 38.0, 58.0, FIRE_DEEP, 2.1, 8.2, 0.72),
+                    (98.0, 36.0, 86.0, EMBER, 1.2, 9.4, 0.88),
+                    (130.0, 38.0, 78.0, EMBER, 3.0, 10.1, 0.88),
+                    (102.0, 26.0, 58.0, FIRE_HOT, 0.5, 12.0, 0.92),
+                    (126.0, 26.0, 62.0, FIRE_HOT, 2.6, 11.4, 0.92),
+                    (96.0, 22.0, 44.0, FIRE_CORE, 1.8, 13.2, 0.95),
+                    (118.0, 22.0, 46.0, FIRE_CORE, 3.4, 12.8, 0.95),
+                    (106.0, 24.0, 54.0, FIRE_CORE, 0.9, 14.0, 0.95),
+                ];
+                for (center_x, width, height, color, phase, speed, alpha) in FLAMES {
+                    firebox.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(center_x - width * 0.5),
+                            bottom: px(12.0),
+                            width: px(width),
+                            height: px(height),
+                            border_radius: BorderRadius::px(width * 0.5, width * 0.5, 4.0, 4.0),
+                            ..default()
+                        },
+                        BackgroundColor(color.with_alpha(0.0)),
+                        UiTransform::default(),
+                        FurnaceFlame {
+                            phase,
+                            speed,
+                            height,
+                            color,
+                            alpha,
+                        },
+                    ));
+                }
+
+                const LUMPS: [(f32, f32, f32, f32); 7] = [
+                    (14.0, 30.0, 14.0, 8.0),
+                    (40.0, 26.0, 18.0, 7.0),
+                    (62.0, 34.0, 13.0, 8.0),
+                    (92.0, 28.0, 17.0, 7.0),
+                    (118.0, 32.0, 14.0, 8.0),
+                    (146.0, 28.0, 18.0, 7.0),
+                    (172.0, 34.0, 13.0, 8.0),
+                ];
+                for (left, width, height, bottom) in LUMPS {
+                    firebox.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(left),
+                            bottom: px(bottom),
+                            width: px(width),
+                            height: px(height),
+                            border_radius: BorderRadius::px(9.0, 7.0, 9.0, 7.0),
+                            ..default()
+                        },
+                        BackgroundColor(COAL_LUMP),
+                    ));
+                }
+
+                firebox.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0.0),
+                        bottom: px(0.0),
+                        width: percent(100.0),
+                        height: px(10.0),
+                        border_radius: BorderRadius::px(4.0, 4.0, 0.0, 0.0),
+                        ..default()
+                    },
+                    BackgroundColor(OUTLINE),
+                ));
+            });
+        });
+
+    // Nameplate under the firebox.
+    button
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            bottom: px(10.0),
+            width: percent(100.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    padding: UiRect {
+                        left: px(12.0),
+                        right: px(12.0),
+                        top: px(2.0),
+                        bottom: px(2.0),
+                    },
+                    border_radius: BorderRadius::MAX,
+                    ..default()
+                },
+                BackgroundColor(OUTLINE.with_alpha(0.58)),
+            ))
+            .with_children(|plate| {
+                plate.spawn(hud_text(
+                    "+2.0 COAL - CLICK / SPACE",
+                    &fonts.bold,
+                    13.0,
+                    GOLD,
+                    HudText::ShovelHint,
+                ));
+            });
+        });
+
+    // Coal chunks thrown into the firebox when the furnace is clicked.
+    for spec in COAL_TOSSES {
+        button.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                left: percent(spec.start.x),
+                top: percent(spec.start.y),
+                width: px(spec.size),
+                height: px(spec.size * 0.8),
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::px(5.0, 3.0, 5.0, 3.0),
+                ..default()
+            },
+            BackgroundColor(COAL_LUMP),
+            BorderColor::all(COAL_EDGE),
+            UiTransform {
+                scale: Vec2::ZERO,
+                ..default()
+            },
+            CoalToss {
+                delay: spec.delay,
+                start: spec.start,
+                end: spec.end,
+                arc: spec.arc,
+                spin: spec.spin,
+            },
+        ));
+    }
 }
 
 fn spawn_center_stat(
@@ -1286,14 +1589,14 @@ fn upgrade_color(kind: UpgradeKind) -> Color {
 
 fn on_activate(
     activate: On<Activate>,
-    shovel_buttons: Query<(), With<ShovelButton>>,
+    furnace_buttons: Query<(), With<FurnaceButton>>,
     upgrade_buttons: Query<&UpgradeButton>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
     mut net: ResMut<NetState>,
 ) {
-    if shovel_buttons.contains(activate.entity) {
+    if furnace_buttons.contains(activate.entity) {
         let amount = game.shovel();
         fx.trigger(amount);
     } else if let Ok(upgrade) = upgrade_buttons.get(activate.entity) {
@@ -1389,7 +1692,7 @@ fn tick_ui_fx(time: Res<Time>, mut fx: ResMut<ShovelFx>, mut toast: ResMut<Toast
     toast.tick(dt);
 }
 
-type ShovelButtonQuery<'w, 's> = Query<
+type FurnaceButtonQuery<'w, 's> = Query<
     'w,
     's,
     (
@@ -1399,7 +1702,7 @@ type ShovelButtonQuery<'w, 's> = Query<
         &'static mut BorderColor,
         &'static mut UiTransform,
     ),
-    (With<ShovelButton>, Without<UpgradeButton>),
+    (With<FurnaceButton>, Without<UpgradeButton>),
 >;
 
 type UpgradeButtonQuery<'w, 's> = Query<
@@ -1467,25 +1770,153 @@ type PuffQuery<'w, 's> = Query<
     ),
 >;
 
-fn update_shovel_button(fx: Res<ShovelFx>, mut buttons: ShovelButtonQuery) {
-    let pulse = 1.0 + 0.035 * fx.pulse;
+fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButtonQuery) {
+    let pulse = 1.0 + 0.02 * fx.pulse;
     for (hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
         let color = if pressed {
-            EMBER_PRESSED
+            FURNACE_BRICK_PRESSED
+        } else if hovered.get() {
+            FURNACE_BRICK_HOVER
+        } else {
+            FURNACE_BRICK
+        };
+        set_bg(&mut bg, color);
+        border.set_all(if pressed {
+            GOLD
         } else if hovered.get() {
             EMBER_HOVER
         } else {
-            EMBER
-        };
-        set_bg(&mut bg, color);
-        border.set_all(if pressed { GOLD } else { OUTLINE });
+            INK_DARK
+        });
         let scale = if pressed {
-            Vec2::splat(0.975)
+            Vec2::splat(0.985)
         } else {
             Vec2::splat(pulse)
         };
         if transform.scale != scale {
             transform.scale = scale;
+        }
+    }
+}
+
+type FurnaceFlameQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static FurnaceFlame,
+        &'static mut BackgroundColor,
+        &'static mut UiTransform,
+    ),
+    (With<FurnaceFlame>, Without<FurnaceGlow>, Without<CoalToss>),
+>;
+
+type FurnaceGlowQuery<'w, 's> = Query<
+    'w,
+    's,
+    &'static mut BackgroundColor,
+    (With<FurnaceGlow>, Without<FurnaceFlame>, Without<CoalToss>),
+>;
+
+type CoalTossQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static CoalToss,
+        &'static mut Node,
+        &'static mut UiTransform,
+    ),
+    (With<CoalToss>, Without<FurnaceFlame>, Without<FurnaceGlow>),
+>;
+
+fn animate_furnace(
+    time: Res<Time>,
+    game: Res<GameState>,
+    fx: Res<ShovelFx>,
+    mut flames: FurnaceFlameQuery,
+    mut glows: FurnaceGlowQuery,
+    mut tosses: CoalTossQuery,
+) {
+    let elapsed = time.elapsed_secs();
+    let burning = game.is_burning();
+    let boost = fx.pulse;
+
+    for (flame, mut bg, mut transform) in &mut flames {
+        if !burning {
+            if transform.scale != Vec2::ZERO {
+                transform.scale = Vec2::ZERO;
+            }
+            set_bg(&mut bg, flame.color.with_alpha(0.0));
+            continue;
+        }
+        let wave = (elapsed * flame.speed + flame.phase).sin();
+        let flicker = (elapsed * flame.speed * 1.7 + flame.phase * 2.0).sin();
+        let scale_y = (0.84 + 0.16 * wave + 0.05 * flicker + 0.22 * boost).max(0.05);
+        let scale_x = (0.94 + 0.06 * flicker + 0.10 * boost).max(0.05);
+        let anchor_y = -flame.height * 0.5 * (scale_y - 1.0);
+        let translation = Val2::px(flicker * 2.2, anchor_y - boost * 2.0);
+        if transform.translation != translation {
+            transform.translation = translation;
+        }
+        let rotation = Rot2::radians(wave * 0.08);
+        if transform.rotation != rotation {
+            transform.rotation = rotation;
+        }
+        let scale = Vec2::new(scale_x, scale_y);
+        if transform.scale != scale {
+            transform.scale = scale;
+        }
+        let alpha = (flame.alpha * (0.82 + 0.18 * wave) + 0.15 * boost).clamp(0.0, 1.0);
+        set_bg(&mut bg, flame.color.with_alpha(alpha));
+    }
+
+    for mut bg in &mut glows {
+        let alpha = if burning {
+            0.34 + 0.08 * (elapsed * 4.5).sin() + 0.28 * boost
+        } else {
+            0.05
+        };
+        set_bg(&mut bg, EMBER.with_alpha(alpha.clamp(0.0, 0.8)));
+    }
+
+    let progress = if fx.duration > 0.0 {
+        (1.0 - fx.timer / fx.duration).clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    for (toss, mut node, mut transform) in &mut tosses {
+        let local_start = toss.delay;
+        let local_end = toss.delay + COAL_TOSS_FLIGHT;
+        let active = fx.timer > 0.0 && progress >= local_start && progress <= local_end;
+        if !active {
+            if transform.scale != Vec2::ZERO {
+                transform.scale = Vec2::ZERO;
+            }
+            continue;
+        }
+        let u = ((progress - local_start) / COAL_TOSS_FLIGHT).clamp(0.0, 1.0);
+        let x = toss.start.x + (toss.end.x - toss.start.x) * u;
+        let y = toss.start.y + (toss.end.y - toss.start.y) * u
+            - toss.arc * (std::f32::consts::PI * u).sin();
+        let left = percent(x);
+        let top = percent(y);
+        if node.left != left {
+            node.left = left;
+        }
+        if node.top != top {
+            node.top = top;
+        }
+        let scale = if u > 0.85 {
+            ((1.0 - u) / 0.15).max(0.0)
+        } else {
+            0.9 + 0.1 * (u * std::f32::consts::PI).sin()
+        };
+        let scale_vec = Vec2::splat(scale);
+        if transform.scale != scale_vec {
+            transform.scale = scale_vec;
+        }
+        let rotation = Rot2::radians(toss.spin * u);
+        if transform.rotation != rotation {
+            transform.rotation = rotation;
         }
     }
 }
@@ -1676,7 +2107,7 @@ fn update_hud(
                         format_decimal(game.shovel_amount(), 1)
                     ),
                 );
-                set_color(&mut color, INK_DARK.with_alpha(0.82));
+                set_color(&mut color, GOLD);
             }
             HudText::Feedback => {
                 if fx.timer > 0.0 {
@@ -1684,7 +2115,7 @@ fn update_hud(
                     set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
-                    set_text(&mut text, "CLICK OR PRESS SPACE TO STOKE THE FIRE");
+                    set_text(&mut text, "CLICK THE FURNACE OR PRESS SPACE TO STOKE");
                     set_color(&mut color, MUTED);
                 }
             }

@@ -11,8 +11,8 @@ forever and the distance counter only goes up.
 
 ## How it plays
 
-- **Shovel coal.** Click the big **SHOVEL COAL** button or hold `Space`. Each
-  shovel adds coal to the firebox (2 coal to begin with).
+- **Shovel coal.** Click the furnace or hold `Space`. Each shovel throws coal
+  into the firebox (2 coal to begin with).
 - **Burn coal to travel.** The fire consumes coal continuously (1 coal per
   second to begin with). Each coal burnt moves the train 10 metres. When the
   firebox is empty the train stops, so keep shovelling.
@@ -40,7 +40,7 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 
 | Input                       | Action                                                                                |
 | --------------------------- | ------------------------------------------------------------------------------------- |
-| Click **SHOVEL COAL**       | Shovel coal into the firebox                                                          |
+| Click the furnace           | Throw coal into the firebox                                                           |
 | `Space` (tap or hold)       | Shovel coal; holding repeats automatically                                            |
 | Click an upgrade            | Buy one level if you have enough fare                                                 |
 | `1` / `2` / `3` / `4` / `5` | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
