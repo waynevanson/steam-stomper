@@ -92,7 +92,7 @@ a local SpacetimeDB node service and a module watcher:
 
 ```sh
 devenv up       # start SpacetimeDB and watch/publish the server module
-publish         # one-shot publish + regenerate client bindings
+publish         # watch server module and regenerate client bindings
 spacetime-ping  # check the local node
 cargo run -p train-ranch
 ```

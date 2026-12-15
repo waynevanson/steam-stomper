@@ -13,6 +13,11 @@
       url = "github:cachix/devenv/v2.4.0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    nix-config = {
+      url = "github:waynevanson/nix-config";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -22,6 +27,7 @@
       flake-utils,
       fenix,
       devenv,
+      nix-config,
     }:
     flake-utils.lib.eachSystem
       # nixpkgs 26.11 dropped x86_64-darwin. Intel macOS binaries are still

@@ -57,7 +57,7 @@ The shell exports the matching client settings (`TRAIN_RANCH_URI` and
 `TRAIN_RANCH_DB`). When the module changes, the watcher republishes it and
 regenerates `client/src/module_bindings/`. Node data lives in `.spacetime/data`.
 
-For a one-shot publish without the watcher:
+To run the watcher manually in another terminal:
 
 ```sh
 publish
