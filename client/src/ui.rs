@@ -1,12 +1,15 @@
 //! Bevy UI for the endless train clicker.
 //!
-//! Everything is built from flat, ink-outlined UI nodes: an animated strip of
-//! track and train at the top, engine gauges on the left, the firebox furnace
-//! in the middle, repeatable upgrades on the right, and the SpacetimeDB rail
-//! board underneath the gauges.
+//! The interface is styled as a late-Victorian railway parlour: bottle-green
+//! striped walls, aged parchment cards with brass double rules, engraved
+//! small-cap headings, and tall nineteenth-century serif figures. An animated
+//! lithograph strip of track and train runs across the top, engine gauges sit
+//! on the left, the firebox furnace in the middle, repeatable upgrades on the
+//! right, and the SpacetimeDB rail board underneath the gauges.
 
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::text::LetterSpacing;
 use bevy::ui::Pressed;
 use bevy::ui_widgets::{Activate, ActivateOnPress, Button};
 
@@ -17,53 +20,65 @@ use crate::game::{
 use crate::net::{NetState, NetStatus, RailBoard, LEADERBOARD_ROWS};
 use crate::save::SaveState;
 
-const BG: Color = Color::srgb(0.045, 0.052, 0.075);
-const PANEL: Color = Color::srgb(0.085, 0.10, 0.145);
-const PANEL_LIGHT: Color = Color::srgb(0.12, 0.145, 0.205);
-const PANEL_HOVER: Color = Color::srgb(0.155, 0.185, 0.26);
-const PANEL_DIM: Color = Color::srgb(0.065, 0.078, 0.112);
-const PANEL_PRESSED: Color = Color::srgb(0.16, 0.19, 0.26);
-const CARD_BORDER: Color = Color::srgb(0.22, 0.26, 0.35);
+// Heritage palette: bottled greens, dark walnut, aged parchment, oxblood and
+// antique brass, drawn from late-nineteenth-century railway posters and ledgers.
+const BG: Color = Color::srgb(0.078, 0.137, 0.110);
+const WOOD: Color = Color::srgb(0.180, 0.129, 0.094);
+const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
+const BRASS_DEEP: Color = Color::srgb(0.612, 0.478, 0.227);
+const FOOTER_DIM: Color = Color::srgb(0.663, 0.608, 0.494);
 
-const INK: Color = Color::srgb(0.94, 0.91, 0.83);
-const INK_DARK: Color = Color::srgb(0.07, 0.055, 0.045);
-const MUTED: Color = Color::srgb(0.58, 0.63, 0.72);
-const DIM: Color = Color::srgb(0.38, 0.42, 0.50);
+// Parchment panels and cards.
+const PANEL: Color = Color::srgb(0.929, 0.882, 0.761);
+const PANEL_LIGHT: Color = Color::srgb(0.961, 0.925, 0.835);
+const PANEL_HOVER: Color = Color::srgb(0.984, 0.957, 0.886);
+const PANEL_DIM: Color = Color::srgb(0.878, 0.827, 0.706);
+const PANEL_PRESSED: Color = Color::srgb(0.910, 0.863, 0.753);
+const CARD_BORDER: Color = Color::srgb(0.482, 0.357, 0.169);
+const CARD_INNER: Color = Color::srgb(0.706, 0.604, 0.404);
+const PAPER_EDGE: Color = Color::srgb(0.784, 0.710, 0.549);
 
-const EMBER: Color = Color::srgb(0.96, 0.42, 0.16);
-const EMBER_HOVER: Color = Color::srgb(1.0, 0.52, 0.22);
-const GOLD: Color = Color::srgb(1.0, 0.78, 0.30);
-const GREEN: Color = Color::srgb(0.36, 0.82, 0.55);
-const RED: Color = Color::srgb(0.96, 0.36, 0.36);
+// Sepia inks for use on paper.
+const INK: Color = Color::srgb(0.165, 0.114, 0.075);
+const INK_DARK: Color = Color::srgb(0.090, 0.059, 0.039);
+const MUTED: Color = Color::srgb(0.353, 0.278, 0.200);
+const DIM: Color = Color::srgb(0.478, 0.400, 0.298);
 
-const SKY: Color = Color::srgb(0.08, 0.11, 0.20);
-const SKY_HORIZON: Color = Color::srgb(0.20, 0.15, 0.23);
-const HILL_FAR: Color = Color::srgb(0.12, 0.16, 0.26);
-const HILL_NEAR: Color = Color::srgb(0.085, 0.12, 0.185);
-const TRACK_BASE: Color = Color::srgb(0.14, 0.11, 0.10);
-const TRACK_RAIL: Color = Color::srgb(0.36, 0.39, 0.46);
-const SLEEPER: Color = Color::srgb(0.28, 0.20, 0.14);
-const STEAM: Color = Color::srgb(0.80, 0.86, 0.94);
+const EMBER: Color = Color::srgb(0.490, 0.145, 0.090);
+const GOLD: Color = Color::srgb(0.486, 0.357, 0.125);
+const GREEN: Color = Color::srgb(0.165, 0.353, 0.227);
+const RED: Color = Color::srgb(0.549, 0.141, 0.110);
 
-const TRAIN_DARK: Color = Color::srgb(0.12, 0.14, 0.18);
-const TRAIN_RED: Color = Color::srgb(0.58, 0.14, 0.11);
-const TRAIN_METAL: Color = Color::srgb(0.34, 0.38, 0.46);
-const OUTLINE: Color = Color::srgb(0.02, 0.025, 0.035);
+// The scene is a tinted Victorian railway lithograph.
+const SKY: Color = Color::srgb(0.788, 0.682, 0.486);
+const SKY_HORIZON: Color = Color::srgb(0.745, 0.498, 0.294);
+const HILL_FAR: Color = Color::srgb(0.561, 0.478, 0.322);
+const HILL_NEAR: Color = Color::srgb(0.369, 0.361, 0.231);
+const TRACK_BASE: Color = Color::srgb(0.247, 0.184, 0.125);
+const TRACK_RAIL: Color = Color::srgb(0.663, 0.514, 0.243);
+const SLEEPER: Color = Color::srgb(0.322, 0.196, 0.122);
+const STEAM: Color = Color::srgb(0.961, 0.925, 0.847);
+const SUN: Color = Color::srgb(0.722, 0.290, 0.141);
 
-const FURNACE_BRICK: Color = Color::srgb(0.34, 0.16, 0.115);
-const FURNACE_BRICK_HOVER: Color = Color::srgb(0.41, 0.20, 0.14);
-const FURNACE_BRICK_PRESSED: Color = Color::srgb(0.27, 0.12, 0.085);
-const FURNACE_MORTAR: Color = Color::srgb(0.21, 0.095, 0.07);
-const FURNACE_IRON: Color = Color::srgb(0.15, 0.16, 0.20);
-const FIREBOX_DARK: Color = Color::srgb(0.035, 0.026, 0.024);
-const FIRE_DEEP: Color = Color::srgb(0.62, 0.13, 0.05);
-const FIRE_HOT: Color = Color::srgb(1.0, 0.72, 0.20);
-const FIRE_CORE: Color = Color::srgb(1.0, 0.95, 0.72);
-const COAL_LUMP: Color = Color::srgb(0.07, 0.062, 0.068);
-const COAL_EDGE: Color = Color::srgb(0.28, 0.26, 0.30);
+const TRAIN_DARK: Color = Color::srgb(0.169, 0.129, 0.102);
+const TRAIN_RED: Color = Color::srgb(0.494, 0.145, 0.098);
+const TRAIN_METAL: Color = Color::srgb(0.718, 0.573, 0.294);
+const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
+
+const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
+const FURNACE_BRICK_HOVER: Color = Color::srgb(0.502, 0.220, 0.149);
+const FURNACE_BRICK_PRESSED: Color = Color::srgb(0.349, 0.141, 0.098);
+const FURNACE_MORTAR: Color = Color::srgb(0.235, 0.122, 0.086);
+const FURNACE_IRON: Color = Color::srgb(0.165, 0.141, 0.125);
+const FIREBOX_DARK: Color = Color::srgb(0.063, 0.043, 0.035);
+const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
+const FIRE_HOT: Color = Color::srgb(0.949, 0.639, 0.180);
+const FIRE_CORE: Color = Color::srgb(1.0, 0.914, 0.651);
+const COAL_LUMP: Color = Color::srgb(0.090, 0.075, 0.078);
+const COAL_EDGE: Color = Color::srgb(0.290, 0.251, 0.235);
 
 const SCENE_HEIGHT: f32 = 128.0;
-const SCENE_BORDER: f32 = 2.0;
+const SCENE_BORDER: f32 = 3.0;
 const SLEEPER_SPACING: f32 = 56.0;
 const SLEEPERS_PER_STRIP: usize = 48;
 const STRIP_WIDTH: f32 = SLEEPER_SPACING * SLEEPERS_PER_STRIP as f32;
@@ -81,8 +96,11 @@ const COAL_TOSS_FLIGHT: f32 = 0.36;
 
 #[derive(Resource, Clone)]
 struct Fonts {
+    display: Handle<Font>,
+    heading: Handle<Font>,
+    body: Handle<Font>,
     bold: Handle<Font>,
-    regular: Handle<Font>,
+    italic: Handle<Font>,
 }
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
@@ -293,11 +311,20 @@ fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
     commands.spawn(Camera2d);
 
     let fonts = Fonts {
-        bold: fonts.add(Font::from_bytes(
-            include_bytes!("../assets/fonts/ComicNeue-Bold.ttf").to_vec(),
+        display: fonts.add(Font::from_bytes(
+            include_bytes!("../assets/fonts/Rye-Regular.ttf").to_vec(),
         )),
-        regular: fonts.add(Font::from_bytes(
-            include_bytes!("../assets/fonts/ComicNeue-Regular.ttf").to_vec(),
+        heading: fonts.add(Font::from_bytes(
+            include_bytes!("../assets/fonts/Cinzel.ttf").to_vec(),
+        )),
+        body: fonts.add(Font::from_bytes(
+            include_bytes!("../assets/fonts/OldStandard-Regular.ttf").to_vec(),
+        )),
+        bold: fonts.add(Font::from_bytes(
+            include_bytes!("../assets/fonts/OldStandard-Bold.ttf").to_vec(),
+        )),
+        italic: fonts.add(Font::from_bytes(
+            include_bytes!("../assets/fonts/OldStandard-Italic.ttf").to_vec(),
         )),
     };
 
@@ -306,123 +333,207 @@ fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
             Node {
                 width: percent(100.0),
                 height: percent(100.0),
-                flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(14.0)),
-                row_gap: px(10.0),
                 ..default()
             },
             BackgroundColor(BG),
         ))
         .with_children(|root| {
-            spawn_header(root, &fonts);
-            spawn_scene(root);
+            // Faint gilt pinstripes, like Victorian wall covering.
+            for index in 0..40 {
+                root.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: percent(index as f32 * 2.5),
+                        top: px(0.0),
+                        width: px(1.0),
+                        height: percent(100.0),
+                        ..default()
+                    },
+                    BackgroundColor(BRASS.with_alpha(0.055)),
+                ));
+            }
+
             root.spawn(Node {
                 width: percent(100.0),
-                flex_grow: 1.0,
-                min_height: px(0.0),
-                flex_direction: FlexDirection::Row,
-                column_gap: px(12.0),
+                height: percent(100.0),
+                flex_direction: FlexDirection::Column,
+                padding: UiRect::all(px(12.0)),
+                row_gap: px(8.0),
                 ..default()
             })
-            .with_children(|main| {
-                spawn_left_column(main, &fonts);
-                spawn_center_column(main, &fonts);
-                spawn_upgrades_column(main, &fonts);
+            .with_children(|page| {
+                spawn_header(page, &fonts);
+                spawn_scene(page, &fonts);
+                page.spawn(Node {
+                    width: percent(100.0),
+                    flex_grow: 1.0,
+                    min_height: px(0.0),
+                    flex_direction: FlexDirection::Row,
+                    column_gap: px(10.0),
+                    ..default()
+                })
+                .with_children(|main| {
+                    spawn_left_column(main, &fonts);
+                    spawn_center_column(main, &fonts);
+                    spawn_upgrades_column(main, &fonts);
+                });
+                spawn_footer(page, &fonts);
             });
-            spawn_footer(root, &fonts);
         });
 }
 
 fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    root.spawn(Node {
-        width: percent(100.0),
-        align_items: AlignItems::Center,
-        justify_content: JustifyContent::SpaceBetween,
-        ..default()
-    })
-    .with_children(|row| {
-        row.spawn(Node {
+    root.spawn((
+        Node {
+            width: percent(100.0),
+            padding: UiRect {
+                left: px(16.0),
+                right: px(16.0),
+                top: px(7.0),
+                bottom: px(7.0),
+            },
+            border: UiRect::all(px(2.0)),
+            border_radius: BorderRadius::all(px(3.0)),
+            ..default()
+        },
+        paper_style(),
+    ))
+    .with_children(|bar| {
+        bar.spawn(Node {
+            width: percent(100.0),
             align_items: AlignItems::Center,
-            column_gap: px(12.0),
+            justify_content: JustifyContent::SpaceBetween,
             ..default()
         })
-        .with_children(|left| {
-            left.spawn((
-                Text::new("CLEVELAND STEAMER"),
-                TextFont {
-                    font: fonts.bold.clone().into(),
-                    font_size: FontSize::Px(30.0),
+        .with_children(|row| {
+            row.spawn(Node {
+                align_items: AlignItems::Center,
+                column_gap: px(14.0),
+                ..default()
+            })
+            .with_children(|left| {
+                left.spawn((
+                    Text::new("CLEVELAND STEAMER"),
+                    TextFont {
+                        font: fonts.display.clone().into(),
+                        font_size: FontSize::Px(28.0),
+                        ..default()
+                    },
+                    TextColor(INK),
+                ));
+                left.spawn(Node {
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(1.0),
                     ..default()
-                },
-                TextColor(INK),
-            ));
-            left.spawn((
-                Text::new("ENDLESS LINE"),
-                TextFont {
-                    font: fonts.regular.clone().into(),
-                    font_size: FontSize::Px(14.0),
-                    ..default()
-                },
-                TextColor(EMBER),
-            ));
-        });
+                })
+                .with_children(|stack| {
+                    stack.spawn((
+                        Text::new("THE ENDLESS LINE"),
+                        TextFont {
+                            font: fonts.heading.clone().into(),
+                            font_size: FontSize::Px(10.0),
+                            weight: FontWeight::BOLD,
+                            ..default()
+                        },
+                        TextColor(EMBER),
+                        LetterSpacing::Px(2.2),
+                    ));
+                    stack.spawn((
+                        Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
+                        TextFont {
+                            font: fonts.body.clone().into(),
+                            font_size: FontSize::Px(10.5),
+                            ..default()
+                        },
+                        TextColor(MUTED),
+                        LetterSpacing::Px(0.5),
+                    ));
+                });
+            });
 
-        row.spawn(Node {
-            align_items: AlignItems::Center,
-            column_gap: px(10.0),
-            ..default()
-        })
-        .with_children(|right| {
-            right.spawn(label_text("CALLSIGN", &fonts.regular, MUTED, 11.0));
-            right.spawn(hud_text(
-                "ENGINEER",
-                &fonts.bold,
-                15.0,
-                GOLD,
-                HudText::Callsign,
-            ));
-            right.spawn((
-                Node {
-                    width: px(5.0),
-                    height: px(5.0),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(DIM),
-            ));
-            right.spawn((
-                Node {
-                    width: px(9.0),
-                    height: px(9.0),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(GOLD),
-                NetStatusDot,
-            ));
-            right.spawn(hud_text(
-                "CONNECTING...",
-                &fonts.bold,
-                13.0,
-                GOLD,
-                HudText::NetStatus,
-            ));
+            row.spawn(Node {
+                align_items: AlignItems::Center,
+                column_gap: px(10.0),
+                ..default()
+            })
+            .with_children(|right| {
+                right
+                    .spawn(Node {
+                        flex_direction: FlexDirection::Column,
+                        align_items: AlignItems::End,
+                        row_gap: px(1.0),
+                        ..default()
+                    })
+                    .with_children(|stack| {
+                        stack.spawn(heading_label("CALLSIGN", fonts, MUTED, 8.5));
+                        stack.spawn(hud_text(
+                            "ENGINEER",
+                            &fonts.bold,
+                            14.0,
+                            GOLD,
+                            HudText::Callsign,
+                        ));
+                    });
+                right.spawn((
+                    Node {
+                        width: px(1.0),
+                        height: px(24.0),
+                        ..default()
+                    },
+                    BackgroundColor(CARD_INNER),
+                ));
+                right
+                    .spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(6.0),
+                        ..default()
+                    })
+                    .with_children(|status| {
+                        status.spawn((
+                            Node {
+                                width: px(7.0),
+                                height: px(7.0),
+                                border: UiRect::all(px(1.0)),
+                                border_radius: BorderRadius::MAX,
+                                ..default()
+                            },
+                            BackgroundColor(GOLD),
+                            BorderColor::all(INK_DARK),
+                            NetStatusDot,
+                        ));
+                        status.spawn(hud_heading(
+                            "CONNECTING...",
+                            fonts,
+                            9.5,
+                            GOLD,
+                            HudText::NetStatus,
+                        ));
+                    });
+            });
         });
     });
 }
 
-fn spawn_scene(root: &mut ChildSpawnerCommands) {
+fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn((
         Node {
             width: percent(100.0),
             height: px(SCENE_HEIGHT),
             overflow: Overflow::clip(),
             border: UiRect::all(px(SCENE_BORDER)),
-            border_radius: BorderRadius::all(px(14.0)),
+            border_radius: BorderRadius::all(px(2.0)),
             ..default()
         },
         BackgroundColor(SKY),
         BorderColor::all(CARD_BORDER),
+        Outline::new(px(2.0), px(1.0), WOOD),
+        BoxShadow::new(
+            Color::srgba(0.0, 0.0, 0.0, 0.40),
+            px(0.0),
+            px(3.0),
+            px(0.0),
+            px(6.0),
+        ),
     ))
     .with_children(|scene| {
         scene.spawn((
@@ -475,7 +586,21 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
             BackgroundColor(HILL_NEAR),
         ));
 
-        // Sun low on the horizon, drawn over the hills.
+        // Sun low on the horizon, drawn over the hills with an engraved ring.
+        scene.spawn((
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(113.0),
+                top: px(7.0),
+                width: px(54.0),
+                height: px(54.0),
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::MAX,
+                ..default()
+            },
+            BackgroundColor(Color::NONE),
+            BorderColor::all(SUN.with_alpha(0.55)),
+        ));
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
@@ -486,7 +611,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                 border_radius: BorderRadius::MAX,
                 ..default()
             },
-            BackgroundColor(GOLD.with_alpha(0.9)),
+            BackgroundColor(SUN),
         ));
 
         // Slow parallax clouds.
@@ -505,10 +630,46 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                     border_radius: BorderRadius::MAX,
                     ..default()
                 },
-                BackgroundColor(STEAM.with_alpha(0.22)),
+                BackgroundColor(STEAM.with_alpha(0.55)),
                 Cloud { base_left, speed },
             ));
         }
+
+        // Poster caption, like the imprint on a railway lithograph.
+        scene
+            .spawn((
+                Node {
+                    position_type: PositionType::Absolute,
+                    left: px(12.0),
+                    top: px(10.0),
+                    padding: UiRect {
+                        left: px(9.0),
+                        right: px(9.0),
+                        top: px(2.0),
+                        bottom: px(2.0),
+                    },
+                    border: UiRect::all(px(1.0)),
+                    border_radius: BorderRadius::all(px(1.0)),
+                    ..default()
+                },
+                BackgroundColor(BG.with_alpha(0.88)),
+                BorderColor::all(BRASS_DEEP),
+            ))
+            .with_children(|plate| {
+                plate.spawn((
+                    Text::new("CLEVELAND & STEAMER RLY. CO."),
+                    TextFont {
+                        font: fonts.heading.clone().into(),
+                        font_size: FontSize::Px(8.5),
+                        weight: FontWeight::BOLD,
+                        ..default()
+                    },
+                    TextColor(BRASS),
+                    LetterSpacing::Px(1.3),
+                ));
+            });
+
+        // Track: a repeated strip moved left by distance travelled.
 
         // Track: a repeated strip moved left by distance travelled.
         let track_width = STRIP_WIDTH * 2.0;
@@ -665,7 +826,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                         border_radius: BorderRadius::all(px(4.0)),
                         ..default()
                     },
-                    BackgroundColor(GOLD),
+                    BackgroundColor(BRASS),
                 ));
 
                 // Boiler and bands, drawn over the dark engine body.
@@ -693,7 +854,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                             height: px(36.0),
                             ..default()
                         },
-                        BackgroundColor(GOLD.with_alpha(0.85)),
+                        BackgroundColor(BRASS.with_alpha(0.85)),
                     ));
                 }
 
@@ -732,7 +893,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                         border_radius: BorderRadius::all(px(8.0)),
                         ..default()
                     },
-                    BackgroundColor(GOLD),
+                    BackgroundColor(BRASS),
                 ));
                 train.spawn((
                     Node {
@@ -744,7 +905,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands) {
                         border_radius: BorderRadius::MAX,
                         ..default()
                     },
-                    BackgroundColor(GOLD),
+                    BackgroundColor(BRASS),
                 ));
 
                 // Smoke puffs, hidden until the fire is burning.
@@ -775,21 +936,17 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
         .spawn(Node {
             width: px(296.0),
             flex_direction: FlexDirection::Column,
-            row_gap: px(10.0),
+            row_gap: px(8.0),
             ..default()
         })
         .with_children(|column| {
             // Engine gauges.
             column
-                .spawn((
-                    card_node(),
-                    BackgroundColor(PANEL),
-                    BorderColor::all(CARD_BORDER),
-                ))
+                .spawn((card_node(), paper_style()))
                 .with_children(|card| {
-                    card.spawn(label_text("DISTANCE", &fonts.regular, MUTED, 11.0));
-                    card.spawn(hud_text("0 m", &fonts.bold, 32.0, INK, HudText::Distance));
-                    card.spawn(divider());
+                    card.spawn(heading_label("DISTANCE", fonts, MUTED, 9.5));
+                    card.spawn(hud_text("0 m", &fonts.bold, 30.0, INK, HudText::Distance));
+                    spawn_ornament_rule(card, CARD_INNER);
 
                     card.spawn(Node {
                         width: percent(100.0),
@@ -800,27 +957,27 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     .with_children(|row| {
                         row.spawn(Node {
                             flex_direction: FlexDirection::Column,
-                            row_gap: px(1.0),
+                            row_gap: px(0.0),
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(label_text("SPEED", &fonts.regular, MUTED, 11.0));
-                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 17.0, INK, HudText::Speed));
+                            col.spawn(heading_label("SPEED", fonts, MUTED, 8.0));
+                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 16.0, INK, HudText::Speed));
                         });
 
                         row.spawn(Node {
                             flex_direction: FlexDirection::Column,
                             align_items: AlignItems::End,
-                            row_gap: px(1.0),
+                            row_gap: px(0.0),
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(label_text("FARE", &fonts.regular, MUTED, 11.0));
-                            col.spawn(hud_text("0", &fonts.bold, 17.0, GOLD, HudText::Fare));
+                            col.spawn(heading_label("FARE", fonts, MUTED, 8.0));
+                            col.spawn(hud_text("0", &fonts.bold, 16.0, GOLD, HudText::Fare));
                         });
                     });
 
-                    card.spawn(divider());
+                    spawn_ornament_rule(card, CARD_INNER);
 
                     card.spawn(Node {
                         width: percent(100.0),
@@ -829,42 +986,46 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         ..default()
                     })
                     .with_children(|row| {
-                        row.spawn(label_text("FIREBOX COAL", &fonts.regular, MUTED, 11.0));
-                        row.spawn(hud_text("0.0", &fonts.bold, 20.0, INK, HudText::Coal));
+                        row.spawn(heading_label("FIREBOX COAL", fonts, MUTED, 8.0));
+                        row.spawn(hud_text("0.0", &fonts.bold, 19.0, INK, HudText::Coal));
                     });
-                    card.spawn(hud_text(
-                        "DEAD FIRE - shovel coal!",
-                        &fonts.bold,
-                        12.0,
-                        RED,
+                    card.spawn((
+                        Text::new("Dead fire - shovel coal!"),
+                        TextFont {
+                            font: fonts.italic.clone().into(),
+                            font_size: FontSize::Px(12.0),
+                            ..default()
+                        },
+                        TextColor(RED),
                         HudText::Burn,
                     ));
 
-                    card.spawn(divider());
+                    spawn_ornament_rule(card, CARD_INNER);
 
-                    card.spawn(hud_text(
+                    card.spawn(hud_heading(
                         "NEXT - STATION 1 IN 1,000 m",
-                        &fonts.regular,
-                        12.0,
+                        fonts,
+                        8.5,
                         MUTED,
                         HudText::Station,
                     ));
                     card.spawn((
                         Node {
                             width: percent(100.0),
-                            height: px(8.0),
-                            border_radius: BorderRadius::MAX,
+                            height: px(9.0),
+                            border: UiRect::all(px(1.0)),
+                            border_radius: BorderRadius::all(px(1.0)),
                             overflow: Overflow::clip(),
                             ..default()
                         },
-                        BackgroundColor(BG),
+                        BackgroundColor(PANEL_DIM),
+                        BorderColor::all(CARD_INNER),
                     ))
                     .with_children(|bar| {
                         bar.spawn((
                             Node {
                                 width: percent(0.0),
                                 height: percent(100.0),
-                                border_radius: BorderRadius::MAX,
                                 ..default()
                             },
                             BackgroundColor(GOLD),
@@ -873,40 +1034,52 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     });
                 });
 
-            // Rail board.
+            // Rail board, set like a ruled ledger page.
             column
                 .spawn((
                     Node {
                         flex_direction: FlexDirection::Column,
                         flex_grow: 1.0,
-                        padding: UiRect::all(px(12.0)),
-                        row_gap: px(4.0),
+                        padding: UiRect::all(px(10.0)),
+                        row_gap: px(3.0),
                         border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(12.0)),
+                        border_radius: BorderRadius::all(px(3.0)),
                         ..default()
                     },
-                    BackgroundColor(PANEL),
-                    BorderColor::all(CARD_BORDER),
+                    paper_style(),
                 ))
                 .with_children(|card| {
-                    card.spawn(label_text("RAIL BOARD", &fonts.bold, EMBER, 12.0));
-                    card.spawn(hud_text(
-                        "CONNECTING TO THE DEPOT...",
-                        &fonts.regular,
-                        11.0,
-                        MUTED,
+                    card.spawn(heading_label("RAIL BOARD", fonts, EMBER, 11.5));
+                    spawn_ornament_rule(card, CARD_INNER);
+                    card.spawn((
+                        Text::new("Connecting to the depot..."),
+                        TextFont {
+                            font: fonts.italic.clone().into(),
+                            font_size: FontSize::Px(10.5),
+                            ..default()
+                        },
+                        TextColor(MUTED),
                         HudText::BoardSummary,
                     ));
 
                     for index in 0..LEADERBOARD_ROWS {
-                        card.spawn(Node {
-                            width: percent(100.0),
-                            height: px(21.0),
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::SpaceBetween,
-                            column_gap: px(6.0),
-                            ..default()
-                        })
+                        card.spawn((
+                            Node {
+                                width: percent(100.0),
+                                height: px(22.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::SpaceBetween,
+                                column_gap: px(6.0),
+                                border: UiRect {
+                                    left: px(0.0),
+                                    right: px(0.0),
+                                    top: px(0.0),
+                                    bottom: px(1.0),
+                                },
+                                ..default()
+                            },
+                            BorderColor::all(PAPER_EDGE.with_alpha(0.55)),
+                        ))
                         .with_children(|row| {
                             row.spawn(hud_text(
                                 format!("{}. -", index + 1),
@@ -917,7 +1090,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             ));
                             row.spawn(hud_text(
                                 "",
-                                &fonts.regular,
+                                &fonts.body,
                                 12.0,
                                 DIM,
                                 HudText::LeaderDistance(index),
@@ -925,11 +1098,14 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         });
                     }
 
-                    card.spawn(hud_text(
-                        "YOU: 0 m (local)",
-                        &fonts.regular,
-                        12.0,
-                        GOLD,
+                    card.spawn((
+                        Text::new("You: 0 m (local)"),
+                        TextFont {
+                            font: fonts.italic.clone().into(),
+                            font_size: FontSize::Px(11.0),
+                            ..default()
+                        },
+                        TextColor(GOLD),
                         HudText::LeaderSelf,
                     ));
                 });
@@ -943,14 +1119,13 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 flex_grow: 1.0,
                 min_width: px(300.0),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(16.0)),
-                row_gap: px(10.0),
+                padding: UiRect::all(px(14.0)),
+                row_gap: px(8.0),
                 border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(12.0)),
+                border_radius: BorderRadius::all(px(4.0)),
                 ..default()
             },
-            BackgroundColor(PANEL),
-            BorderColor::all(CARD_BORDER),
+            paper_style(),
         ))
         .with_children(|card| {
             card.spawn(Node {
@@ -960,9 +1135,19 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(label_text("FIREBOX", &fonts.bold, EMBER, 12.0));
-                row.spawn(label_text("KEEP HER ROLLING", &fonts.regular, MUTED, 12.0));
+                row.spawn(heading_label("FIREBOX", fonts, EMBER, 11.5));
+                row.spawn((
+                    Text::new("Keep her rolling"),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(12.0),
+                        ..default()
+                    },
+                    TextColor(MUTED),
+                ));
             });
+
+            spawn_ornament_rule(card, CARD_INNER);
 
             card.spawn((
                 Button,
@@ -972,29 +1157,36 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 Node {
                     width: percent(100.0),
                     height: px(214.0),
-                    border: UiRect::all(px(4.0)),
-                    border_radius: BorderRadius::px(28.0, 28.0, 14.0, 14.0),
+                    border: UiRect::all(px(3.0)),
+                    border_radius: BorderRadius::px(16.0, 16.0, 4.0, 4.0),
                     overflow: Overflow::clip(),
                     ..default()
                 },
                 BackgroundColor(FURNACE_BRICK),
                 BorderColor::all(INK_DARK),
+                BoxShadow::new(
+                    Color::srgba(0.0, 0.0, 0.0, 0.35),
+                    px(0.0),
+                    px(2.0),
+                    px(0.0),
+                    px(5.0),
+                ),
                 UiTransform::default(),
             ))
             .with_children(|button| spawn_furnace(button, fonts));
 
             card.spawn(Node {
                 width: percent(100.0),
-                height: px(26.0),
+                height: px(24.0),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(hud_text(
-                    "CLICK THE FURNACE OR PRESS SPACE TO STOKE",
-                    &fonts.bold,
-                    14.0,
+                row.spawn(hud_heading(
+                    "CLICK FURNACE OR PRESS SPACE TO STOKE",
+                    fonts,
+                    9.5,
                     MUTED,
                     HudText::Feedback,
                 ));
@@ -1002,7 +1194,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
             card.spawn(Node {
                 width: percent(100.0),
-                column_gap: px(10.0),
+                column_gap: px(8.0),
                 ..default()
             })
             .with_children(|row| {
@@ -1036,9 +1228,9 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn((
-                    Text::new("Click the furnace or hold SPACE  |  1-5 buys upgrades"),
+                    Text::new("Click the furnace or hold SPACE  ·  1–5 buys upgrades"),
                     TextFont {
-                        font: fonts.regular.clone().into(),
+                        font: fonts.italic.clone().into(),
                         font_size: FontSize::Px(12.0),
                         ..default()
                     },
@@ -1107,7 +1299,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 border_radius: BorderRadius::MAX,
                 ..default()
             },
-            BackgroundColor(TRAIN_METAL),
+            BackgroundColor(BRASS),
         ));
     }
     button.spawn((
@@ -1249,22 +1441,24 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
             row.spawn((
                 Node {
                     padding: UiRect {
-                        left: px(12.0),
-                        right: px(12.0),
-                        top: px(2.0),
-                        bottom: px(2.0),
+                        left: px(11.0),
+                        right: px(11.0),
+                        top: px(3.0),
+                        bottom: px(3.0),
                     },
-                    border_radius: BorderRadius::MAX,
+                    border: UiRect::all(px(1.0)),
+                    border_radius: BorderRadius::all(px(2.0)),
                     ..default()
                 },
-                BackgroundColor(OUTLINE.with_alpha(0.58)),
+                BackgroundColor(INK_DARK.with_alpha(0.92)),
+                BorderColor::all(BRASS_DEEP),
             ))
             .with_children(|plate| {
-                plate.spawn(hud_text(
+                plate.spawn(hud_heading(
                     "+2.0 COAL - CLICK / SPACE",
-                    &fonts.bold,
-                    13.0,
-                    GOLD,
+                    fonts,
+                    9.5,
+                    BRASS,
                     HudText::ShovelHint,
                 ));
             });
@@ -1314,18 +1508,18 @@ fn spawn_center_stat(
                 flex_grow: 1.0,
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
-                row_gap: px(2.0),
-                padding: UiRect::all(px(10.0)),
+                row_gap: px(1.0),
+                padding: UiRect::all(px(8.0)),
                 border: UiRect::all(px(1.0)),
-                border_radius: BorderRadius::all(px(10.0)),
+                border_radius: BorderRadius::all(px(2.0)),
                 ..default()
             },
-            BackgroundColor(PANEL_LIGHT),
-            BorderColor::all(CARD_BORDER),
+            BackgroundColor(PANEL_DIM),
+            BorderColor::all(CARD_INNER),
         ))
         .with_children(|tile| {
-            tile.spawn(label_text(label, &fonts.regular, MUTED, 11.0));
-            tile.spawn(hud_text(value, &fonts.bold, 20.0, color, hud));
+            tile.spawn(heading_label(label, fonts, MUTED, 8.5));
+            tile.spawn(hud_text(value, &fonts.bold, 19.0, color, hud));
         });
 }
 
@@ -1335,14 +1529,13 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Node {
                 width: px(446.0),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(12.0)),
-                row_gap: px(8.0),
+                padding: UiRect::all(px(10.0)),
+                row_gap: px(6.0),
                 border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(12.0)),
+                border_radius: BorderRadius::all(px(4.0)),
                 ..default()
             },
-            BackgroundColor(PANEL),
-            BorderColor::all(CARD_BORDER),
+            paper_style(),
         ))
         .with_children(|card| {
             card.spawn(Node {
@@ -1352,23 +1545,29 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(label_text("UPGRADES", &fonts.bold, EMBER, 12.0));
-                row.spawn(label_text(
-                    "SPEND FARE - NEVER STOP",
-                    &fonts.regular,
-                    MUTED,
-                    11.0,
+                row.spawn(heading_label("UPGRADES", fonts, EMBER, 11.5));
+                row.spawn((
+                    Text::new("Spend fare - never stop"),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(11.5),
+                        ..default()
+                    },
+                    TextColor(MUTED),
                 ));
             });
+
+            spawn_ornament_rule(card, CARD_INNER);
 
             card.spawn(Node {
                 width: percent(100.0),
                 flex_direction: FlexDirection::Column,
                 flex_grow: 1.0,
-                row_gap: px(6.0),
+                row_gap: px(5.0),
                 ..default()
             })
             .with_children(|list| {
+                const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
                 for (index, kind) in ALL_UPGRADES.into_iter().enumerate() {
                     list.spawn((
                         Button,
@@ -1377,34 +1576,59 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         UpgradeButton(kind),
                         Node {
                             width: percent(100.0),
-                            height: px(72.0),
+                            height: px(66.0),
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
-                            column_gap: px(10.0),
+                            column_gap: px(9.0),
                             padding: UiRect {
-                                left: px(10.0),
-                                right: px(10.0),
-                                top: px(7.0),
-                                bottom: px(7.0),
+                                left: px(8.0),
+                                right: px(9.0),
+                                top: px(5.0),
+                                bottom: px(5.0),
                             },
                             border: UiRect::all(px(2.0)),
-                            border_radius: BorderRadius::all(px(10.0)),
+                            border_radius: BorderRadius::all(px(2.0)),
                             ..default()
                         },
                         BackgroundColor(PANEL_LIGHT),
-                        BorderColor::all(CARD_BORDER),
+                        BorderColor::all(CARD_INNER),
+                        BoxShadow::new(
+                            Color::srgba(0.02, 0.015, 0.01, 0.28),
+                            px(0.0),
+                            px(1.0),
+                            px(0.0),
+                            px(3.0),
+                        ),
                         UiTransform::default(),
                     ))
                     .with_children(|button| {
-                        button.spawn((
-                            Node {
-                                width: px(6.0),
-                                height: px(44.0),
-                                border_radius: BorderRadius::all(px(3.0)),
-                                ..default()
-                            },
-                            BackgroundColor(upgrade_color(kind)),
-                        ));
+                        // Wax-seal medallion carrying the upgrade's Roman numeral.
+                        button
+                            .spawn((
+                                Node {
+                                    width: px(32.0),
+                                    height: px(32.0),
+                                    justify_content: JustifyContent::Center,
+                                    align_items: AlignItems::Center,
+                                    border: UiRect::all(px(1.0)),
+                                    border_radius: BorderRadius::MAX,
+                                    flex_shrink: 0.0,
+                                    ..default()
+                                },
+                                BackgroundColor(upgrade_color(kind)),
+                                BorderColor::all(INK_DARK),
+                            ))
+                            .with_children(|seal| {
+                                seal.spawn((
+                                    Text::new(ROMAN[index]),
+                                    TextFont {
+                                        font: fonts.bold.clone().into(),
+                                        font_size: FontSize::Px(13.0),
+                                        ..default()
+                                    },
+                                    TextColor(PANEL_LIGHT),
+                                ));
+                            });
 
                         button
                             .spawn(Node {
@@ -1416,23 +1640,25 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             .with_children(|col| {
                                 col.spawn(Node {
                                     align_items: AlignItems::Center,
-                                    column_gap: px(8.0),
+                                    column_gap: px(7.0),
                                     ..default()
                                 })
                                 .with_children(|row| {
                                     row.spawn((
                                         Text::new(kind.name()),
                                         TextFont {
-                                            font: fonts.bold.clone().into(),
-                                            font_size: FontSize::Px(19.0),
+                                            font: fonts.heading.clone().into(),
+                                            font_size: FontSize::Px(14.5),
+                                            weight: FontWeight::BOLD,
                                             ..default()
                                         },
                                         TextColor(INK),
+                                        LetterSpacing::Px(0.5),
                                     ));
                                     row.spawn(hud_text(
                                         "LV 0",
-                                        &fonts.regular,
-                                        12.0,
+                                        &fonts.bold,
+                                        11.0,
                                         GOLD,
                                         HudText::UpgradeLevel(kind),
                                     ));
@@ -1440,8 +1666,8 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                 col.spawn((
                                     Text::new(kind.blurb()),
                                     TextFont {
-                                        font: fonts.regular.clone().into(),
-                                        font_size: FontSize::Px(13.0),
+                                        font: fonts.italic.clone().into(),
+                                        font_size: FontSize::Px(12.0),
                                         ..default()
                                     },
                                     TextColor(MUTED),
@@ -1459,29 +1685,34 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                 col.spawn(hud_text(
                                     "25 FARE",
                                     &fonts.bold,
-                                    17.0,
+                                    15.0,
                                     GREEN,
                                     HudText::UpgradeCost(kind),
                                 ));
                                 col.spawn((
                                     Text::new(format!("BUY - {}", index + 1)),
                                     TextFont {
-                                        font: fonts.regular.clone().into(),
-                                        font_size: FontSize::Px(10.0),
+                                        font: fonts.heading.clone().into(),
+                                        font_size: FontSize::Px(8.0),
+                                        weight: FontWeight::MEDIUM,
                                         ..default()
                                     },
                                     TextColor(DIM),
+                                    LetterSpacing::Px(1.0),
                                 ));
                             });
                     });
                 }
             });
 
-            card.spawn(hud_text(
-                "Every upgrade repeats forever. The line has no end.",
-                &fonts.regular,
-                12.0,
-                MUTED,
+            card.spawn((
+                Text::new("Every upgrade repeats forever. The line has no end."),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(11.5),
+                    ..default()
+                },
+                TextColor(MUTED),
                 HudText::Toast,
             ));
         });
@@ -1492,26 +1723,71 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         width: percent(100.0),
         align_items: AlignItems::Center,
         justify_content: JustifyContent::SpaceBetween,
+        padding: UiRect {
+            left: px(4.0),
+            right: px(4.0),
+            top: px(1.0),
+            bottom: px(0.0),
+        },
         ..default()
     })
     .with_children(|row| {
         row.spawn((
-            Text::new("SPACE hold - shovel   |   1-5 - buy upgrade   |   ESC - quit"),
+            Text::new("SPACE hold - shovel   ·   1–5 - buy upgrade   ·   ESC - quit"),
             TextFont {
-                font: fonts.regular.clone().into(),
-                font_size: FontSize::Px(12.0),
+                font: fonts.heading.clone().into(),
+                font_size: FontSize::Px(9.0),
+                weight: FontWeight::MEDIUM,
                 ..default()
             },
-            TextColor(DIM),
+            TextColor(FOOTER_DIM),
+            LetterSpacing::Px(1.1),
         ));
+        row.spawn(Node {
+            align_items: AlignItems::Center,
+            column_gap: px(8.0),
+            ..default()
+        })
+        .with_children(|ornament| {
+            ornament.spawn((
+                Node {
+                    width: px(36.0),
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(BRASS_DEEP.with_alpha(0.6)),
+            ));
+            ornament.spawn((
+                Node {
+                    width: px(4.0),
+                    height: px(4.0),
+                    ..default()
+                },
+                BackgroundColor(BRASS_DEEP),
+                UiTransform {
+                    rotation: Rot2::radians(std::f32::consts::FRAC_PI_4),
+                    ..default()
+                },
+            ));
+            ornament.spawn((
+                Node {
+                    width: px(36.0),
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(BRASS_DEEP.with_alpha(0.6)),
+            ));
+        });
         row.spawn((
             Text::new("NO END. JUST THE LINE."),
             TextFont {
-                font: fonts.bold.clone().into(),
-                font_size: FontSize::Px(12.0),
+                font: fonts.heading.clone().into(),
+                font_size: FontSize::Px(9.5),
+                weight: FontWeight::BOLD,
                 ..default()
             },
-            TextColor(EMBER),
+            TextColor(BRASS),
+            LetterSpacing::Px(1.8),
         ));
     });
 }
@@ -1524,11 +1800,26 @@ fn card_node() -> Node {
     Node {
         flex_direction: FlexDirection::Column,
         padding: UiRect::all(px(12.0)),
-        row_gap: px(6.0),
+        row_gap: px(5.0),
         border: UiRect::all(px(2.0)),
-        border_radius: BorderRadius::all(px(12.0)),
+        border_radius: BorderRadius::all(px(4.0)),
         ..default()
     }
+}
+
+fn paper_style() -> impl Bundle {
+    (
+        BackgroundColor(PANEL),
+        BorderColor::all(CARD_BORDER),
+        Outline::new(px(1.0), px(3.0), CARD_INNER),
+        BoxShadow::new(
+            Color::srgba(0.01, 0.015, 0.01, 0.45),
+            px(0.0),
+            px(3.0),
+            px(0.0),
+            px(8.0),
+        ),
+    )
 }
 
 fn hud_text(
@@ -1546,40 +1837,95 @@ fn hud_text(
             ..default()
         },
         TextColor(color),
+        LetterSpacing::Px(0.3),
         hud,
     )
 }
 
-fn label_text(value: &str, font: &Handle<Font>, color: Color, size: f32) -> impl Bundle {
+fn hud_heading(
+    value: impl Into<String>,
+    fonts: &Fonts,
+    size: f32,
+    color: Color,
+    hud: HudText,
+) -> impl Bundle {
     (
         Text::new(value),
         TextFont {
-            font: font.clone().into(),
+            font: fonts.heading.clone().into(),
             font_size: FontSize::Px(size),
+            weight: FontWeight::MEDIUM,
             ..default()
         },
         TextColor(color),
+        LetterSpacing::Px((size * 0.13).clamp(0.8, 2.2)),
+        hud,
     )
 }
 
-fn divider() -> impl Bundle {
+fn heading_label(value: &str, fonts: &Fonts, color: Color, size: f32) -> impl Bundle {
     (
-        Node {
-            width: percent(100.0),
-            height: px(1.0),
+        Text::new(value),
+        TextFont {
+            font: fonts.heading.clone().into(),
+            font_size: FontSize::Px(size),
+            weight: FontWeight::BOLD,
             ..default()
         },
-        BackgroundColor(CARD_BORDER),
+        TextColor(color),
+        LetterSpacing::Px((size * 0.15).clamp(0.8, 2.2)),
     )
+}
+
+/// A nineteenth-century typographic rule: a hairline broken by a small lozenge.
+fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
+    parent
+        .spawn(Node {
+            width: percent(100.0),
+            height: px(7.0),
+            align_items: AlignItems::Center,
+            column_gap: px(5.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+            ));
+            row.spawn((
+                Node {
+                    width: px(4.0),
+                    height: px(4.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+                UiTransform {
+                    rotation: Rot2::radians(std::f32::consts::FRAC_PI_4),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+            ));
+        });
 }
 
 fn upgrade_color(kind: UpgradeKind) -> Color {
     match kind {
-        UpgradeKind::Shovel => EMBER,
-        UpgradeKind::Fire => GOLD,
-        UpgradeKind::Wheels => GREEN,
-        UpgradeKind::Stoker => Color::srgb(0.42, 0.68, 1.0),
-        UpgradeKind::Conductor => Color::srgb(0.85, 0.48, 0.95),
+        UpgradeKind::Shovel => Color::srgb(0.530, 0.170, 0.110),
+        UpgradeKind::Fire => Color::srgb(0.550, 0.350, 0.080),
+        UpgradeKind::Wheels => Color::srgb(0.165, 0.353, 0.227),
+        UpgradeKind::Stoker => Color::srgb(0.155, 0.280, 0.390),
+        UpgradeKind::Conductor => Color::srgb(0.340, 0.170, 0.350),
     }
 }
 
@@ -1782,9 +2128,9 @@ fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButtonQuery) {
         };
         set_bg(&mut bg, color);
         border.set_all(if pressed {
-            GOLD
+            BRASS
         } else if hovered.get() {
-            EMBER_HOVER
+            BRASS.with_alpha(0.82)
         } else {
             INK_DARK
         });
@@ -1875,7 +2221,7 @@ fn animate_furnace(
         } else {
             0.05
         };
-        set_bg(&mut bg, EMBER.with_alpha(alpha.clamp(0.0, 0.8)));
+        set_bg(&mut bg, FIRE_DEEP.with_alpha(alpha.clamp(0.0, 0.75)));
     }
 
     let progress = if fx.duration > 0.0 {
@@ -1935,13 +2281,13 @@ fn update_upgrade_buttons(game: Res<GameState>, mut buttons: UpgradeButtonQuery)
         };
         set_bg(&mut bg, bg_color);
         border.set_all(if pressed {
-            GOLD
+            EMBER
         } else if hovered.get() && affordable {
-            GOLD.with_alpha(0.8)
+            GOLD
         } else if affordable {
-            GREEN.with_alpha(0.55)
+            GREEN.with_alpha(0.70)
         } else {
-            CARD_BORDER
+            CARD_INNER
         });
         let scale = if pressed {
             Vec2::splat(0.99)
@@ -2064,13 +2410,13 @@ fn update_hud(
                     set_text(
                         &mut text,
                         format!(
-                            "BURNING - {}s of fire left",
+                            "Burning - {}s of fire left",
                             format_decimal(game.coal_seconds_left(), 1)
                         ),
                     );
                     set_color(&mut color, GOLD);
                 } else {
-                    set_text(&mut text, "DEAD FIRE - shovel coal!");
+                    set_text(&mut text, "Dead fire - shovel coal!");
                     set_color(&mut color, RED);
                 }
             }
@@ -2107,7 +2453,7 @@ fn update_hud(
                         format_decimal(game.shovel_amount(), 1)
                     ),
                 );
-                set_color(&mut color, GOLD);
+                set_color(&mut color, BRASS);
             }
             HudText::Feedback => {
                 if fx.timer > 0.0 {
@@ -2115,7 +2461,7 @@ fn update_hud(
                     set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
-                    set_text(&mut text, "CLICK THE FURNACE OR PRESS SPACE TO STOKE");
+                    set_text(&mut text, "CLICK FURNACE OR PRESS SPACE TO STOKE");
                     set_color(&mut color, MUTED);
                 }
             }
@@ -2129,13 +2475,13 @@ fn update_hud(
             }
             HudText::BoardSummary => {
                 let summary = match net.status {
-                    NetStatus::Offline => "LOCAL RUN - NOT ON THE BOARD".to_string(),
-                    NetStatus::Connecting => "CONNECTING TO THE DEPOT...".to_string(),
-                    NetStatus::Retrying => "SERVER OFFLINE - PLAYING LOCALLY".to_string(),
+                    NetStatus::Offline => "Local run - not on the board".to_string(),
+                    NetStatus::Connecting => "Connecting to the depot...".to_string(),
+                    NetStatus::Retrying => "Server offline - playing locally".to_string(),
                     NetStatus::Online if net.merged => {
-                        format!("{} ENGINEERS ON THE LINE", board.rows.len())
+                        format!("{} engineers on the line", board.rows.len())
                     }
-                    NetStatus::Online => "SYNCING...".to_string(),
+                    NetStatus::Online => "Syncing...".to_string(),
                 };
                 set_text(&mut text, summary);
                 set_color(&mut color, MUTED);
@@ -2167,21 +2513,21 @@ fn update_hud(
                 Some((rank, row)) => {
                     set_text(
                         &mut text,
-                        format!("YOU: #{} - {}", rank + 1, format_distance(row.distance)),
+                        format!("You: #{} - {}", rank + 1, format_distance(row.distance)),
                     );
                     set_color(&mut color, GOLD);
                 }
                 None if net.syncing() => {
                     set_text(
                         &mut text,
-                        format!("YOU: not synced yet - {}", format_distance(game.distance)),
+                        format!("You: not synced yet - {}", format_distance(game.distance)),
                     );
                     set_color(&mut color, MUTED);
                 }
                 None => {
                     set_text(
                         &mut text,
-                        format!("YOU: {} (local)", format_distance(game.distance)),
+                        format!("You: {} (local)", format_distance(game.distance)),
                     );
                     set_color(&mut color, GOLD);
                 }

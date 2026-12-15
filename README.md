@@ -212,6 +212,6 @@ Cleveland Steamer is dual-licensed under either of:
 
 at your option.
 
-Comic Neue is bundled under the SIL Open Font License; see
-`client/assets/fonts/OFL.txt`. `vendor/bevy_stdb` retains its upstream
+Rye, Cinzel, and Old Standard TT are bundled under the SIL Open Font License;
+see `client/assets/fonts/licenses/`. `vendor/bevy_stdb` retains its upstream
 MIT/Apache-2.0 licenses.

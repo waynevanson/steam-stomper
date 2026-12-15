@@ -32,7 +32,7 @@ fn main() {
         }),
         ..default()
     }))
-    .insert_resource(ClearColor(Color::srgb(0.03, 0.035, 0.05)))
+    .insert_resource(ClearColor(Color::srgb(0.078, 0.137, 0.110)))
     .insert_resource(initial_game)
     .insert_resource(save_state);
 
