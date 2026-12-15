@@ -1,12 +1,4 @@
-//! SpacetimeDB integration.
-//!
-//! The client simulates the train locally and pushes snapshots through the
-//! `sync_engineer` reducer. The `engineer` table doubles as the global rail
-//! board, so the same subscription powers the leaderboard and restores a run
-//! when the local save is behind the server.
-
-use std::collections::HashMap;
-use std::time::Duration;
+//! Systems that bridge SpacetimeDB messages into Bevy resources.
 
 use bevy::prelude::*;
 use bevy_stdb::prelude::*;
@@ -14,181 +6,14 @@ use spacetimedb_sdk::Identity;
 
 use crate::game::GameState;
 use crate::module_bindings::{
-    engineerQueryTableAccess, sync_engineer as SyncEngineerExt, DbConnection, Engineer,
-    EngineerTableAccess, EngineerTableAccessor, RemoteModule,
+    engineerQueryTableAccess, sync_engineer as SyncEngineerExt, Engineer, EngineerTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
 
-const SYNC_INTERVAL_SECONDS: f32 = 1.0;
-pub const LEADERBOARD_ROWS: usize = 5;
+use super::resources::{NetState, NetStatus, RailBoard};
+use super::{StdbCmds, StdbConn, StdbSubs, SubKey};
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum SubKey {
-    Engineers,
-}
-
-pub type StdbConn = StdbConnection<DbConnection>;
-pub type StdbSubs = StdbSubscriptions<SubKey, RemoteModule>;
-pub type StdbCmds<'w, 's> = StdbCommands<'w, 's, DbConnection, RemoteModule>;
-
-/// Settings taken from the environment and the local save.
-#[derive(Clone, Debug)]
-pub struct NetConfig {
-    pub enabled: bool,
-    pub uri: String,
-    pub database: String,
-    pub token: Option<String>,
-}
-
-impl NetConfig {
-    pub fn from_env(token: Option<String>) -> Self {
-        let enabled = std::env::var("CLEVELAND_STEAMER_OFFLINE")
-            .map(|value| value != "1")
-            .unwrap_or(true);
-        let uri = std::env::var("CLEVELAND_STEAMER_URI")
-            .unwrap_or_else(|_| "http://127.0.0.1:3000".to_string());
-        let database = std::env::var("CLEVELAND_STEAMER_DB")
-            .unwrap_or_else(|_| "cleveland-steamer".to_string());
-        Self {
-            enabled,
-            uri,
-            database,
-            token,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NetStatus {
-    /// SpacetimeDB was disabled with `CLEVELAND_STEAMER_OFFLINE=1`.
-    Offline,
-    /// Connecting or waiting for the subscription.
-    Connecting,
-    /// A connection attempt failed or dropped; the client will keep retrying
-    /// while the game stays fully playable locally.
-    Retrying,
-    /// Subscribed to the rail board and syncing progress.
-    Online,
-}
-
-#[derive(Resource, Debug)]
-pub struct NetState {
-    pub status: NetStatus,
-    pub identity: Option<Identity>,
-    pub merged: bool,
-    pub force_sync: bool,
-    sync_timer: Timer,
-}
-
-impl NetState {
-    fn new(status: NetStatus) -> Self {
-        Self {
-            status,
-            identity: None,
-            merged: false,
-            force_sync: false,
-            sync_timer: Timer::from_seconds(SYNC_INTERVAL_SECONDS, TimerMode::Repeating),
-        }
-    }
-
-    pub fn syncing(&self) -> bool {
-        self.status == NetStatus::Online && self.merged
-    }
-
-    pub fn status_label(&self) -> &'static str {
-        match self.status {
-            NetStatus::Offline => "OFFLINE MODE",
-            NetStatus::Connecting => "CONNECTING...",
-            NetStatus::Retrying => "SERVER OFFLINE - RETRYING",
-            NetStatus::Online if self.merged => "RAIL BOARD ONLINE",
-            NetStatus::Online => "SYNCING...",
-        }
-    }
-}
-
-/// All engineers mirrored from the SpacetimeDB `engineer` table.
-#[derive(Resource, Default, Debug)]
-pub struct RailBoard {
-    pub rows: HashMap<Identity, Engineer>,
-}
-
-impl RailBoard {
-    fn sorted(&self) -> Vec<&Engineer> {
-        let mut rows: Vec<&Engineer> = self.rows.values().collect();
-        rows.sort_by(|a, b| {
-            b.distance
-                .total_cmp(&a.distance)
-                .then_with(|| a.callsign.cmp(&b.callsign))
-        });
-        rows
-    }
-
-    /// The longest journeys first, capped at `limit`.
-    pub fn top(&self, limit: usize) -> Vec<&Engineer> {
-        let mut rows = self.sorted();
-        rows.truncate(limit);
-        rows
-    }
-
-    /// Zero-based rank and row for one engineer, if they are on the board.
-    pub fn rank_of(&self, identity: &Identity) -> Option<(usize, &Engineer)> {
-        let rows = self.sorted();
-        rows.iter()
-            .position(|row| row.identity == *identity)
-            .map(|index| (index, rows[index]))
-    }
-}
-
-/// Register the SpacetimeDB plugin and systems, unless offline mode is set.
-pub fn add_networking(app: &mut App, config: &NetConfig) {
-    if !config.enabled {
-        info!("SpacetimeDB disabled (CLEVELAND_STEAMER_OFFLINE=1); playing locally");
-        app.insert_resource(NetState::new(NetStatus::Offline))
-            .insert_resource(RailBoard::default());
-        return;
-    }
-
-    info!(
-        "connecting to SpacetimeDB at {} (database {})",
-        config.uri, config.database
-    );
-
-    let mut plugin = StdbPlugin::<DbConnection, RemoteModule>::default()
-        .with_database_name(config.database.clone())
-        .with_uri(config.uri.clone())
-        .with_eager_connection()
-        .with_background_driver(DbConnection::run_threaded)
-        .with_reconnect(StdbReconnectOptions {
-            initial_delay: Duration::from_secs(1),
-            backoff_factor: 1.5,
-            max_delay: Duration::from_secs(10),
-            max_attempts: 0,
-        })
-        .with_subscriptions::<SubKey>()
-        .add_table::<EngineerTableAccessor>();
-
-    if let Some(token) = config.token.clone() {
-        plugin = plugin.with_token(token);
-    }
-
-    app.add_plugins(plugin)
-        .insert_resource(NetState::new(NetStatus::Connecting))
-        .insert_resource(RailBoard::default())
-        .add_systems(
-            Update,
-            (
-                on_connected,
-                on_subscription_events,
-                on_table_changes,
-                on_disconnected,
-                on_connection_errors,
-                sync_progress,
-            )
-                .chain(),
-        );
-}
-
-fn on_connected(
+pub(super) fn on_connected(
     mut connected: ReadStdbConnectedMessage,
     mut state: ResMut<NetState>,
     mut save: ResMut<SaveState>,
@@ -215,7 +40,7 @@ fn on_connected(
     }
 }
 
-fn on_subscription_events(
+pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
     conn: Option<Res<StdbConn>>,
@@ -262,7 +87,10 @@ fn on_subscription_events(
     }
 }
 
-fn on_table_changes(mut changes: ReadTableChangeMessage<Engineer>, mut board: ResMut<RailBoard>) {
+pub(super) fn on_table_changes(
+    mut changes: ReadTableChangeMessage<Engineer>,
+    mut board: ResMut<RailBoard>,
+) {
     for change in changes.read() {
         match change {
             TableChange::Insert { row, .. } | TableChange::Update { new: row, .. } => {
@@ -275,7 +103,7 @@ fn on_table_changes(mut changes: ReadTableChangeMessage<Engineer>, mut board: Re
     }
 }
 
-fn on_disconnected(
+pub(super) fn on_disconnected(
     mut disconnected: ReadStdbDisconnectedMessage,
     mut state: ResMut<NetState>,
     mut board: ResMut<RailBoard>,
@@ -300,7 +128,7 @@ fn on_disconnected(
     }
 }
 
-fn on_connection_errors(
+pub(super) fn on_connection_errors(
     mut errors: ReadStdbConnectErrorMessage,
     mut exhausted: ReadStdbReconnectExhaustedMessage,
     mut state: ResMut<NetState>,
@@ -317,7 +145,7 @@ fn on_connection_errors(
     }
 }
 
-fn sync_progress(
+pub(super) fn sync_progress(
     time: Res<Time<Real>>,
     game: Res<GameState>,
     mut state: ResMut<NetState>,
