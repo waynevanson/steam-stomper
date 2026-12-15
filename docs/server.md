@@ -96,7 +96,7 @@ Run a node and publish the module:
 spacetime start --data-dir .spacetime/data --listen-addr 127.0.0.1:3000 --non-interactive
 spacetime publish --server http://127.0.0.1:3000 \
   --module-path server \
-  --delete-data=on-conflict \
+  --delete-data=always \
   --yes cleveland-steamer
 ```
 
@@ -118,9 +118,8 @@ spacetime generate --lang rust \
   --yes
 ```
 
-`devenv up` runs the node, a watched `server` process that publishes the module
-and applies changed client bindings, and a `client` process running
-`bacon --headless --job run-long`. Saving server or `sim/` code republishes and
-updates bindings (with schema-conflict replacement); saving client or `sim/`
-code rebuilds and restarts the game. Server-only edits do not restart the
-client unless they change the generated bindings.
+`devenv up` runs the node and a watched `server` process that publishes the
+module and applies changed client bindings. Saving server or `sim/` code
+republishes and updates bindings (replacing local database data). Run the
+client with `bacon run-long` (or `cargo run -p cleveland-steamer`); it rebuilds
+and restarts the game when its sources or generated bindings change.

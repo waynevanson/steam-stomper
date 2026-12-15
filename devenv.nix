@@ -12,9 +12,8 @@
 # normal-priority values for the same options and takes precedence.
 #
 # SpacetimeDB node comes from waynevanson/nix-config's devenv module
-# (`services.spacetime`). The `server` process is watched by devenv and the
-# `client` process runs under bacon so `devenv up` keeps the module, bindings,
-# and game in sync.
+# (`services.spacetime`). The `server` process is watched by devenv so
+# `devenv up` keeps the module and bindings in sync.
 let
   rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
@@ -81,7 +80,7 @@ let
     ${spacetimeCli} publish \
       --server ${lib.escapeShellArg spacetimeUrl} \
       --module-path server \
-      --delete-data=on-conflict \
+      --delete-data=always \
       --yes ${lib.escapeShellArg publishDatabase}
 
     echo "==> Regenerating Rust client bindings"
@@ -192,11 +191,10 @@ in
     echo "  CLEVELAND STEAMER // ENDLESS LINE"
     echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
-    echo "  devenv up                          start SpacetimeDB + server + game, restart on changes"
+    echo "  devenv up                          start SpacetimeDB + server, restart on changes"
     echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
     echo "  bacon                              watch and check the workspace in the background"
-    echo "  train                              run the game under bacon, restart on changes"
     echo "  cargo run -p cleveland-steamer     shovel coal, go forever"
     echo ""
   '';
@@ -223,29 +221,12 @@ in
     };
   };
 
-  processes.client = {
-    # Bacon owns the client watch loop: it streams build errors and restarts
-    # the game on changes without a devenv file watcher.
-    exec = "${lib.getExe pkgs.bacon} --headless --job run-long";
-    cwd = toString config.devenv.root;
-    start.enable = true;
-    restart.on = "never";
-  };
-
   scripts.publish = {
     description = "Publish the SpacetimeDB module and regenerate client bindings";
     exec = ''
       set -euo pipefail
       cd ${lib.escapeShellArg (toString config.devenv.root)}
       exec ${lib.getExe syncServer}
-    '';
-  };
-
-  scripts.train = {
-    description = "Run the game under bacon, restarting on changes";
-    exec = ''
-      set -euo pipefail
-      exec ${lib.getExe pkgs.bacon} --job run-long
     '';
   };
 }
