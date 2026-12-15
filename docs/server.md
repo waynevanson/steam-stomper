@@ -119,7 +119,8 @@ spacetime generate --lang rust \
 ```
 
 `devenv up` runs the node, a watched `server` process that publishes the module
-and applies changed client bindings, and a watched `client` process running
-`cargo run -p cleveland-steamer`. Saving server or `sim/` code republishes and
+and applies changed client bindings, and a `client` process running
+`bacon --headless --job run-long`. Saving server or `sim/` code republishes and
 updates bindings (with schema-conflict replacement); saving client or `sim/`
-code rebuilds and restarts the game.
+code rebuilds and restarts the game. Server-only edits do not restart the
+client unless they change the generated bindings.

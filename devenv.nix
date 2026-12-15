@@ -12,8 +12,9 @@
 # normal-priority values for the same options and takes precedence.
 #
 # SpacetimeDB node comes from waynevanson/nix-config's devenv module
-# (`services.spacetime`). The `server` and `client` processes are watched by
-# devenv so `devenv up` keeps the module, bindings, and game in sync.
+# (`services.spacetime`). The `server` process is watched by devenv and the
+# `client` process runs under bacon so `devenv up` keeps the module, bindings,
+# and game in sync.
 let
   rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
@@ -154,6 +155,7 @@ in
   packages = [
     rust
     wasmOpt
+    pkgs.bacon
     pkgs.sccache
     pkgs.pkg-config
     pkgs.openssl
@@ -193,6 +195,8 @@ in
     echo "  devenv up                          start SpacetimeDB + server + game, restart on changes"
     echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
+    echo "  bacon                              watch and check the workspace in the background"
+    echo "  train                              run the game under bacon, restart on changes"
     echo "  cargo run -p cleveland-steamer     shovel coal, go forever"
     echo ""
   '';
@@ -220,32 +224,12 @@ in
   };
 
   processes.client = {
-    exec = "cargo run -p cleveland-steamer";
+    # Bacon owns the client watch loop: it streams build errors and restarts
+    # the game on changes without a devenv file watcher.
+    exec = "${lib.getExe pkgs.bacon} --headless --job run-long";
     cwd = toString config.devenv.root;
     start.enable = true;
     restart.on = "never";
-    watch = {
-      paths = map watchPath [
-        "client/src"
-        "client/assets"
-        "client/Cargo.toml"
-        "sim/src"
-        "sim/Cargo.toml"
-        "Cargo.toml"
-        "Cargo.lock"
-      ];
-      extensions = [
-        "rs"
-        "toml"
-        "lock"
-        "ttf"
-        "png"
-      ];
-      ignore = [
-        "target"
-        "*.log"
-      ];
-    };
   };
 
   scripts.publish = {
@@ -257,8 +241,11 @@ in
     '';
   };
 
-  scripts.train.exec = ''
-    set -euo pipefail
-    cargo run -p cleveland-steamer
-  '';
+  scripts.train = {
+    description = "Run the game under bacon, restarting on changes";
+    exec = ''
+      set -euo pipefail
+      exec ${lib.getExe pkgs.bacon} --job run-long
+    '';
+  };
 }
