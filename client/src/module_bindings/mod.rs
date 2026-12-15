@@ -6,19 +6,13 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-pub mod journey_log_table;
-pub mod journey_log_type;
-pub mod player_profile_table;
-pub mod player_profile_type;
-pub mod record_journey_reducer;
-pub mod sync_profile_reducer;
+pub mod engineer_table;
+pub mod engineer_type;
+pub mod sync_engineer_reducer;
 
-pub use journey_log_table::*;
-pub use journey_log_type::JourneyLog;
-pub use player_profile_table::*;
-pub use player_profile_type::PlayerProfile;
-pub use record_journey_reducer::record_journey;
-pub use sync_profile_reducer::sync_profile;
+pub use engineer_table::*;
+pub use engineer_type::Engineer;
+pub use sync_engineer_reducer::sync_engineer;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -28,19 +22,17 @@ pub use sync_profile_reducer::sync_profile;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
-    RecordJourney {
+    SyncEngineer {
         callsign: String,
-        ranch_index: u8,
-        sparks: u16,
-        payout: u32,
-    },
-    SyncProfile {
-        callsign: String,
-        highest_ranch: u8,
-        best_sparks: u16,
-        total_cash: u32,
-        train_stage: u8,
-        completed: bool,
+        distance: f64,
+        coal: f64,
+        fare: f64,
+        shovels: u64,
+        shovel_level: u32,
+        fire_level: u32,
+        wheel_level: u32,
+        stoker_level: u32,
+        conductor_level: u32,
     },
 }
 
@@ -51,39 +43,35 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
-            Reducer::RecordJourney { .. } => "record_journey",
-            Reducer::SyncProfile { .. } => "sync_profile",
+            Reducer::SyncEngineer { .. } => "sync_engineer",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
-            Reducer::RecordJourney {
+            Reducer::SyncEngineer {
                 callsign,
-                ranch_index,
-                sparks,
-                payout,
-            } => __sats::bsatn::to_vec(&record_journey_reducer::RecordJourneyArgs {
+                distance,
+                coal,
+                fare,
+                shovels,
+                shovel_level,
+                fire_level,
+                wheel_level,
+                stoker_level,
+                conductor_level,
+            } => __sats::bsatn::to_vec(&sync_engineer_reducer::SyncEngineerArgs {
                 callsign: callsign.clone(),
-                ranch_index: ranch_index.clone(),
-                sparks: sparks.clone(),
-                payout: payout.clone(),
-            }),
-            Reducer::SyncProfile {
-                callsign,
-                highest_ranch,
-                best_sparks,
-                total_cash,
-                train_stage,
-                completed,
-            } => __sats::bsatn::to_vec(&sync_profile_reducer::SyncProfileArgs {
-                callsign: callsign.clone(),
-                highest_ranch: highest_ranch.clone(),
-                best_sparks: best_sparks.clone(),
-                total_cash: total_cash.clone(),
-                train_stage: train_stage.clone(),
-                completed: completed.clone(),
+                distance: distance.clone(),
+                coal: coal.clone(),
+                fare: fare.clone(),
+                shovels: shovels.clone(),
+                shovel_level: shovel_level.clone(),
+                fire_level: fire_level.clone(),
+                wheel_level: wheel_level.clone(),
+                stoker_level: stoker_level.clone(),
+                conductor_level: conductor_level.clone(),
             }),
             _ => unreachable!(),
         }
@@ -94,8 +82,7 @@ impl __sdk::Reducer for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
-    journey_log: __sdk::TableUpdate<JourneyLog>,
-    player_profile: __sdk::TableUpdate<PlayerProfile>,
+    engineer: __sdk::TableUpdate<Engineer>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -104,12 +91,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in __sdk::transaction_update_iter_table_updates(raw) {
             match &table_update.table_name[..] {
-                "journey_log" => db_update
-                    .journey_log
-                    .append(journey_log_table::parse_table_update(table_update)?),
-                "player_profile" => db_update
-                    .player_profile
-                    .append(player_profile_table::parse_table_update(table_update)?),
+                "engineer" => db_update
+                    .engineer
+                    .append(engineer_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -136,11 +120,8 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.journey_log = cache
-            .apply_diff_to_table::<JourneyLog>("journey_log", &self.journey_log)
-            .with_updates_by_pk(|row| &row.id);
-        diff.player_profile = cache
-            .apply_diff_to_table::<PlayerProfile>("player_profile", &self.player_profile)
+        diff.engineer = cache
+            .apply_diff_to_table::<Engineer>("engineer", &self.engineer)
             .with_updates_by_pk(|row| &row.identity);
 
         diff
@@ -149,11 +130,8 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "journey_log" => db_update
-                    .journey_log
-                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
-                "player_profile" => db_update
-                    .player_profile
+                "engineer" => db_update
+                    .engineer
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -168,11 +146,8 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "journey_log" => db_update
-                    .journey_log
-                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
-                "player_profile" => db_update
-                    .player_profile
+                "engineer" => db_update
+                    .engineer
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -189,8 +164,7 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
-    journey_log: __sdk::TableAppliedDiff<'r, JourneyLog>,
-    player_profile: __sdk::TableAppliedDiff<'r, PlayerProfile>,
+    engineer: __sdk::TableAppliedDiff<'r, Engineer>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -204,12 +178,7 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
-        callbacks.invoke_table_row_callbacks::<JourneyLog>("journey_log", &self.journey_log, event);
-        callbacks.invoke_table_row_callbacks::<PlayerProfile>(
-            "player_profile",
-            &self.player_profile,
-            event,
-        );
+        callbacks.invoke_table_row_callbacks::<Engineer>("engineer", &self.engineer, event);
     }
 }
 
@@ -894,8 +863,7 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type QueryBuilder = __sdk::QueryBuilder;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
-        journey_log_table::register_table(client_cache);
-        player_profile_table::register_table(client_cache);
+        engineer_table::register_table(client_cache);
     }
-    const ALL_TABLE_NAMES: &'static [&'static str] = &["journey_log", "player_profile"];
+    const ALL_TABLE_NAMES: &'static [&'static str] = &["engineer"];
 }

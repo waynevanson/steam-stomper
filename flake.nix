@@ -1,5 +1,5 @@
 {
-  description = "Cleveland Steamer — a comic-strip steam train romance game";
+  description = "Cleveland Steamer — an endless steam train clicker";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

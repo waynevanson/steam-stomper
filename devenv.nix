@@ -53,6 +53,7 @@ let
     "dev"
     (lib.escapeShellArg publishDatabase)
     (lib.cli.toCommandLineShellGNU { } devOptions)
+    "--delete-data=on-conflict"
   ];
 
   desktopLibs = lib.optionals pkgs.stdenv.hostPlatform.isLinux (
@@ -128,13 +129,13 @@ in
 
   enterShell = ''
     echo ""
-    echo "  CLEVELAND STEAMER // ALL ABOARD"
+    echo "  CLEVELAND STEAMER // ENDLESS LINE"
     echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
     echo "  devenv up                          start SpacetimeDB + watch/publish server changes"
     echo "  publish                            watch the server module and refresh client bindings"
     echo "  spacetime-ping                     check the local node"
-    echo "  cargo run -p cleveland-steamer     start the game"
+    echo "  cargo run -p cleveland-steamer     shovel coal, go forever"
     echo ""
   '';
 

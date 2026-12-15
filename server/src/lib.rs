@@ -1,40 +1,40 @@
 //! Cleveland Steamer's SpacetimeDB module.
 //!
-//! The game is fully playable offline. When a SpacetimeDB instance is
-//! available, the client mirrors its run summary here so the Rail Board can
-//! show other engineers' best runs. The module intentionally stores no
-//! dialogue or intimate content: only public progress numbers.
+//! Each engineer has one endlessly growing run: distance travelled, coal in the
+//! firebox, fare earned, and the levels of the five upgrades. The client
+//! simulates the train locally so the game stays playable offline, then
+//! mirrors its progress here. The `engineer` table doubles as the public rail
+//! board: clients subscribe to it to show the longest journeys.
 
 use spacetimedb::{reducer, table, Identity, ReducerContext, Table, Timestamp};
 
-/// One row per SpacetimeDB identity. The client owns the authoritative run,
-/// this is a public "rail board" profile.
-#[table(accessor = player_profile, public)]
-pub struct PlayerProfile {
-    #[primary_key]
-    pub identity: Identity,
-    pub callsign: String,
-    pub highest_ranch: u8,
-    pub best_sparks: u16,
-    pub total_cash: u32,
-    pub train_stage: u8,
-    pub completed: bool,
-    pub updated_at: Timestamp,
-}
+/// Upper bound on upgrade levels accepted from a client. The client's costs
+/// overflow to infinity long before this, but the cap keeps stored state sane.
+const MAX_LEVEL: u32 = 100_000;
 
-/// Append-only public log of completed ranch visits. Kept small by the
-/// client only recording successful stops.
-#[table(accessor = journey_log, public)]
-pub struct JourneyLog {
+/// Characters kept from a callsign before sanitising.
+const MAX_CALLSIGN_CHARS: usize = 16;
+
+/// One row per SpacetimeDB identity.
+#[table(accessor = engineer, public)]
+pub struct Engineer {
     #[primary_key]
-    #[auto_inc]
-    pub id: u64,
     pub identity: Identity,
     pub callsign: String,
-    pub ranch_index: u8,
-    pub sparks: u16,
-    pub payout: u32,
-    pub finished_at: Timestamp,
+    /// Total metres travelled. This never resets: the line has no end.
+    pub distance: f64,
+    /// Unburnt coal currently in the firebox.
+    pub coal: f64,
+    /// Fare collected and available to spend on upgrades.
+    pub fare: f64,
+    /// Total shovels of coal thrown into the firebox.
+    pub shovels: u64,
+    pub shovel_level: u32,
+    pub fire_level: u32,
+    pub wheel_level: u32,
+    pub stoker_level: u32,
+    pub conductor_level: u32,
+    pub updated_at: Timestamp,
 }
 
 #[reducer(init)]
@@ -52,74 +52,82 @@ pub fn identity_disconnected(ctx: &ReducerContext) {
     log::debug!("engineer disconnected: {}", ctx.sender());
 }
 
-/// Create or update the public profile for the calling identity.
+/// Create or update the calling engineer's public run.
 ///
-/// This is deliberately last-write-wins: the client is the source of truth
-/// for a single-player run, and this module is a mirror, not an authority.
+/// The client owns the single-player simulation and sends snapshots as it
+/// travels. Values are sanitised so a malformed client cannot poison the
+/// public rail board.
 #[reducer]
-pub fn sync_profile(
+#[allow(clippy::too_many_arguments)]
+pub fn sync_engineer(
     ctx: &ReducerContext,
     callsign: String,
-    highest_ranch: u8,
-    best_sparks: u16,
-    total_cash: u32,
-    train_stage: u8,
-    completed: bool,
+    distance: f64,
+    coal: f64,
+    fare: f64,
+    shovels: u64,
+    shovel_level: u32,
+    fire_level: u32,
+    wheel_level: u32,
+    stoker_level: u32,
+    conductor_level: u32,
 ) {
     let callsign = clean_callsign(callsign);
+    let distance = sanitize_amount(distance);
+    let coal = sanitize_amount(coal);
+    let fare = sanitize_amount(fare);
+    let shovel_level = shovel_level.min(MAX_LEVEL);
+    let fire_level = fire_level.min(MAX_LEVEL);
+    let wheel_level = wheel_level.min(MAX_LEVEL);
+    let stoker_level = stoker_level.min(MAX_LEVEL);
+    let conductor_level = conductor_level.min(MAX_LEVEL);
     let now = ctx.timestamp;
-    let table = ctx.db.player_profile();
+    let table = ctx.db.engineer();
 
-    if let Some(mut profile) = table.identity().find(ctx.sender()) {
-        profile.callsign = callsign;
-        profile.highest_ranch = highest_ranch.min(5);
-        profile.best_sparks = best_sparks.min(99);
-        profile.total_cash = total_cash;
-        profile.train_stage = train_stage.min(5);
-        profile.completed = completed;
-        profile.updated_at = now;
-        table.identity().update(profile);
+    if let Some(mut engineer) = table.identity().find(ctx.sender()) {
+        engineer.callsign = callsign;
+        engineer.distance = distance;
+        engineer.coal = coal;
+        engineer.fare = fare;
+        engineer.shovels = shovels;
+        engineer.shovel_level = shovel_level;
+        engineer.fire_level = fire_level;
+        engineer.wheel_level = wheel_level;
+        engineer.stoker_level = stoker_level;
+        engineer.conductor_level = conductor_level;
+        engineer.updated_at = now;
+        table.identity().update(engineer);
     } else {
-        table.insert(PlayerProfile {
+        table.insert(Engineer {
             identity: ctx.sender(),
             callsign,
-            highest_ranch: highest_ranch.min(5),
-            best_sparks: best_sparks.min(99),
-            total_cash,
-            train_stage: train_stage.min(5),
-            completed,
+            distance,
+            coal,
+            fare,
+            shovels,
+            shovel_level,
+            fire_level,
+            wheel_level,
+            stoker_level,
+            conductor_level,
             updated_at: now,
         });
     }
 }
 
-/// Append a completed ranch stop to the public journey log.
-#[reducer]
-pub fn record_journey(
-    ctx: &ReducerContext,
-    callsign: String,
-    ranch_index: u8,
-    sparks: u16,
-    payout: u32,
-) {
-    let callsign = clean_callsign(callsign);
-
-    ctx.db.journey_log().insert(JourneyLog {
-        id: 0,
-        identity: ctx.sender(),
-        callsign,
-        ranch_index: ranch_index.min(5),
-        sparks: sparks.min(99),
-        payout,
-        finished_at: ctx.timestamp,
-    });
+fn sanitize_amount(value: f64) -> f64 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
 }
 
 fn clean_callsign(raw: String) -> String {
     let cleaned: String = raw
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '_' || *c == '-')
-        .take(16)
+        .take(MAX_CALLSIGN_CHARS)
         .collect();
 
     let trimmed = cleaned.trim();

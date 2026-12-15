@@ -1,84 +1,63 @@
 # CLEVELAND STEAMER
 
-A comic-strip game about a steam train, six ranches, and a boiler that will not
-stoke itself.
+An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 
-You are the engineer. Haul coal, hold pressure, and keep the old engine rolling
-between ranches. At each stop you talk your way into the ranch owner's parlour,
-make a little small talk, and — if the invitation is genuinely there — stay a
-while. Every ranch pays better, asks sharper questions, and comes with more
-company than the last.
+You are the engineer of an old steam engine with a firebox that will not stoke
+itself. Shovel coal into it, keep the fire burning, and the train rolls further
+down an endless line. Every metre travelled earns fare; fare buys bigger
+shovels, hotter fires, better wheels, and a mechanical stoker that keeps working
+while you rest. There is no last stop and no ending: every upgrade repeats
+forever and the distance counter only goes up.
 
-The engine improves as you earn: a bigger tender, a wider firebox, better
-bearings, and eventually catenary wire, electric motors, and a white-and-red
-bullet train. The last stop is Neon Junction. The future has a cab and a love
-seat.
+## How it plays
 
-> **Adults only.** Cleveland Steamer is a flirty, suggestive comedy for players aged
-> 18 and over. It contains innuendo and sexual themes, but it is not explicit:
-> the camera stays on the curtains, the sparks, and the morning after. Every
-> character is an adult. Every encounter is consensual, can be declined, and can
-> be stopped at any time.
+- **Shovel coal.** Click the big **SHOVEL COAL** button or hold `Space`. Each
+  shovel adds coal to the firebox (2 coal to begin with).
+- **Burn coal to travel.** The fire consumes coal continuously (1 coal per
+  second to begin with). Each coal burnt moves the train 10 metres. When the
+  firebox is empty the train stops, so keep shovelling.
+- **Earn fare.** Every metre travelled earns fare (0.25 per metre to begin
+  with). Fare is spent on upgrades; it is never a score that ends the run.
+- **Buy upgrades forever.** Costs rise each level, effects compound, and the
+  list never runs out. Upgrades can be clicked or bought with `1`–`5`.
+- **Pass stations.** A station marker passes every 1,000 metres. Stations are
+  progress markers only — the line continues without end.
+- **Build an engine that runs itself.** The Mechanical Stoker shovels coal
+  automatically, so an upgraded engine keeps travelling even while you watch.
 
-The style is deliberately simple: flat ink-outlined shapes, speech bubbles, and
-one screen per comic panel. There are no cross-panel animations.
+| #   | Upgrade           | Effect                               | Base cost |
+| --- | ----------------- | ------------------------------------ | --------- |
+| 1   | Bigger Shovel     | +25% coal per shovel                 | 25 fare   |
+| 2   | Hotter Fire       | +20% coal burnt per second (faster)  | 40 fare   |
+| 3   | Greased Wheels    | +30% distance per coal               | 60 fare   |
+| 4   | Mechanical Stoker | +25% automatic shovelling per second | 100 fare  |
+| 5   | Fare Conductor    | +30% fare per metre travelled        | 140 fare  |
 
-The repository is a Cargo workspace: `client/` is the Bevy game and `server/` is
-the optional SpacetimeDB module.
-
-## The six stops
-
-| Stop | Ranch         | Owner                      | Engine         |
-| ---- | ------------- | -------------------------- | -------------- |
-| 1    | Dusty Gulch   | Mabel Dust                 | Old Bess       |
-| 2    | Cactus Bluff  | Rosalind Cactus + Hank     | Twin Stack     |
-| 3    | Iron Mesa     | Juno Iron + Tex + August   | Compound Queen |
-| 4    | Silver Creek  | Vivien Silver + Cole       | Diesel Dame    |
-| 5    | Aspen Heights | Sierra Aspen + Beau + Rafa | Current King   |
-| 6    | Neon Junction | Nova Volt + Dash + Kit     | Bullet Express |
-
-Ranch owners and their cowboys become more capable as the line goes on. Their
-style, buff, wit, and heart are shown on the consent panel, and the later
-parlours ask for more trust before they reward you with sparks.
+All five upgrades repeat without limit. Costs grow geometrically while the line
+goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 
 ## Controls
 
-| Key                      | Action                                                            |
-| ------------------------ | ----------------------------------------------------------------- |
-| `Enter` / `Numpad Enter` | advance the panel, answer, confirm                                |
-| `Space`                  | hold to shovel coal on the journey; ask a question in the parlour |
-| `Up` / `Down`            | choose a small-talk answer; raise/lower the throttle              |
-| `1` / `2` / `3`          | choose an answer or buy an upgrade                                |
-| `Backspace`              | decline an invitation, or leave a cold shoulder                   |
-| `R`                      | start a new run from the title / ending                           |
-| `Esc`                    | quit                                                              |
-
-Each panel opens with a 0.22 second input lock so the key that advanced the last
-panel cannot accidentally answer the next one.
+| Input                       | Action                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------- |
+| Click **SHOVEL COAL**       | Shovel coal into the firebox                                                          |
+| `Space` (tap or hold)       | Shovel coal; holding repeats automatically                                            |
+| Click an upgrade            | Buy one level if you have enough fare                                                 |
+| `1` / `2` / `3` / `4` / `5` | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
+| `Esc`                       | Quit (progress is saved)                                                              |
 
 ## Play
 
-### From a release binary
+The repository is a Cargo workspace: `client/` is the Bevy game and `server/` is
+the SpacetimeDB module. The client runs on Linux, macOS, and Windows; the dev
+shell and Nix packages cover Linux and macOS.
 
-Download the artifact for your platform from the repository's GitHub Actions
-**build** workflow (or a tagged release, if one is published):
-
-- Linux x86_64
-- macOS x86_64 and Apple silicon
-- Windows x86_64
-
-### With Nix (Linux and macOS)
-
-The flake exposes Linux packages for x86_64 and aarch64, and an Apple-silicon
-macOS package. It uses [fenix](https://github.com/nix-community/fenix) for the
-Rust toolchain, not rust-overlay. Intel Macs can use the `macos-15-intel` CI
-binary, or build from source with Cargo.
+### With Nix and devenv
 
 ```sh
 nix run .#client        # build and play
 nix build .#client      # result/bin/cleveland-steamer
 nix develop             # devenv shell: Rust, Bevy libs, SpacetimeDB services
-nix run .#server -- --version
 ```
 
 With direnv, `.envrc` is already set to `use flake`:
@@ -88,7 +67,7 @@ direnv allow
 ```
 
 The interactive shell is generated by [devenv](https://devenv.sh). It includes
-a local SpacetimeDB node service and a module watcher:
+a local SpacetimeDB node and a module watcher:
 
 ```sh
 devenv up       # start SpacetimeDB and watch/publish the server module
@@ -99,7 +78,16 @@ cargo run -p cleveland-steamer
 
 The node stores its data under `.spacetime/data` and listens on
 `http://127.0.0.1:3000` by default. The shell exports `CLEVELAND_STEAMER_URI` and
-`CLEVELAND_STEAMER_DB` to match.
+`CLEVELAND_STEAMER_DB` to match. The module watcher runs with
+`--delete-data=on-conflict`, so publishing a schema change over an older local
+database replaces it automatically.
+
+To start the game and the local SpacetimeDB stack together:
+
+```sh
+devenv up                  # in one terminal
+cargo run -p cleveland-steamer  # in another
+```
 
 ### From source
 
@@ -118,43 +106,64 @@ cargo build --release -p cleveland-steamer
 # target/release/cleveland-steamer(.exe)
 ```
 
-## The Rail Board (optional)
+## The Rail Board and SpacetimeDB
 
-The game is fully playable offline. When a SpacetimeDB server is reachable, the
-client also mirrors public run summaries — callsign, highest ranch, best sparks,
-bankroll, train stage, and a small journey log — to the **Rail Board** shown on
-the title and payout panels.
+The game simulates the train locally, so it responds instantly to clicks and
+stays fully playable without a server. Once a second (and immediately after
+buying an upgrade) the client pushes a snapshot of its run to SpacetimeDB with
+the `sync_engineer` reducer.
 
-Only progress numbers and callsigns are sent. Dialogue, choices, consent, and
-anything from the parlour stay local. The server module source is in `server/`.
+The public `engineer` table stores one row per SpacetimeDB identity: callsign,
+distance, coal, fare, shovel count, and the five upgrade levels. The client
+subscribes to the whole table, which powers the **Rail Board** top-five
+leaderboard on the left of the screen. On connect, if the server row has
+travelled further than the local save (for example if an older local save was
+restored), the client adopts the server run. Otherwise it pushes the local run
+forward.
 
-Environment variables:
+The SpacetimeDB access token is saved in the local save file, so the next launch
+reconnects as the same engineer. If a client starts without a saved token, its
+callsign defaults to `ENG-` plus four hex characters derived from its identity.
+Set `CLEVELAND_STEAMER_CALLSIGN` to choose a callsign at launch.
 
-| Variable                    | Default                 | Meaning                                 |
-| --------------------------- | ----------------------- | --------------------------------------- |
-| `CLEVELAND_STEAMER_OFFLINE` | unset                   | set to `1` to skip SpacetimeDB entirely |
-| `CLEVELAND_STEAMER_URI`     | `http://127.0.0.1:3000` | SpacetimeDB server URI                  |
-| `CLEVELAND_STEAMER_DB`      | `cleveland-steamer`     | database name                           |
-| `CLEVELAND_STEAMER_SAVE`    | platform save path      | override the save file location         |
+When the local node is unreachable, the client keeps retrying in the background
+and shows `SERVER OFFLINE - RETRYING` while gameplay continues locally. Set
+`CLEVELAND_STEAMER_OFFLINE=1` to skip SpacetimeDB entirely.
 
-For development, the `devenv up` command starts the node and the module watcher.
-The watcher regenerates `client/src/module_bindings/` from the published module.
-See [`docs/server.md`](docs/server.md) for publishing the module and verifying
-the board locally.
+| Variable                     | Default                 | Meaning                                 |
+| ---------------------------- | ----------------------- | --------------------------------------- |
+| `CLEVELAND_STEAMER_OFFLINE`  | unset                   | set to `1` to skip SpacetimeDB entirely |
+| `CLEVELAND_STEAMER_URI`      | `http://127.0.0.1:3000` | SpacetimeDB server URI                  |
+| `CLEVELAND_STEAMER_DB`       | `cleveland-steamer`     | database name                           |
+| `CLEVELAND_STEAMER_CALLSIGN` | unset                   | callsign for this launch                |
+| `CLEVELAND_STEAMER_SAVE`     | platform save path      | override the save file location         |
+
+Server module source lives in `server/`; the generated client bindings live in
+`client/src/module_bindings/`. See [`docs/server.md`](docs/server.md) for the
+module API and local verification commands.
+
+### Vendored `bevy_stdb`
+
+The client uses the Bevy-native SpacetimeDB integration
+[`bevy_stdb`](https://github.com/onx2/bevy_stdb) 0.14.0. Upstream `main` (and
+the crates.io release) still targets an older SpacetimeDB SDK callback shape
+and does not compile against `spacetimedb-sdk` 2.18. A patched copy is kept in
+`vendor/bevy_stdb` (see `vendor/bevy_stdb/PATCHES.md`); it applies three small
+API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 ## Saves
 
-Progress saves automatically when a journey starts, at payout, after upgrades,
-and on departure.
+The client writes its run to disk automatically at most once per second while
+active and again on exit. The save contains the callsign, SpacetimeDB token, and
+the current run (`coal`, `distance`, `fare`, `shovels`, and upgrade levels).
 
 - Windows: `%APPDATA%\ClevelandSteamer\save.json`
 - macOS: `~/Library/Application Support/ClevelandSteamer/save.json`
 - Linux: `$XDG_DATA_HOME/cleveland-steamer/save.json`, or
   `~/.local/share/cleveland-steamer/save.json`
 
-Set `CLEVELAND_STEAMER_SAVE` to choose a different file. Delete the file to reset.
-Callsign and the age acknowledgement are kept when starting a new run with `R`;
-the journey, cash, upgrades, and engine stage reset.
+Set `CLEVELAND_STEAMER_SAVE` to choose a different file. Delete the file to
+start a new run with a new SpacetimeDB identity.
 
 ## Development
 
@@ -163,14 +172,12 @@ cargo fmt --all --check
 cargo test -p cleveland-steamer
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check --workspace
-```
-
-```sh
 cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown
 ```
 
 The client's `src/module_bindings/` is generated SpacetimeDB output and is
-committed so the game builds without the CLI present. To regenerate it:
+committed so the game builds without the CLI present. To regenerate it after
+changing the server module:
 
 ```sh
 spacetime generate --lang rust \
@@ -179,8 +186,16 @@ spacetime generate --lang rust \
   --yes
 ```
 
-The CI workflow builds Windows, macOS (x86_64 and arm64), and Linux binaries,
-checks the wasm server module, and builds the flake package on Linux.
+If your local SpacetimeDB already has an older `cleveland-steamer` schema,
+publish the new module over it with `--delete-data=always` (or
+`--delete-data=on-conflict`):
+
+```sh
+spacetime publish --server http://127.0.0.1:3000 \
+  --module-path server \
+  --delete-data=on-conflict \
+  --yes cleveland-steamer
+```
 
 ## License
 
@@ -192,4 +207,5 @@ Cleveland Steamer is dual-licensed under either of:
 at your option.
 
 Comic Neue is bundled under the SIL Open Font License; see
-`client/assets/fonts/OFL.txt`.
+`client/assets/fonts/OFL.txt`. `vendor/bevy_stdb` retains its upstream
+MIT/Apache-2.0 licenses.

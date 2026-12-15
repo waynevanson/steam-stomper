@@ -108,7 +108,7 @@ rustPlatform.buildRustPackage {
   '';
 
   meta = {
-    description = "";
+    description = "An endless steam train clicker built with Bevy and SpacetimeDB";
     homepage = "https://github.com/waynevanson/train-ramch";
     license = with lib.licenses; [
       mit
