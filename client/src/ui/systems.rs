@@ -580,7 +580,9 @@ pub(super) fn update_lobby_ui(
                 set_text(&mut text, shown);
                 set_color(
                     &mut color,
-                    if value.is_empty() && !focused {
+                    if focused {
+                        EMBER
+                    } else if value.is_empty() {
                         DIM
                     } else {
                         INK
