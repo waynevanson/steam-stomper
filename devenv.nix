@@ -146,6 +146,10 @@ in
     lib.mkForce inputs.devenv.packages.${pkgs.stdenv.hostPlatform.system}.devenv-tasks
   );
 
+  # The flake integration has no devenv CLI version to infer this from, so the
+  # default would fall back to process-compose. Use the built-in process manager.
+  process.manager.implementation = "native";
+
   devenv.root = lib.mkOverride 500 ".";
   devenv.dotfile = lib.mkOverride 500 "/tmp/cleveland-steamer-devenv";
   devenv.runtime = lib.mkOverride 500 "/tmp/cleveland-steamer-devenv-runtime";
