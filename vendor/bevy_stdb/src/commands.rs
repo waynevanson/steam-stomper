@@ -122,6 +122,18 @@ where
             }
         });
     }
+
+    /// Clears the authentication token in the SpacetimeDB connection config.
+    ///
+    /// This does not immediately reconnect; future connection attempts connect
+    /// without a token.
+    pub fn clear_token(&mut self) {
+        self.commands.queue(|world: &mut World| {
+            if let Some(mut config) = world.get_resource_mut::<StdbConnectionConfig<C, M>>() {
+                config.token = None;
+            }
+        });
+    }
 }
 
 /// A command that starts a SpacetimeDB connection attempt.

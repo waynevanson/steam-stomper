@@ -184,17 +184,47 @@ pub(super) fn on_connection_errors(
     mut errors: ReadStdbConnectErrorMessage,
     mut exhausted: ReadStdbReconnectExhaustedMessage,
     mut state: ResMut<NetState>,
+    mut save: ResMut<SaveState>,
+    mut cmds: StdbCmds<'_, '_>,
 ) {
+    let mut retry_without_token = false;
     for message in errors.read() {
         debug!("SpacetimeDB connection attempt failed: {}", message.err);
         state.status = NetStatus::Retrying;
         state.current_lobby = None;
+        if save.token.is_some() && is_auth_error(&message.err) {
+            retry_without_token = true;
+        }
+    }
+    if retry_without_token {
+        // A saved token is signed by the server node that issued it. Local
+        // nodes recreate their keys (for example when /tmp is cleared), and a
+        // rejected token fails every retry with 401. Drop it so the node can
+        // issue a fresh identity instead of retrying the dead token forever.
+        warn!("SpacetimeDB rejected the saved access token; reconnecting as a new identity");
+        save.token = None;
+        save.dirty = true;
+        cmds.clear_token();
+        cmds.connect(StdbConnectOptions::default());
     }
     for _ in exhausted.read() {
         warn!("gave up reconnecting to SpacetimeDB");
         state.status = NetStatus::Offline;
         state.current_lobby = None;
     }
+}
+
+fn is_auth_error(err: &spacetimedb_sdk::Error) -> bool {
+    is_auth_error_message(&err.to_string())
+}
+
+fn is_auth_error_message(message: &str) -> bool {
+    let message = message.to_ascii_lowercase();
+    message.contains("http error: 400")
+        || message.contains("http error: 401")
+        || message.contains("http error: 403")
+        || message.contains("invalid token")
+        || message.contains("token cannot be represented")
 }
 
 pub(super) fn tick_lobby(
@@ -245,5 +275,18 @@ mod tests {
         let short = short_identity(&identity);
         assert_eq!(short, "4567");
         assert_eq!(short, short.to_uppercase());
+    }
+
+    #[test]
+    fn rejected_tokens_are_recognised() {
+        assert!(is_auth_error_message(
+            "Failed to connect: Failed to initiate WebSocket connection: HTTP error: 401 Unauthorized"
+        ));
+        assert!(is_auth_error_message(
+            "Token cannot be represented as an HTTP authorization header"
+        ));
+        assert!(!is_auth_error_message(
+            "Failed to connect: Failed to initiate WebSocket connection: Connection refused"
+        ));
     }
 }

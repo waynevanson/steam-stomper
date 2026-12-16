@@ -16,6 +16,10 @@ compatibility fixes:
 3. `src/subscription.rs`: `SubscriptionBuilder::on_applied` now takes an
    `FnMut` callback. The applied key is cloned on each call instead of being
    moved out of the closure.
+4. `src/commands.rs`: adds `StdbCommands::clear_token` so an application can
+   drop a rejected token before reconnecting anonymously. `StdbConnectOptions`
+   cannot express this because a `None` token keeps the stored token.
 
-No behaviour changes beyond compiling against SpacetimeDB 2.18. If upstream
-adds 2.18 support, this directory can be replaced with a git dependency.
+No behaviour changes beyond compiling against SpacetimeDB 2.18 and the
+`clear_token` addition. If upstream adds 2.18 support, this directory can be
+replaced with a git dependency.
