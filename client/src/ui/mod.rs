@@ -21,7 +21,9 @@ mod systems;
 use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
-use resources::{LobbyUi, ShovelFx, Toast};
+pub(crate) use components::FurnaceButton;
+pub(crate) use resources::{FlameTextures, ShovelFx};
+use resources::{LobbyUi, Toast};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
 

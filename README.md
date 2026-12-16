@@ -228,6 +228,18 @@ start a new run with a new SpacetimeDB identity.
 
 ## Development
 
+To inspect the game's visuals without playing, render a scripted scene to
+PNGs, GIFs, and contact sheets:
+
+```sh
+./scripts/capture.sh even   # or: cold, kindling, building, choked
+```
+
+Outputs land in `captures/<scenario>/` (for example
+`firebox-contact-sheet.png` and `textures/flame-contact-sheet.png`). Capture
+mode runs offline and never touches the player's save. See [`AGENTS.md`](AGENTS.md)
+for the full feedback-loop guide.
+
 ```sh
 cargo fmt --all --check
 cargo test -p cleveland-steamer -p cleveland-steamer-sim

@@ -51,6 +51,17 @@ pub struct SaveState {
 }
 
 impl SaveState {
+    /// A save state that never reads or writes disk, used by capture runs.
+    pub fn capture() -> Self {
+        Self {
+            path: PathBuf::new(),
+            callsign: DEFAULT_CALLSIGN.to_string(),
+            token: None,
+            dirty: false,
+            elapsed: 0.0,
+        }
+    }
+
     /// Load the save file (or start fresh) and return the initial run state.
     pub fn load() -> (Self, GameState) {
         let path = save_path();

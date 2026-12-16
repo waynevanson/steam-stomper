@@ -17,7 +17,7 @@ pub(super) struct Fonts {
 }
 
 #[derive(Resource)]
-pub(super) struct ShovelFx {
+pub(crate) struct ShovelFx {
     pub(super) timer: f32,
     pub(super) duration: f32,
     pub(super) amount: f64,
@@ -36,7 +36,7 @@ impl Default for ShovelFx {
 }
 
 impl ShovelFx {
-    pub(super) fn trigger(&mut self, amount: f64) {
+    pub(crate) fn trigger(&mut self, amount: f64) {
         self.timer = self.duration;
         self.amount = amount;
         self.pulse = 1.0;
@@ -47,6 +47,11 @@ impl ShovelFx {
         self.pulse = (self.pulse - dt * 5.0).max(0.0);
     }
 }
+
+/// Handles to the four procedurally generated flame textures, kept so the
+/// capture loop can export the source images.
+#[derive(Resource)]
+pub(crate) struct FlameTextures(pub(crate) [Handle<Image>; 4]);
 
 #[derive(Resource)]
 pub(super) struct LobbyUi {

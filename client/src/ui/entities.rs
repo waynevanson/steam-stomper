@@ -17,7 +17,7 @@ use super::components::{
     LobbyText, LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer,
     TrainRoot, UpgradeButton, Wheel,
 };
-use super::resources::Fonts;
+use super::resources::{FlameTextures, Fonts};
 use super::style::*;
 
 #[derive(Clone, Copy)]
@@ -65,6 +65,7 @@ pub(super) fn setup(
     commands.spawn(Camera2d);
 
     let flame_images = build_flame_images(&mut images);
+    commands.insert_resource(FlameTextures(flame_images.clone()));
 
     let fonts = Fonts {
         display: fonts.add(Font::from_bytes(

@@ -98,7 +98,7 @@ pub(super) enum LobbyButton {
 pub(super) struct LobbyVisibilityButton(pub(super) bool);
 
 #[derive(Component)]
-pub(super) struct FurnaceButton;
+pub(crate) struct FurnaceButton;
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ActionButton {

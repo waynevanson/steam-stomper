@@ -5,6 +5,7 @@
 //! ends. Online, players share a server-authoritative lobby train; offline
 //! (`CLEVELAND_STEAMER_OFFLINE=1`) the game falls back to a local solo run.
 
+mod capture;
 mod game;
 mod module_bindings;
 mod net;
@@ -13,10 +14,18 @@ mod ui;
 
 use bevy::prelude::*;
 use bevy::window::{WindowResizeConstraints, WindowResolution};
+use bevy::winit::WinitSettings;
 
 fn main() {
-    let (save_state, initial_game) = save::SaveState::load();
-    let net_config = net::NetConfig::from_env(save_state.token.clone());
+    let capture = capture::CaptureConfig::from_env();
+    let (save_state, initial_game) = match &capture {
+        Some(config) => (save::SaveState::capture(), config.scenario_state()),
+        None => save::SaveState::load(),
+    };
+    let mut net_config = net::NetConfig::from_env(save_state.token.clone());
+    if capture.is_some() {
+        net_config.enabled = false;
+    }
 
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
@@ -36,10 +45,20 @@ fn main() {
     .insert_resource(initial_game)
     .insert_resource(save_state);
 
+    if capture.is_some() {
+        // Capture runs must keep ticking even when the window is not focused.
+        app.insert_resource(WinitSettings::continuous());
+    }
+
     net::add_networking(&mut app, &net_config);
     ui::add_ui(&mut app);
 
-    app.add_systems(Update, save::autosave_system)
-        .add_systems(Last, save::save_on_exit_system)
-        .run();
+    if let Some(config) = capture {
+        capture::add_capture(&mut app, config);
+    } else {
+        app.add_systems(Update, save::autosave_system)
+            .add_systems(Last, save::save_on_exit_system);
+    }
+
+    app.run();
 }
