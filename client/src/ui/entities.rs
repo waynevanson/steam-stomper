@@ -1,7 +1,9 @@
 //! UI entity spawning: builds the screen hierarchy and the furnace/scene entities.
 
+use bevy::asset::RenderAssetUsages;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use bevy::text::LetterSpacing;
 use bevy::ui::Display;
 use bevy::ui_widgets::{ActivateOnPress, Button};
@@ -55,8 +57,95 @@ const COAL_TOSSES: [CoalTossSpec; 3] = [
     },
 ];
 
-pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
+pub(super) fn setup(
+    mut commands: Commands,
+    mut fonts: ResMut<Assets<Font>>,
+    mut images: ResMut<Assets<Image>>,
+) {
     commands.spawn(Camera2d);
+
+    let flame_images = [
+        images.add(flame_image(&[
+            FlameLobe {
+                base: 0.02,
+                lean: 0.10,
+                half_width: 0.36,
+                tip: 0.0,
+                growth: 1.7,
+                phase: 0.4,
+            },
+            FlameLobe {
+                base: -0.27,
+                lean: -0.09,
+                half_width: 0.22,
+                tip: 0.24,
+                growth: 1.5,
+                phase: 2.1,
+            },
+        ])),
+        images.add(flame_image(&[
+            FlameLobe {
+                base: -0.03,
+                lean: -0.11,
+                half_width: 0.34,
+                tip: 0.0,
+                growth: 1.8,
+                phase: 1.7,
+            },
+            FlameLobe {
+                base: 0.27,
+                lean: 0.08,
+                half_width: 0.23,
+                tip: 0.19,
+                growth: 1.6,
+                phase: 3.9,
+            },
+        ])),
+        images.add(flame_image(&[
+            FlameLobe {
+                base: 0.0,
+                lean: 0.04,
+                half_width: 0.35,
+                tip: 0.0,
+                growth: 1.65,
+                phase: 3.1,
+            },
+            FlameLobe {
+                base: -0.28,
+                lean: -0.07,
+                half_width: 0.21,
+                tip: 0.30,
+                growth: 1.5,
+                phase: 0.8,
+            },
+            FlameLobe {
+                base: 0.26,
+                lean: 0.10,
+                half_width: 0.19,
+                tip: 0.38,
+                growth: 1.45,
+                phase: 4.6,
+            },
+        ])),
+        images.add(flame_image(&[
+            FlameLobe {
+                base: -0.04,
+                lean: -0.06,
+                half_width: 0.33,
+                tip: 0.0,
+                growth: 1.75,
+                phase: 5.2,
+            },
+            FlameLobe {
+                base: 0.24,
+                lean: 0.13,
+                half_width: 0.24,
+                tip: 0.21,
+                growth: 1.55,
+                phase: 2.6,
+            },
+        ])),
+    ];
 
     let fonts = Fonts {
         display: fonts.add(Font::from_bytes(
@@ -125,7 +214,7 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
                 })
                 .with_children(|main| {
                     spawn_left_column(main, &fonts);
-                    spawn_center_column(main, &fonts);
+                    spawn_center_column(main, &fonts, &flame_images);
                     spawn_upgrades_column(main, &fonts);
                 });
                 spawn_footer(page, &fonts);
@@ -944,7 +1033,11 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
         });
 }
 
-fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
+fn spawn_center_column(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    flame_images: &[Handle<Image>; 4],
+) {
     parent
         .spawn((
             Node {
@@ -1006,7 +1099,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ),
                 UiTransform::default(),
             ))
-            .with_children(|button| spawn_furnace(button, fonts));
+            .with_children(|button| spawn_furnace(button, fonts, flame_images));
 
             card.spawn(Node {
                 width: percent(100.0),
@@ -1176,7 +1269,110 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
         });
 }
 
-fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
+struct FlameLobe {
+    base: f32,
+    lean: f32,
+    half_width: f32,
+    tip: f32,
+    growth: f32,
+    phase: f32,
+}
+
+const FLAME_TEX_WIDTH: usize = 64;
+const FLAME_TEX_HEIGHT: usize = 128;
+
+fn flame_image(lobes: &[FlameLobe]) -> Image {
+    let width = FLAME_TEX_WIDTH;
+    let height = FLAME_TEX_HEIGHT;
+    let mut data = vec![0u8; width * height * 4];
+    for y in 0..height {
+        let v = (y as f32 + 0.5) / height as f32;
+        for x in 0..width {
+            let u = (x as f32 + 0.5) / width as f32 - 0.5;
+            let mut edge_px = f32::NEG_INFINITY;
+            let mut penetration = 0.0;
+            let mut widest = 0.0;
+            for lobe in lobes {
+                if v < lobe.tip {
+                    continue;
+                }
+                let vv = ((v - lobe.tip) / (1.0 - lobe.tip)).clamp(0.0, 1.0);
+                // Zero width at the tip, swelling smoothly towards the base.
+                let taper = 1.0 - (1.0 - vv).powf(lobe.growth);
+                let ripple = 1.0 + 0.11 * (vv * 7.5 + lobe.phase).sin() * vv.sqrt();
+                let half_w = (lobe.half_width * taper * ripple * (1.0 - 0.08 * vv)).max(0.0);
+                let center = lobe.base
+                    + lobe.lean * vv.powf(1.6)
+                    + 0.03 * (vv * 4.5 + lobe.phase * 0.7).sin() * vv;
+                let dx_px = (u - center).abs() * width as f32;
+                let half_px = half_w * width as f32;
+                let signed = half_px - dx_px;
+                if signed > edge_px {
+                    edge_px = signed;
+                    widest = half_px;
+                    penetration = if half_px > 0.001 {
+                        (1.0 - dx_px / half_px).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                }
+            }
+            let alpha = (edge_px + 0.5).clamp(0.0, 1.0);
+            if alpha <= 0.0 {
+                continue;
+            }
+            let width_factor = (widest / (width as f32 * 0.34)).clamp(0.0, 1.0);
+            let heat =
+                (0.06 + 0.46 * penetration * (0.45 + 0.55 * v) + 0.42 * penetration * width_factor)
+                    .clamp(0.0, 1.0);
+            let [r, g, b] = flame_heat_color(heat);
+            let index = (y * width + x) * 4;
+            data[index] = (r * 255.0).round() as u8;
+            data[index + 1] = (g * 255.0).round() as u8;
+            data[index + 2] = (b * 255.0).round() as u8;
+            data[index + 3] = (alpha * 255.0).round() as u8;
+        }
+    }
+    Image::new(
+        Extent3d {
+            width: width as u32,
+            height: height as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::default(),
+    )
+}
+
+fn flame_heat_color(heat: f32) -> [f32; 3] {
+    const STOPS: [(f32, [f32; 3]); 4] = [
+        (0.00, [0.490, 0.145, 0.090]),
+        (0.32, [0.700, 0.190, 0.060]),
+        (0.68, [0.960, 0.610, 0.160]),
+        (1.00, [1.000, 0.914, 0.651]),
+    ];
+    for pair in STOPS.windows(2) {
+        let (t0, c0) = pair[0];
+        let (t1, c1) = pair[1];
+        if heat <= t1 {
+            let k = ((heat - t0) / (t1 - t0)).clamp(0.0, 1.0);
+            return [
+                c0[0] + (c1[0] - c0[0]) * k,
+                c0[1] + (c1[1] - c0[1]) * k,
+                c0[2] + (c1[2] - c0[2]) * k,
+            ];
+        }
+    }
+    STOPS[STOPS.len() - 1].1
+}
+
+fn spawn_furnace(
+    button: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    flame_images: &[Handle<Image>; 4],
+) {
     // Brick courses and staggered joints across the furnace body.
     for row in 0..6 {
         let top = 18.0 + row as f32 * 31.0;
@@ -1290,35 +1486,109 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     FurnaceGlow,
                 ));
 
-                const FLAMES: [(f32, f32, f32, Color, f32, f32, f32); 9] = [
-                    (88.0, 40.0, 66.0, FIRE_DEEP, 0.0, 7.5, 0.72),
-                    (140.0, 38.0, 58.0, FIRE_DEEP, 2.1, 8.2, 0.72),
-                    (98.0, 36.0, 86.0, EMBER, 1.2, 9.4, 0.88),
-                    (130.0, 38.0, 78.0, EMBER, 3.0, 10.1, 0.88),
-                    (102.0, 26.0, 58.0, FIRE_HOT, 0.5, 12.0, 0.92),
-                    (126.0, 26.0, 62.0, FIRE_HOT, 2.6, 11.4, 0.92),
-                    (96.0, 22.0, 44.0, FIRE_CORE, 1.8, 13.2, 0.95),
-                    (118.0, 22.0, 46.0, FIRE_CORE, 3.4, 12.8, 0.95),
-                    (106.0, 24.0, 54.0, FIRE_CORE, 0.9, 14.0, 0.95),
+                // Back row burns deeper red, front row hot yellow. Each
+                // texture contains several sharp, licking tongues.
+                const FLAME_TONGUES: [(f32, f32, f32, usize, f32, f32, Color, f32); 13] = [
+                    // center x, width, height, variant, phase, speed, tint, alpha
+                    (
+                        44.0,
+                        38.0,
+                        58.0,
+                        0,
+                        0.4,
+                        5.2,
+                        Color::srgb(0.80, 0.52, 0.42),
+                        0.86,
+                    ),
+                    (
+                        74.0,
+                        44.0,
+                        78.0,
+                        1,
+                        2.3,
+                        6.1,
+                        Color::srgb(0.80, 0.52, 0.42),
+                        0.86,
+                    ),
+                    (
+                        106.0,
+                        46.0,
+                        94.0,
+                        2,
+                        4.1,
+                        6.8,
+                        Color::srgb(0.82, 0.54, 0.44),
+                        0.90,
+                    ),
+                    (
+                        138.0,
+                        44.0,
+                        84.0,
+                        3,
+                        1.2,
+                        6.3,
+                        Color::srgb(0.80, 0.52, 0.42),
+                        0.86,
+                    ),
+                    (
+                        170.0,
+                        40.0,
+                        68.0,
+                        0,
+                        3.4,
+                        5.7,
+                        Color::srgb(0.80, 0.52, 0.42),
+                        0.86,
+                    ),
+                    (
+                        198.0,
+                        32.0,
+                        46.0,
+                        1,
+                        5.2,
+                        5.4,
+                        Color::srgb(0.78, 0.50, 0.40),
+                        0.84,
+                    ),
+                    (32.0, 26.0, 36.0, 2, 0.9, 7.5, Color::WHITE, 0.95),
+                    (58.0, 32.0, 54.0, 3, 2.9, 8.1, Color::WHITE, 0.95),
+                    (86.0, 34.0, 68.0, 1, 5.0, 8.6, Color::WHITE, 0.96),
+                    (116.0, 36.0, 82.0, 0, 1.7, 9.1, Color::WHITE, 0.96),
+                    (148.0, 34.0, 70.0, 2, 3.8, 8.4, Color::WHITE, 0.95),
+                    (176.0, 30.0, 54.0, 3, 0.2, 7.8, Color::WHITE, 0.95),
+                    (
+                        202.0,
+                        24.0,
+                        36.0,
+                        0,
+                        2.6,
+                        7.3,
+                        Color::srgb(1.0, 0.94, 0.86),
+                        0.92,
+                    ),
                 ];
-                for (center_x, width, height, color, phase, speed, alpha) in FLAMES {
+                for (center_x, width, height, variant, phase, speed, tint, alpha) in FLAME_TONGUES {
                     firebox.spawn((
                         Node {
                             position_type: PositionType::Absolute,
                             left: px(center_x - width * 0.5),
-                            bottom: px(12.0),
+                            bottom: px(10.0),
                             width: px(width),
                             height: px(height),
-                            border_radius: BorderRadius::px(width * 0.5, width * 0.5, 4.0, 4.0),
                             ..default()
                         },
-                        BackgroundColor(color.with_alpha(0.0)),
+                        ImageNode {
+                            image: flame_images[variant].clone(),
+                            color: tint.with_alpha(0.0),
+                            image_mode: NodeImageMode::Stretch,
+                            ..default()
+                        },
                         UiTransform::default(),
                         FurnaceFlame {
                             phase,
                             speed,
                             height,
-                            color,
+                            color: tint,
                             alpha,
                         },
                     ));

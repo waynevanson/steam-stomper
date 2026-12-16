@@ -935,7 +935,7 @@ type FurnaceFlameQuery<'w, 's> = Query<
     's,
     (
         &'static FurnaceFlame,
-        &'static mut BackgroundColor,
+        &'static mut ImageNode,
         &'static mut UiTransform,
     ),
     (With<FurnaceFlame>, Without<FurnaceGlow>, Without<CoalToss>),
@@ -972,25 +972,37 @@ pub(super) fn animate_furnace(
     let heat = game.fire_heat.clamp(0.0, 1.0) as f32;
     let boost = fx.pulse;
 
-    for (flame, mut bg, mut transform) in &mut flames {
+    for (flame, mut image, mut transform) in &mut flames {
         if !burning || heat <= 0.0 {
             if transform.scale != Vec2::ZERO {
                 transform.scale = Vec2::ZERO;
             }
-            set_bg(&mut bg, flame.color.with_alpha(0.0));
+            if image.color != flame.color.with_alpha(0.0) {
+                image.color = flame.color.with_alpha(0.0);
+            }
             continue;
         }
         let strength = 0.35 + 0.65 * heat;
-        let wave = (elapsed * flame.speed + flame.phase).sin();
-        let flicker = (elapsed * flame.speed * 1.7 + flame.phase * 2.0).sin();
-        let scale_y = ((0.84 + 0.16 * wave + 0.05 * flicker + 0.22 * boost) * strength).max(0.05);
-        let scale_x = ((0.94 + 0.06 * flicker + 0.10 * boost) * (0.75 + 0.25 * strength)).max(0.05);
-        let anchor_y = -flame.height * 0.5 * (scale_y - 1.0);
-        let translation = Val2::px(flicker * 2.2, anchor_y - boost * 2.0);
+        let t = elapsed * flame.speed + flame.phase;
+        // Two unsynchronised oscillations per flame keep the motion from
+        // reading as a regular sine wave.
+        let sway = t.sin() * 0.62 + (t * 0.53 + 1.3).sin() * 0.38;
+        let flicker = (t * 1.9).sin() * 0.55 + (t * 3.1 + 0.7).sin() * 0.45;
+        let stretch = (t * 1.1 + 0.5).sin();
+        let scale_y =
+            ((0.92 + 0.10 * stretch + 0.07 * flicker + 0.22 * boost) * strength).max(0.06);
+        let scale_x = ((1.0 - 0.10 * stretch + 0.05 * flicker + 0.10 * boost)
+            * (0.78 + 0.22 * strength))
+            .max(0.06);
+        let rotation = Rot2::radians(sway * 0.12);
+        // Pivot around the base so the coals keep the flame rooted.
+        let half_h = flame.height * 0.5 * scale_y;
+        let anchor_x = rotation.sin * half_h + flicker * 1.2;
+        let anchor_y = flame.height * 0.5 - rotation.cos * half_h - boost * 2.0;
+        let translation = Val2::px(anchor_x, anchor_y);
         if transform.translation != translation {
             transform.translation = translation;
         }
-        let rotation = Rot2::radians(wave * 0.08);
         if transform.rotation != rotation {
             transform.rotation = rotation;
         }
@@ -998,8 +1010,12 @@ pub(super) fn animate_furnace(
         if transform.scale != scale {
             transform.scale = scale;
         }
-        let alpha = (flame.alpha * (0.82 + 0.18 * wave) * strength + 0.15 * boost).clamp(0.0, 1.0);
-        set_bg(&mut bg, flame.color.with_alpha(alpha));
+        let alpha =
+            (flame.alpha * (0.86 + 0.14 * flicker) * strength + 0.18 * boost).clamp(0.0, 1.0);
+        let color = flame.color.with_alpha(alpha);
+        if image.color != color {
+            image.color = color;
+        }
     }
 
     for mut bg in &mut glows {

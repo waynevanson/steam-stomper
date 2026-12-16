@@ -84,7 +84,6 @@ pub(super) const FURNACE_IRON: Color = Color::srgb(0.165, 0.141, 0.125);
 pub(super) const FIREBOX_DARK: Color = Color::srgb(0.063, 0.043, 0.035);
 pub(super) const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
 pub(super) const FIRE_HOT: Color = Color::srgb(0.949, 0.639, 0.180);
-pub(super) const FIRE_CORE: Color = Color::srgb(1.0, 0.914, 0.651);
 pub(super) const COAL_LUMP: Color = Color::srgb(0.090, 0.075, 0.078);
 pub(super) const COAL_EDGE: Color = Color::srgb(0.290, 0.251, 0.235);
 
