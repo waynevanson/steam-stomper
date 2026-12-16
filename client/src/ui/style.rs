@@ -88,8 +88,8 @@ pub(super) const TEXT_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIc
 pub(super) fn card_node() -> Node {
     Node {
         flex_direction: FlexDirection::Column,
-        padding: UiRect::all(px(12.0)),
-        row_gap: px(5.0),
+        padding: UiRect::all(px(8.0)),
+        row_gap: px(1.0),
         border: UiRect::all(px(2.0)),
         border_radius: BorderRadius::all(px(4.0)),
         ..default()

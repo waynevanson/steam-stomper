@@ -106,8 +106,8 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
                     width: percent(100.0),
                     height: percent(100.0),
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(px(12.0)),
-                    row_gap: px(8.0),
+                    padding: UiRect::all(px(10.0)),
+                    row_gap: px(6.0),
                     ..default()
                 },
                 GamePage,
@@ -142,8 +142,8 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             padding: UiRect {
                 left: px(16.0),
                 right: px(16.0),
-                top: px(7.0),
-                bottom: px(7.0),
+                top: px(5.0),
+                bottom: px(5.0),
             },
             border: UiRect::all(px(2.0)),
             border_radius: BorderRadius::all(px(3.0)),
@@ -169,7 +169,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("CLEVELAND STEAMER"),
                     TextFont {
                         font: fonts.display.clone().into(),
-                        font_size: FontSize::Px(28.0),
+                        font_size: FontSize::Px(34.0),
                         ..default()
                     },
                     TextColor(INK),
@@ -184,7 +184,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Text::new("THE ENDLESS LINE"),
                         TextFont {
                             font: fonts.heading.clone().into(),
-                            font_size: FontSize::Px(10.0),
+                            font_size: FontSize::Px(14.0),
                             weight: FontWeight::BOLD,
                             ..default()
                         },
@@ -195,7 +195,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
                         TextFont {
                             font: fonts.body.clone().into(),
-                            font_size: FontSize::Px(10.5),
+                            font_size: FontSize::Px(14.5),
                             ..default()
                         },
                         TextColor(MUTED),
@@ -218,11 +218,11 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         ..default()
                     })
                     .with_children(|stack| {
-                        stack.spawn(heading_label("CALLSIGN", fonts, MUTED, 8.5));
+                        stack.spawn(heading_label("CALLSIGN", fonts, MUTED, 12.5));
                         stack.spawn(hud_text(
                             "ENGINEER",
                             &fonts.bold,
-                            14.0,
+                            17.0,
                             GOLD,
                             HudText::Callsign,
                         ));
@@ -257,7 +257,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         status.spawn(hud_heading(
                             "CONNECTING...",
                             fonts,
-                            9.5,
+                            14.0,
                             GOLD,
                             HudText::NetStatus,
                         ));
@@ -413,7 +413,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("CLEVELAND & STEAMER RLY. CO."),
                     TextFont {
                         font: fonts.heading.clone().into(),
-                        font_size: FontSize::Px(8.5),
+                        font_size: FontSize::Px(12.5),
                         weight: FontWeight::BOLD,
                         ..default()
                     },
@@ -697,8 +697,8 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             column
                 .spawn((card_node(), paper_style()))
                 .with_children(|card| {
-                    card.spawn(heading_label("DISTANCE", fonts, MUTED, 9.5));
-                    card.spawn(hud_text("0 m", &fonts.bold, 30.0, INK, HudText::Distance));
+                    card.spawn(heading_label("DISTANCE", fonts, MUTED, 14.0));
+                    card.spawn(hud_text("0 m", &fonts.bold, 36.0, INK, HudText::Distance));
                     spawn_ornament_rule(card, CARD_INNER);
 
                     card.spawn(Node {
@@ -714,8 +714,8 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(heading_label("SPEED", fonts, MUTED, 8.0));
-                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 16.0, INK, HudText::Speed));
+                            col.spawn(heading_label("SPEED", fonts, MUTED, 12.5));
+                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 19.0, INK, HudText::Speed));
                         });
 
                         row.spawn(Node {
@@ -725,8 +725,8 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(heading_label("FARE", fonts, MUTED, 8.0));
-                            col.spawn(hud_text("0", &fonts.bold, 16.0, GOLD, HudText::Fare));
+                            col.spawn(heading_label("FARE", fonts, MUTED, 12.5));
+                            col.spawn(hud_text("0", &fonts.bold, 19.0, GOLD, HudText::Fare));
                         });
                     });
 
@@ -739,14 +739,14 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         ..default()
                     })
                     .with_children(|row| {
-                        row.spawn(heading_label("FIREBOX COAL", fonts, MUTED, 8.0));
-                        row.spawn(hud_text("0.0", &fonts.bold, 19.0, INK, HudText::Coal));
+                        row.spawn(heading_label("FIREBOX COAL", fonts, MUTED, 12.5));
+                        row.spawn(hud_text("0.0", &fonts.bold, 23.0, INK, HudText::Coal));
                     });
                     card.spawn((
                         Text::new("Dead fire - add wool & oily rags"),
                         TextFont {
                             font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(12.0),
+                            font_size: FontSize::Px(15.5),
                             ..default()
                         },
                         TextColor(RED),
@@ -758,7 +758,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     card.spawn(hud_heading(
                         "NEXT - STATION 1 IN 1,000 m",
                         fonts,
-                        8.5,
+                        13.0,
                         MUTED,
                         HudText::Station,
                     ));
@@ -793,8 +793,8 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Node {
                         flex_direction: FlexDirection::Column,
                         flex_grow: 1.0,
-                        padding: UiRect::all(px(10.0)),
-                        row_gap: px(3.0),
+                        padding: UiRect::all(px(8.0)),
+                        row_gap: px(1.0),
                         border: UiRect::all(px(2.0)),
                         border_radius: BorderRadius::all(px(3.0)),
                         ..default()
@@ -802,13 +802,13 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     paper_style(),
                 ))
                 .with_children(|card| {
-                    card.spawn(heading_label("CREW BOARD", fonts, EMBER, 11.5));
+                    card.spawn(heading_label("CREW BOARD", fonts, EMBER, 15.5));
                     spawn_ornament_rule(card, CARD_INNER);
                     card.spawn((
                         Text::new("Connecting to the depot..."),
                         TextFont {
                             font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(10.5),
+                            font_size: FontSize::Px(15.0),
                             ..default()
                         },
                         TextColor(MUTED),
@@ -837,14 +837,14 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             row.spawn(hud_text(
                                 format!("{}. -", index + 1),
                                 &fonts.bold,
-                                13.0,
+                                16.5,
                                 DIM,
                                 HudText::LeaderName(index),
                             ));
                             row.spawn(hud_text(
                                 "",
                                 &fonts.body,
-                                12.0,
+                                15.5,
                                 DIM,
                                 HudText::LeaderDistance(index),
                             ));
@@ -855,7 +855,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Text::new("You: 0 m (local)"),
                         TextFont {
                             font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(11.0),
+                            font_size: FontSize::Px(15.5),
                             ..default()
                         },
                         TextColor(GOLD),
@@ -891,7 +891,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             Text::new("LEAVE LOBBY"),
                             TextFont {
                                 font: fonts.heading.clone().into(),
-                                font_size: FontSize::Px(9.5),
+                                font_size: FontSize::Px(14.0),
                                 weight: FontWeight::BOLD,
                                 ..default()
                             },
@@ -910,8 +910,8 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 flex_grow: 1.0,
                 min_width: px(300.0),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(14.0)),
-                row_gap: px(8.0),
+                padding: UiRect::all(px(12.0)),
+                row_gap: px(5.0),
                 border: UiRect::all(px(2.0)),
                 border_radius: BorderRadius::all(px(4.0)),
                 ..default()
@@ -926,12 +926,12 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(heading_label("FIREBOX", fonts, EMBER, 11.5));
+                row.spawn(heading_label("FIREBOX", fonts, EMBER, 15.5));
                 row.spawn((
                     Text::new("Keep her rolling"),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(12.0),
+                        font_size: FontSize::Px(15.5),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -969,7 +969,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
             card.spawn(Node {
                 width: percent(100.0),
-                height: px(24.0),
+                height: px(26.0),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 ..default()
@@ -978,7 +978,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 row.spawn(hud_heading(
                     "ADD WATER TO THE BOILER (W)",
                     fonts,
-                    9.5,
+                    14.0,
                     MUTED,
                     HudText::Feedback,
                 ));
@@ -1049,7 +1049,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("CLICK / SPACE stokes  ·  W water  ·  K kindling  ·  1–5 upgrades"),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(12.0),
+                        font_size: FontSize::Px(15.5),
                         ..default()
                     },
                     TextColor(DIM),
@@ -1275,7 +1275,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 plate.spawn(hud_heading(
                     "+2.0 COAL - CLICK / SPACE",
                     fonts,
-                    9.5,
+                    14.0,
                     BRASS,
                     HudText::ShovelHint,
                 ));
@@ -1334,10 +1334,10 @@ fn spawn_action_button(
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 padding: UiRect {
-                    left: px(8.0),
-                    right: px(8.0),
-                    top: px(4.0),
-                    bottom: px(4.0),
+                    left: px(6.0),
+                    right: px(6.0),
+                    top: px(5.0),
+                    bottom: px(5.0),
                 },
                 row_gap: px(1.0),
                 border: UiRect::all(px(1.0)),
@@ -1360,14 +1360,14 @@ fn spawn_action_button(
                 Text::new(title),
                 TextFont {
                     font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(9.0),
+                    font_size: FontSize::Px(13.5),
                     weight: FontWeight::BOLD,
                     ..default()
                 },
                 TextColor(PANEL_LIGHT),
                 LetterSpacing::Px(1.0),
             ));
-            button.spawn(hud_text(detail, &fonts.body, 10.5, PANEL_LIGHT, hud));
+            button.spawn(hud_text(detail, &fonts.body, 14.0, PANEL_LIGHT, hud));
         });
 }
 
@@ -1386,7 +1386,7 @@ fn spawn_center_stat(
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 row_gap: px(1.0),
-                padding: UiRect::all(px(8.0)),
+                padding: UiRect::all(px(7.0)),
                 border: UiRect::all(px(1.0)),
                 border_radius: BorderRadius::all(px(2.0)),
                 ..default()
@@ -1395,8 +1395,8 @@ fn spawn_center_stat(
             BorderColor::all(CARD_INNER),
         ))
         .with_children(|tile| {
-            tile.spawn(heading_label(label, fonts, MUTED, 8.5));
-            tile.spawn(hud_text(value, &fonts.bold, 19.0, color, hud));
+            tile.spawn(heading_label(label, fonts, MUTED, 13.0));
+            tile.spawn(hud_text(value, &fonts.bold, 23.0, color, hud));
         });
 }
 
@@ -1406,8 +1406,8 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Node {
                 width: px(446.0),
                 flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(10.0)),
-                row_gap: px(6.0),
+                padding: UiRect::all(px(8.0)),
+                row_gap: px(5.0),
                 border: UiRect::all(px(2.0)),
                 border_radius: BorderRadius::all(px(4.0)),
                 ..default()
@@ -1422,12 +1422,12 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(heading_label("UPGRADES", fonts, EMBER, 11.5));
+                row.spawn(heading_label("UPGRADES", fonts, EMBER, 15.5));
                 row.spawn((
                     Text::new("Spend fare - never stop"),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(11.5),
+                        font_size: FontSize::Px(15.5),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -1440,7 +1440,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 width: percent(100.0),
                 flex_direction: FlexDirection::Column,
                 flex_grow: 1.0,
-                row_gap: px(5.0),
+                row_gap: px(4.0),
                 ..default()
             })
             .with_children(|list| {
@@ -1454,15 +1454,15 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         UpgradeButton(kind),
                         Node {
                             width: percent(100.0),
-                            height: px(66.0),
+                            height: px(72.0),
                             flex_direction: FlexDirection::Row,
                             align_items: AlignItems::Center,
-                            column_gap: px(9.0),
+                            column_gap: px(6.0),
                             padding: UiRect {
-                                left: px(8.0),
-                                right: px(9.0),
-                                top: px(5.0),
-                                bottom: px(5.0),
+                                left: px(6.0),
+                                right: px(7.0),
+                                top: px(3.0),
+                                bottom: px(3.0),
                             },
                             border: UiRect::all(px(2.0)),
                             border_radius: BorderRadius::all(px(2.0)),
@@ -1501,7 +1501,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     Text::new(ROMAN[index]),
                                     TextFont {
                                         font: fonts.bold.clone().into(),
-                                        font_size: FontSize::Px(13.0),
+                                        font_size: FontSize::Px(16.5),
                                         ..default()
                                     },
                                     TextColor(PANEL_LIGHT),
@@ -1526,7 +1526,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                         Text::new(kind.name()),
                                         TextFont {
                                             font: fonts.heading.clone().into(),
-                                            font_size: FontSize::Px(14.5),
+                                            font_size: FontSize::Px(17.5),
                                             weight: FontWeight::BOLD,
                                             ..default()
                                         },
@@ -1536,7 +1536,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     row.spawn(hud_text(
                                         "LV 0",
                                         &fonts.bold,
-                                        11.0,
+                                        15.0,
                                         GOLD,
                                         HudText::UpgradeLevel(kind),
                                     ));
@@ -1545,7 +1545,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     Text::new(kind.blurb()),
                                     TextFont {
                                         font: fonts.italic.clone().into(),
-                                        font_size: FontSize::Px(12.0),
+                                        font_size: FontSize::Px(15.5),
                                         ..default()
                                     },
                                     TextColor(MUTED),
@@ -1563,7 +1563,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                 col.spawn(hud_text(
                                     "25 FARE",
                                     &fonts.bold,
-                                    15.0,
+                                    18.0,
                                     GREEN,
                                     HudText::UpgradeCost(kind),
                                 ));
@@ -1571,7 +1571,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     Text::new(format!("BUY - {}", index + 1)),
                                     TextFont {
                                         font: fonts.heading.clone().into(),
-                                        font_size: FontSize::Px(8.0),
+                                        font_size: FontSize::Px(12.5),
                                         weight: FontWeight::MEDIUM,
                                         ..default()
                                     },
@@ -1587,7 +1587,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 Text::new("Every upgrade repeats forever. The line has no end."),
                 TextFont {
                     font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(11.5),
+                    font_size: FontSize::Px(15.5),
                     ..default()
                 },
                 TextColor(MUTED),
@@ -1616,7 +1616,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             ),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(9.0),
+                font_size: FontSize::Px(13.5),
                 weight: FontWeight::MEDIUM,
                 ..default()
             },
@@ -1662,7 +1662,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Text::new("NO END. JUST THE LINE."),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(9.5),
+                font_size: FontSize::Px(14.0),
                 weight: FontWeight::BOLD,
                 ..default()
             },
@@ -1675,7 +1675,7 @@ fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
     parent
         .spawn(Node {
             width: percent(100.0),
-            height: px(7.0),
+            height: px(6.0),
             align_items: AlignItems::Center,
             column_gap: px(5.0),
             ..default()
@@ -1719,8 +1719,8 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             width: percent(100.0),
             height: percent(100.0),
             flex_direction: FlexDirection::Column,
-            padding: UiRect::all(px(12.0)),
-            row_gap: px(8.0),
+            padding: UiRect::all(px(10.0)),
+            row_gap: px(6.0),
             ..default()
         },
         LobbyPage,
@@ -1741,8 +1741,8 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     width: px(760.0),
                     max_width: percent(100.0),
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(px(18.0)),
-                    row_gap: px(8.0),
+                    padding: UiRect::all(px(12.0)),
+                    row_gap: px(4.0),
                     border: UiRect::all(px(2.0)),
                     border_radius: BorderRadius::all(px(4.0)),
                     ..default()
@@ -1757,12 +1757,12 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ..default()
                 })
                 .with_children(|row| {
-                    row.spawn(heading_label("THE DEPOT", fonts, EMBER, 14.0));
+                    row.spawn(heading_label("THE DEPOT", fonts, EMBER, 17.0));
                     row.spawn((
                         Text::new("All aboard - pick a train or start your own"),
                         TextFont {
                             font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(11.5),
+                            font_size: FontSize::Px(15.5),
                             ..default()
                         },
                         TextColor(MUTED),
@@ -1773,7 +1773,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("Choose a public game or create your own."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(12.0),
+                        font_size: FontSize::Px(15.5),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -1782,7 +1782,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
                 spawn_ornament_rule(card, CARD_INNER);
 
-                card.spawn(heading_label("NEW GAME", fonts, MUTED, 9.0));
+                card.spawn(heading_label("NEW GAME", fonts, MUTED, 13.5));
                 card.spawn(Node {
                     width: percent(100.0),
                     column_gap: px(8.0),
@@ -1800,13 +1800,13 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(10.5),
+                        font_size: FontSize::Px(15.0),
                         ..default()
                     },
                     TextColor(DIM),
                 ));
 
-                card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 9.0));
+                card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 13.5));
                 card.spawn(Node {
                     width: percent(100.0),
                     column_gap: px(8.0),
@@ -1823,13 +1823,13 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     "PUBLIC GAMES - CLICK TO JOIN",
                     fonts,
                     MUTED,
-                    9.0,
+                    13.5,
                 ));
                 card.spawn((
                     Text::new("No public trains are boarding yet - start the first game."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(10.5),
+                        font_size: FontSize::Px(15.0),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -1846,7 +1846,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Node {
                             display: Display::None,
                             width: percent(100.0),
-                            height: px(34.0),
+                            height: px(40.0),
                             padding: UiRect {
                                 left: px(10.0),
                                 right: px(10.0),
@@ -1868,7 +1868,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             Text::new(""),
                             TextFont {
                                 font: fonts.bold.clone().into(),
-                                font_size: FontSize::Px(12.5),
+                                font_size: FontSize::Px(16.0),
                                 ..default()
                             },
                             TextColor(INK),
@@ -1878,7 +1878,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             Text::new(""),
                             TextFont {
                                 font: fonts.body.clone().into(),
-                                font_size: FontSize::Px(11.5),
+                                font_size: FontSize::Px(15.5),
                                 ..default()
                             },
                             TextColor(MUTED),
@@ -1891,7 +1891,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("Click a field and type to enter a name or code."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(10.5),
+                        font_size: FontSize::Px(15.0),
                         ..default()
                     },
                     TextColor(DIM),
@@ -1917,7 +1917,7 @@ fn spawn_lobby_field(
             LobbyButton::Focus(field),
             Node {
                 flex_grow: 1.0,
-                height: px(34.0),
+                height: px(40.0),
                 padding: UiRect {
                     left: px(10.0),
                     right: px(10.0),
@@ -1936,7 +1936,7 @@ fn spawn_lobby_field(
                 Text::new(placeholder),
                 TextFont {
                     font: fonts.bold.clone().into(),
-                    font_size: FontSize::Px(12.0),
+                    font_size: FontSize::Px(15.5),
                     ..default()
                 },
                 TextColor(DIM),
@@ -1961,7 +1961,7 @@ fn spawn_visibility_button(
             LobbyButton::Visibility(is_public),
             LobbyVisibilityButton(is_public),
             Node {
-                height: px(34.0),
+                height: px(40.0),
                 padding: UiRect {
                     left: px(10.0),
                     right: px(10.0),
@@ -1981,7 +1981,7 @@ fn spawn_visibility_button(
                 Text::new(label),
                 TextFont {
                     font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(9.5),
+                    font_size: FontSize::Px(14.0),
                     weight: FontWeight::BOLD,
                     ..default()
                 },
@@ -2006,7 +2006,7 @@ fn spawn_lobby_button(
             POINTER_CURSOR,
             action,
             Node {
-                height: px(34.0),
+                height: px(40.0),
                 padding: UiRect {
                     left: px(14.0),
                     right: px(14.0),
@@ -2026,7 +2026,7 @@ fn spawn_lobby_button(
                 Text::new(label),
                 TextFont {
                     font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(9.5),
+                    font_size: FontSize::Px(14.0),
                     weight: FontWeight::BOLD,
                     ..default()
                 },
@@ -2054,7 +2054,7 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Text::new("CLICK A FIELD AND TYPE   ·   ENTER - create or join   ·   ESC - quit"),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(9.0),
+                font_size: FontSize::Px(13.5),
                 weight: FontWeight::MEDIUM,
                 ..default()
             },
@@ -2065,7 +2065,7 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Text::new("PICK A LINE. START A CREW."),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(9.5),
+                font_size: FontSize::Px(14.0),
                 weight: FontWeight::BOLD,
                 ..default()
             },
