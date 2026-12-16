@@ -132,9 +132,74 @@ impl<'ctx> __sdk::WithDelete for MemberViewTableHandle<'ctx> {
     }
 }
 
+pub struct MemberViewUpdateCallbackId(__sdk::CallbackId);
+
+impl<'ctx> __sdk::TableWithPrimaryKey for MemberViewTableHandle<'ctx> {
+    type UpdateCallbackId = MemberViewUpdateCallbackId;
+
+    fn on_update(
+        &self,
+        callback: impl FnMut(&Self::EventContext, &Self::Row, &Self::Row) + Send + 'static,
+    ) -> MemberViewUpdateCallbackId {
+        MemberViewUpdateCallbackId(self.imp.on_update(Box::new(callback)))
+    }
+
+    fn remove_on_update(&self, callback: MemberViewUpdateCallbackId) {
+        self.imp.remove_on_update(callback.0)
+    }
+}
+
+impl<'ctx> __sdk::WithUpdate for MemberViewTableHandle<'ctx> {
+    type UpdateCallbackId = MemberViewUpdateCallbackId;
+
+    fn on_update(
+        &self,
+        callback: impl FnMut(&Self::EventContext, &Self::Row, &Self::Row) + Send + 'static,
+    ) -> MemberViewUpdateCallbackId {
+        MemberViewUpdateCallbackId(self.imp.on_update(Box::new(callback)))
+    }
+
+    fn remove_on_update(&self, callback: MemberViewUpdateCallbackId) {
+        self.imp.remove_on_update(callback.0)
+    }
+}
+
+/// Access to the `identity` unique index on the table `member_view`,
+/// which allows point queries on the field of the same name
+/// via the [`MemberViewIdentityUnique::find`] method.
+///
+/// Users are encouraged not to explicitly reference this type,
+/// but to directly chain method calls,
+/// like `ctx.db.member_view().identity().find(...)`.
+pub struct MemberViewIdentityUnique<'ctx> {
+    imp: __sdk::UniqueConstraintHandle<Member, __sdk::Identity>,
+    phantom: std::marker::PhantomData<&'ctx super::RemoteTables>,
+}
+
+impl<'ctx> MemberViewTableHandle<'ctx> {
+    /// Get a handle on the `identity` unique index on the table `member_view`.
+    pub fn identity(&self) -> MemberViewIdentityUnique<'ctx> {
+        MemberViewIdentityUnique {
+            imp: self
+                .imp
+                .get_unique_constraint::<__sdk::Identity>("identity"),
+            phantom: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<'ctx> MemberViewIdentityUnique<'ctx> {
+    /// Find the subscribed row whose `identity` column value is equal to `col_val`,
+    /// if such a row is present in the client cache.
+    pub fn find(&self, col_val: &__sdk::Identity) -> Option<Member> {
+        self.imp.find(col_val)
+    }
+}
+
 #[doc(hidden)]
 pub(super) fn register_table(client_cache: &mut __sdk::ClientCache<super::RemoteModule>) {
     let _table = client_cache.get_or_make_table::<Member>("member_view");
+    _table.add_unique_constraint::<__sdk::Identity>("identity", |row| &row.identity);
 }
 
 #[doc(hidden)]

@@ -132,9 +132,72 @@ impl<'ctx> __sdk::WithDelete for LobbyViewTableHandle<'ctx> {
     }
 }
 
+pub struct LobbyViewUpdateCallbackId(__sdk::CallbackId);
+
+impl<'ctx> __sdk::TableWithPrimaryKey for LobbyViewTableHandle<'ctx> {
+    type UpdateCallbackId = LobbyViewUpdateCallbackId;
+
+    fn on_update(
+        &self,
+        callback: impl FnMut(&Self::EventContext, &Self::Row, &Self::Row) + Send + 'static,
+    ) -> LobbyViewUpdateCallbackId {
+        LobbyViewUpdateCallbackId(self.imp.on_update(Box::new(callback)))
+    }
+
+    fn remove_on_update(&self, callback: LobbyViewUpdateCallbackId) {
+        self.imp.remove_on_update(callback.0)
+    }
+}
+
+impl<'ctx> __sdk::WithUpdate for LobbyViewTableHandle<'ctx> {
+    type UpdateCallbackId = LobbyViewUpdateCallbackId;
+
+    fn on_update(
+        &self,
+        callback: impl FnMut(&Self::EventContext, &Self::Row, &Self::Row) + Send + 'static,
+    ) -> LobbyViewUpdateCallbackId {
+        LobbyViewUpdateCallbackId(self.imp.on_update(Box::new(callback)))
+    }
+
+    fn remove_on_update(&self, callback: LobbyViewUpdateCallbackId) {
+        self.imp.remove_on_update(callback.0)
+    }
+}
+
+/// Access to the `code` unique index on the table `lobby_view`,
+/// which allows point queries on the field of the same name
+/// via the [`LobbyViewCodeUnique::find`] method.
+///
+/// Users are encouraged not to explicitly reference this type,
+/// but to directly chain method calls,
+/// like `ctx.db.lobby_view().code().find(...)`.
+pub struct LobbyViewCodeUnique<'ctx> {
+    imp: __sdk::UniqueConstraintHandle<Lobby, String>,
+    phantom: std::marker::PhantomData<&'ctx super::RemoteTables>,
+}
+
+impl<'ctx> LobbyViewTableHandle<'ctx> {
+    /// Get a handle on the `code` unique index on the table `lobby_view`.
+    pub fn code(&self) -> LobbyViewCodeUnique<'ctx> {
+        LobbyViewCodeUnique {
+            imp: self.imp.get_unique_constraint::<String>("code"),
+            phantom: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<'ctx> LobbyViewCodeUnique<'ctx> {
+    /// Find the subscribed row whose `code` column value is equal to `col_val`,
+    /// if such a row is present in the client cache.
+    pub fn find(&self, col_val: &String) -> Option<Lobby> {
+        self.imp.find(col_val)
+    }
+}
+
 #[doc(hidden)]
 pub(super) fn register_table(client_cache: &mut __sdk::ClientCache<super::RemoteModule>) {
     let _table = client_cache.get_or_make_table::<Lobby>("lobby_view");
+    _table.add_unique_constraint::<String>("code", |row| &row.code);
 }
 
 #[doc(hidden)]

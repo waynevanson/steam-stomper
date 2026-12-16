@@ -66,7 +66,7 @@ pub struct Member {
 }
 
 /// Public lobbies for every client, plus the caller's own private lobby.
-#[view(accessor = lobby_view, public)]
+#[view(accessor = lobby_view, public, primary_key = code)]
 pub fn lobby_view(ctx: &ViewContext) -> Vec<Lobby> {
     let mut rows: Vec<Lobby> = ctx.db.lobby_record().visibility().filter(true).collect();
     if let Some(member) = ctx.db.member_record().identity().find(ctx.sender()) {
@@ -81,7 +81,7 @@ pub fn lobby_view(ctx: &ViewContext) -> Vec<Lobby> {
 
 /// Members of public lobbies for every client, plus everyone in the caller's
 /// own lobby so a private crew can see its own board.
-#[view(accessor = member_view, public)]
+#[view(accessor = member_view, public, primary_key = identity)]
 pub fn member_view(ctx: &ViewContext) -> Vec<Member> {
     let mut rows = Vec::new();
     for lobby in ctx.db.lobby_record().visibility().filter(true) {

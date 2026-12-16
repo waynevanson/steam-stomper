@@ -89,8 +89,8 @@ pub fn add_networking(app: &mut App, config: &NetConfig) {
             max_attempts: 0,
         })
         .with_subscriptions::<SubKey>()
-        .add_view::<LobbyViewTableAccessor>()
-        .add_view::<MemberViewTableAccessor>();
+        .add_table::<LobbyViewTableAccessor>()
+        .add_table::<MemberViewTableAccessor>();
 
     if let Some(token) = config.token.clone() {
         plugin = plugin.with_token(token);

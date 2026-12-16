@@ -156,8 +156,12 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.lobby_view = cache.apply_diff_to_table::<Lobby>("lobby_view", &self.lobby_view);
-        diff.member_view = cache.apply_diff_to_table::<Member>("member_view", &self.member_view);
+        diff.lobby_view = cache
+            .apply_diff_to_table::<Lobby>("lobby_view", &self.lobby_view)
+            .with_updates_by_pk(|row| &row.code);
+        diff.member_view = cache
+            .apply_diff_to_table::<Member>("member_view", &self.member_view)
+            .with_updates_by_pk(|row| &row.identity);
 
         diff
     }
