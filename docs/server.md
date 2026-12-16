@@ -136,9 +136,10 @@ spacetime generate --lang rust \
   --yes
 ```
 
-`devenv up` runs the ephemeral in-memory node and a watched `server` process
-that publishes the module and applies changed client bindings. Saving server
-or `sim/` code republishes and updates bindings (replacing the in-memory
-database). Run the client with `bacon run-long` (or
-`cargo run -p cleveland-steamer`); it rebuilds and restarts the game when its
-sources or generated bindings change.
+`devenv up` runs the ephemeral in-memory node, a watched `server` process that
+publishes the module and applies changed client bindings, and a watched
+`client` process running `cargo run -p cleveland-steamer`. Saving server or
+`sim/` code republishes and updates bindings (replacing the in-memory
+database); saving client or `sim/` code rebuilds and restarts the game.
+Server-only edits do not restart the client unless they change the generated
+bindings.

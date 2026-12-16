@@ -12,8 +12,8 @@
 # normal-priority values for the same options and takes precedence.
 #
 # SpacetimeDB node comes from waynevanson/nix-config's devenv module
-# (`services.spacetime`). The `server` process is watched by devenv so
-# `devenv up` keeps the module and bindings in sync.
+# (`services.spacetime`). The `server` and `client` processes are watched by
+# devenv so `devenv up` keeps the module, bindings, and game in sync.
 let
   rust = import ./nix/rust-toolchain.nix { inherit pkgs; };
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
@@ -158,7 +158,6 @@ in
   packages = [
     rust
     wasmOpt
-    pkgs.bacon
     pkgs.sccache
     pkgs.pkg-config
     pkgs.openssl
@@ -196,11 +195,10 @@ in
     echo "  CLEVELAND STEAMER // ENDLESS LINE"
     echo "  Rust $(rustc --version | cut -d' ' -f2)  |  Bevy 0.20  |  SpacetimeDB 2.18.0"
     echo ""
-    echo "  devenv up                          start SpacetimeDB + server, restart on changes"
+    echo "  devenv up                          start SpacetimeDB + server + game, restart on changes"
     echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
-    echo "  bacon                              watch and check the workspace in the background"
-    echo "  cargo run -p cleveland-steamer     shovel coal, go forever"
+    echo "  cargo run -p cleveland-steamer     run the client by itself"
     echo ""
   '';
 
@@ -223,6 +221,37 @@ in
         "lock"
       ];
       ignore = [ "target" ];
+    };
+  };
+
+  processes.client = {
+    exec = "cargo run -p cleveland-steamer";
+    cwd = toString config.devenv.root;
+    start.enable = true;
+    # The file watcher owns re-runs for watched processes. Disabling crash-loop
+    # restarts keeps a failed build from killing the watcher before the next fix.
+    restart.on = "never";
+    watch = {
+      paths = map watchPath [
+        "client/src"
+        "client/assets"
+        "client/Cargo.toml"
+        "sim/src"
+        "sim/Cargo.toml"
+        "Cargo.toml"
+        "Cargo.lock"
+      ];
+      extensions = [
+        "rs"
+        "toml"
+        "lock"
+        "ttf"
+        "png"
+      ];
+      ignore = [
+        "target"
+        "*.log"
+      ];
     };
   };
 
