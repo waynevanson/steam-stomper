@@ -7,17 +7,17 @@ use bevy::ui_widgets::Activate;
 
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    UpgradeKind, BOILER_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_OVERFEED, KINDLE_COAL_MAX,
-    TENDER_CAPACITY,
+    UpgradeKind, AIRFLOW_CAPACITY, BOILER_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY,
+    FIREBOX_OVERFEED, KINDLE_COAL_MAX, TENDER_CAPACITY,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText,
-    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot,
-    UpgradeButton, Wheel,
+    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind,
+    GaugePart, GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow,
+    LobbyText, LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer,
+    TrainRoot, UpgradeButton, Wheel,
 };
 use super::resources::{LobbyUi, ShovelFx, Toast};
 use super::style::*;
@@ -59,6 +59,12 @@ pub(super) fn on_activate(
         match *action {
             ActionButton::Water => {
                 add_water_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
+            }
+            ActionButton::Air => {
+                add_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
+            }
+            ActionButton::Vent => {
+                vent_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
             }
             ActionButton::Kindle => {
                 kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
@@ -113,6 +119,52 @@ fn add_water_once(
             if state.in_lobby() {
                 if let Some(conn) = conn {
                     crate::net::add_water(conn, feedback);
+                }
+            }
+        }
+        Err(message) => toast.show(message, false),
+    }
+}
+
+fn add_air_once(
+    game: &mut GameState,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    match game.add_air() {
+        Ok(_) => {
+            toast.show(
+                format!("Damper opened to {}%", format_decimal(game.air, 0)),
+                true,
+            );
+            if state.in_lobby() {
+                if let Some(conn) = conn {
+                    crate::net::add_air(conn, feedback);
+                }
+            }
+        }
+        Err(message) => toast.show(message, false),
+    }
+}
+
+fn vent_air_once(
+    game: &mut GameState,
+    toast: &mut Toast,
+    state: &NetState,
+    conn: Option<&StdbConn>,
+    feedback: &ReducerFeedback,
+) {
+    match game.vent_air() {
+        Ok(_) => {
+            toast.show(
+                format!("Damper closed to {}%", format_decimal(game.air, 0)),
+                true,
+            );
+            if state.in_lobby() {
+                if let Some(conn) = conn {
+                    crate::net::vent_air(conn, feedback);
                 }
             }
         }
@@ -195,6 +247,12 @@ pub(super) fn keyboard_input(
     }
     if keys.just_pressed(KeyCode::KeyK) {
         kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
+    }
+    if keys.just_pressed(KeyCode::KeyA) {
+        add_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
+    }
+    if keys.just_pressed(KeyCode::KeyS) {
+        vent_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
     }
 
     let mut shovels = 0u32;
@@ -760,6 +818,17 @@ type WheelQuery<'w, 's> = Query<
     ),
 >;
 
+type GaugePartQuery<'w, 's> = Query<
+    'w,
+    's,
+    (
+        &'static GaugePart,
+        &'static mut Node,
+        &'static mut BackgroundColor,
+    ),
+    (Without<StationBarFill>, Without<NetStatusDot>),
+>;
+
 type PuffQuery<'w, 's> = Query<
     'w,
     's,
@@ -822,10 +891,15 @@ pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionBut
     for (action, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
         let available = match action {
             ActionButton::Water => game.can_add_water(),
+            ActionButton::Air => game.can_add_air(),
+            ActionButton::Vent => game.can_vent_air(),
             ActionButton::Kindle => game.can_kindle(),
         };
         let (base, hover, down) = match action {
             ActionButton::Water => (WATER_BUTTON, WATER_BUTTON_HOVER, WATER_BUTTON_PRESSED),
+            ActionButton::Air | ActionButton::Vent => {
+                (AIR_BUTTON, AIR_BUTTON_HOVER, AIR_BUTTON_PRESSED)
+            }
             ActionButton::Kindle => (KINDLE_BUTTON, KINDLE_BUTTON_HOVER, KINDLE_BUTTON_PRESSED),
         };
         let color = if !available {
@@ -1092,8 +1166,9 @@ pub(super) fn update_hud(
     fx: Res<ShovelFx>,
     toast: Res<Toast>,
     mut texts: Query<(&HudText, &mut Text, &mut TextColor)>,
-    mut status_dots: Query<&mut BackgroundColor, With<NetStatusDot>>,
-    mut station_bars: Query<&mut Node, With<StationBarFill>>,
+    mut status_dots: Query<&mut BackgroundColor, (With<NetStatusDot>, Without<GaugePart>)>,
+    mut station_bars: Query<&mut Node, (With<StationBarFill>, Without<GaugePart>)>,
+    mut gauge_parts: GaugePartQuery,
 ) {
     let crew = net
         .current_lobby
@@ -1125,18 +1200,39 @@ pub(super) fn update_hud(
                 set_text(&mut text, format_count(game.fare.floor()));
                 set_color(&mut color, GOLD);
             }
-            HudText::Coal => {
-                set_text(&mut text, format_decimal(game.coal, 1));
-                set_color(&mut color, INK);
+            HudText::GaugeValue(kind) => {
+                let info = gauge_info(&game, kind);
+                set_text(
+                    &mut text,
+                    format!(
+                        "{}/{}",
+                        format_decimal(info.current, info.value_decimals),
+                        format_decimal(info.max, info.max_decimals)
+                    ),
+                );
+                let tone = if in_recommended(info.current, info.recommended) {
+                    INK
+                } else {
+                    RED
+                };
+                set_color(&mut color, tone);
             }
             HudText::Burn => {
+                let air_range = game.recommended_air_range();
+                let air_low = game.air < air_range.0 - 1e-9;
+                let air_high = game.air > air_range.1 + 1e-9;
                 let (message, tone) = match game.fire_status() {
                     FireStatus::Out if game.coal > 0.0 => {
                         ("Fire out - add wool & oily rags".to_string(), RED)
                     }
                     FireStatus::Out => ("Dead fire - shovel coal!".to_string(), RED),
                     FireStatus::Dying => ("Dying - shovel coal!".to_string(), RED),
+                    FireStatus::Choked if air_low => {
+                        ("Choked - open the damper (A)".to_string(), RED)
+                    }
                     FireStatus::Choked => ("Choked - too much coal".to_string(), RED),
+                    _ if air_low => ("Starved of air - open the damper (A)".to_string(), RED),
+                    _ if air_high => ("Too much draft - vent the damper (S)".to_string(), RED),
                     FireStatus::Kindling => ("Kindling - add coal".to_string(), GOLD),
                     FireStatus::Building => ("Fire building - add coal".to_string(), GOLD),
                     FireStatus::Even if game.boiler_water <= 0.0 => {
@@ -1208,6 +1304,39 @@ pub(super) fn update_hud(
                 };
                 set_color(&mut color, tone);
             }
+            HudText::AirDetail => {
+                let range = game.recommended_air_range();
+                set_text(
+                    &mut text,
+                    format!(
+                        "{}/{}  ·  rec {:.0}-{:.0}",
+                        format_decimal(game.air, 0),
+                        format_decimal(AIRFLOW_CAPACITY, 0),
+                        range.0,
+                        range.1
+                    ),
+                );
+                let tone = if in_recommended(game.air, range) {
+                    PANEL_LIGHT
+                } else {
+                    FIRE_HOT
+                };
+                set_color(&mut color, tone);
+            }
+            HudText::VentDetail => {
+                let range = game.recommended_air_range();
+                let (message, tone) = if game.air <= 1e-9 {
+                    ("Damper closed".to_string(), FOOTER_DIM)
+                } else if game.air > range.1 + 1e-9 {
+                    ("Too much draft - vent".to_string(), FIRE_HOT)
+                } else if game.air < range.0 - 1e-9 {
+                    ("Air is starved".to_string(), BRASS)
+                } else {
+                    ("Close the damper".to_string(), PANEL_LIGHT)
+                };
+                set_text(&mut text, message);
+                set_color(&mut color, tone);
+            }
             HudText::KindleDetail => {
                 let (message, tone) = if game.is_lit() {
                     ("Firebox lit".to_string(), FOOTER_DIM)
@@ -1234,6 +1363,9 @@ pub(super) fn update_hud(
                     set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
+                    let air_range = game.recommended_air_range();
+                    let air_low = game.air < air_range.0 - 1e-9;
+                    let air_high = game.air > air_range.1 + 1e-9;
                     let (hint, tone) = if !game.is_lit() {
                         if game.boiler_water <= 0.0 {
                             ("ADD WATER TO THE BOILER (W)", MUTED)
@@ -1241,13 +1373,23 @@ pub(super) fn update_hud(
                             ("SHOVEL A LITTLE COAL (SPACE)", MUTED)
                         } else if game.coal > KINDLE_COAL_MAX {
                             ("TOO MUCH COAL - LIGHT THE FIREBOX (K)", RED)
+                        } else if air_low {
+                            ("OPEN THE DAMPER TO LET THE KINDLING CATCH (A)", RED)
+                        } else if air_high {
+                            ("DAMPER TOO WIDE FOR A COLD FIREBOX (S)", GOLD)
                         } else {
                             ("ADD WOOL & OILY RAGS TO LIGHT THE FIRE (K)", MUTED)
                         }
                     } else if game.coal <= 0.0 {
                         ("DYING FIRE - SHOVEL COAL (SPACE)", RED)
+                    } else if air_low && game.coal > FIREBOX_OVERFEED {
+                        ("CHOKED - OPEN THE DAMPER TO CLEAR IT (A)", RED)
+                    } else if air_low {
+                        ("STARVED OF AIR - OPEN THE DAMPER (A)", RED)
+                    } else if air_high {
+                        ("TOO MUCH DRAFT - VENT THE DAMPER (S)", RED)
                     } else if game.coal > FIREBOX_OVERFEED {
-                        ("TOO MUCH COAL - LET THE FIRE BREATHE", RED)
+                        ("TOO MUCH COAL - LET THE FIRE BURN DOWN", RED)
                     } else if game.fire_heat < EVEN_FIRE_HEAT {
                         ("ADD MORE COAL FOR A BIGGER EVEN FIRE", MUTED)
                     } else if game.boiler_water <= 0.0 {
@@ -1384,6 +1526,109 @@ pub(super) fn update_hud(
             node.width = progress;
         }
     }
+
+    for (part, mut node, mut bg) in &mut gauge_parts {
+        let info = gauge_info(&game, part.kind);
+        let denom = info.max.max(1e-9);
+        let fraction = (info.current / denom).clamp(0.0, 1.0) as f32;
+        match part.role {
+            GaugeRole::Fill => {
+                let width = percent(fraction * 100.0);
+                if node.width != width {
+                    node.width = width;
+                }
+                set_bg(&mut bg, info.accent);
+            }
+            GaugeRole::Band => {
+                let start = (info.recommended.0 / denom).clamp(0.0, 1.0) as f32;
+                let end = (info.recommended.1 / denom).clamp(0.0, 1.0) as f32;
+                let left = percent(start * 100.0);
+                let width = percent((end - start).max(0.0) * 100.0);
+                if node.left != left {
+                    node.left = left;
+                }
+                if node.width != width {
+                    node.width = width;
+                }
+                let tone = if end > start {
+                    GAUGE_RECOMMENDED.with_alpha(0.42)
+                } else {
+                    Color::NONE
+                };
+                set_bg(&mut bg, tone);
+            }
+            GaugeRole::Needle => {
+                let left = percent(fraction * 100.0);
+                if node.left != left {
+                    node.left = left;
+                }
+                let tone = if in_recommended(info.current, info.recommended) {
+                    GAUGE_NEEDLE
+                } else {
+                    GAUGE_WARNING
+                };
+                set_bg(&mut bg, tone);
+            }
+        }
+    }
+}
+
+struct GaugeInfo {
+    current: f64,
+    max: f64,
+    recommended: (f64, f64),
+    accent: Color,
+    value_decimals: usize,
+    max_decimals: usize,
+}
+
+fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
+    match kind {
+        GaugeKind::Air => GaugeInfo {
+            current: game.air,
+            max: AIRFLOW_CAPACITY,
+            recommended: game.recommended_air_range(),
+            accent: GAUGE_AIR,
+            value_decimals: 0,
+            max_decimals: 0,
+        },
+        GaugeKind::Coal => GaugeInfo {
+            current: game.coal,
+            max: FIREBOX_COAL_CAPACITY,
+            recommended: game.recommended_coal_range(),
+            accent: GAUGE_COAL,
+            value_decimals: 1,
+            max_decimals: 0,
+        },
+        GaugeKind::Boiler => GaugeInfo {
+            current: game.boiler_water,
+            max: BOILER_CAPACITY,
+            recommended: game.recommended_boiler_range(),
+            accent: GAUGE_BOILER,
+            value_decimals: 0,
+            max_decimals: 0,
+        },
+        GaugeKind::Tender => GaugeInfo {
+            current: game.tender_water,
+            max: TENDER_CAPACITY,
+            recommended: game.recommended_tender_range(),
+            accent: GAUGE_TENDER,
+            value_decimals: 0,
+            max_decimals: 0,
+        },
+        GaugeKind::Heat => GaugeInfo {
+            current: game.fire_heat,
+            max: 1.0,
+            recommended: game.recommended_heat_range(),
+            accent: GAUGE_HEAT,
+            value_decimals: 2,
+            max_decimals: 2,
+        },
+    }
+}
+
+fn in_recommended(value: f64, range: (f64, f64)) -> bool {
+    value >= range.0 - 1e-6 && value <= range.1 + 1e-6
 }
 
 fn net_color(net: &NetState) -> Color {

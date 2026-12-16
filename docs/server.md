@@ -5,8 +5,8 @@ is one shared train; the module owns its simulation and clamps all values.
 Lobbies are public or private: public lobbies are listed and joinable by any
 user, while private lobbies stay unlisted and can only be joined with their
 code. Clients subscribe to the caller-filtered `lobby_view` and `member_view`
-views, send shovel, water, kindling, and upgrade intents, and mirror the
-resulting snapshots.
+views, send shovel, water, damper, kindling, and upgrade intents, and mirror
+the resulting snapshots.
 
 The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
 the client and module run the same code.
@@ -31,6 +31,7 @@ clients read it through the `lobby_view` view.
 | `boiler_water`    | `f64`       | Water in the boiler, ready to become steam  |
 | `tender_water`    | `f64`       | Water remaining in the tender reservoir     |
 | `fire_heat`       | `f64`       | Firebox heat in `0.0..=1.0`; zero is out    |
+| `air`             | `f64`       | Firebox airflow in `0.0..=100.0`            |
 | `fare`            | `f64`       | Unspent fare                                |
 | `shovels`         | `u64`       | Total shovels thrown by all crew            |
 | `shovel_level`    | `u32`       | Bigger Shovel level                         |
@@ -81,6 +82,10 @@ the caller's own lobby so a private crew can see its own board.
 - `add_water() -> Result<(), String>` — advances the lobby and moves
   `WATER_TRANSFER` water from the tender into the boiler. Errors when the
   boiler is full or the tender is empty.
+- `add_air() -> Result<(), String>` — advances the lobby and opens the damper
+  by `AIRFLOW_STEP` (25%). Errors when the damper is already wide open.
+- `vent_air() -> Result<(), String>` — advances the lobby and closes the damper
+  by `AIRFLOW_STEP`. Errors when it is already closed.
 - `kindle() -> Result<(), String>` — advances the lobby and lights a cold
   firebox with wool and oily rags. Requires water in the boiler and a little
   coal (up to `KINDLE_COAL_MAX`); errors otherwise.
@@ -95,9 +100,13 @@ fire and automatic stoker run without a dedicated scheduled reducer. The
 client calls `tick_lobby` about once a second while playing so other members
 see movement promptly.
 
-A lit firebox burns coal at `burn_rate * fire_heat` and turns boiler water
-into steam at the same rate. Only steam moves the train, so a dry boiler wastes
-coal. A kindling bed supports only a small fire; adding more coal raises it
+A lit firebox burns coal at `effective_burn_rate * fire_heat` and turns boiler
+water into steam at the same rate. Airflow scales the burn rate, and each coal
+bed has a recommended airflow range: a gentle draft for kindling, a strong
+draft for an even fire, and a full blast for a choked fire. Airflow outside the
+recommended range reduces combustion efficiency; a fully closed damper
+smothers the fire. Only steam moves the train, so a dry boiler wastes coal. A
+kindling bed supports only a small fire; adding more coal raises it
 toward an even, full-heat fire, while coal above `FIREBOX_OVERFEED` chokes the
 fire, lowering both its heat and its steam efficiency. Passing a station
 refills the tender to capacity.
@@ -119,7 +128,7 @@ codes to uppercase ASCII alphanumerics.
    or click a listed public lobby row. While in a lobby, the crew board lists
    members ranked by personal shovels and a `LEAVE LOBBY` button returns to the
    browser.
-5. Shovel, water, kindling, and upgrade actions apply locally for prediction
+5. Shovel, water, damper, kindling, and upgrade actions apply locally for prediction
    and invoke the matching reducer; reducer errors are surfaced as a toast.
    Each authoritative `lobby` row update replaces the displayed `GameState`.
 6. Call `tick_lobby` once a second while in a lobby.

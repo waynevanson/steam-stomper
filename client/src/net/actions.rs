@@ -2,9 +2,10 @@
 
 use crate::game::UpgradeKind;
 use crate::module_bindings::{
-    add_water as AddWaterReducer, buy_upgrade as BuyUpgradeReducer,
+    add_air as AddAirReducer, add_water as AddWaterReducer, buy_upgrade as BuyUpgradeReducer,
     create_lobby as CreateLobbyReducer, join_lobby as JoinLobbyReducer, kindle as KindleReducer,
     leave_lobby as LeaveLobbyReducer, shovel as ShovelReducer, tick_lobby as TickLobbyReducer,
+    vent_air as VentAirReducer,
 };
 
 use super::resources::ReducerFeedback;
@@ -59,6 +60,26 @@ pub fn leave_lobby(conn: &StdbConn, feedback: &ReducerFeedback) {
 pub fn shovel(conn: &StdbConn, feedback: &ReducerFeedback) {
     if let Err(err) = conn.reducers().shovel() {
         feedback.push_error(format!("shovel: {err}"));
+    }
+}
+
+pub fn add_air(conn: &StdbConn, feedback: &ReducerFeedback) {
+    let out = feedback.clone();
+    if let Err(err) = conn
+        .reducers()
+        .add_air_then(move |_, result| report(&out, result))
+    {
+        feedback.push_error(format!("add_air: {err}"));
+    }
+}
+
+pub fn vent_air(conn: &StdbConn, feedback: &ReducerFeedback) {
+    let out = feedback.clone();
+    if let Err(err) = conn
+        .reducers()
+        .vent_air_then(move |_, result| report(&out, result))
+    {
+        feedback.push_error(format!("vent_air: {err}"));
     }
 }
 

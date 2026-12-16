@@ -12,15 +12,17 @@ pub(super) enum HudText {
     Distance,
     Speed,
     Fare,
-    Coal,
     Burn,
     Station,
     PerShovel,
     AutoStoker,
     ShovelHint,
     WaterDetail,
+    AirDetail,
+    VentDetail,
     KindleDetail,
     Feedback,
+    GaugeValue(GaugeKind),
     NetStatus,
     Callsign,
     BoardSummary,
@@ -30,6 +32,28 @@ pub(super) enum HudText {
     UpgradeLevel(UpgradeKind),
     UpgradeCost(UpgradeKind),
     Toast,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum GaugeKind {
+    Air,
+    Coal,
+    Boiler,
+    Tender,
+    Heat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum GaugeRole {
+    Fill,
+    Band,
+    Needle,
+}
+
+#[derive(Component, Clone, Copy)]
+pub(super) struct GaugePart {
+    pub(super) kind: GaugeKind,
+    pub(super) role: GaugeRole,
 }
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +103,8 @@ pub(super) struct FurnaceButton;
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ActionButton {
     Water,
+    Air,
+    Vent,
     Kindle,
 }
 

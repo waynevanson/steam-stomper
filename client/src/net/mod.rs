@@ -18,7 +18,10 @@ use crate::module_bindings::{
     DbConnection, LobbyViewTableAccessor, MemberViewTableAccessor, RemoteModule,
 };
 
-pub use actions::{add_water, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel};
+pub use actions::{
+    add_air, add_water, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel,
+    vent_air,
+};
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 
 const TICK_INTERVAL_SECONDS: f32 = 1.0;

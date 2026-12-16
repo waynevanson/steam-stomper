@@ -6,6 +6,7 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
+pub mod add_air_reducer;
 pub mod add_water_reducer;
 pub mod buy_upgrade_reducer;
 pub mod create_lobby_reducer;
@@ -18,7 +19,9 @@ pub mod member_type;
 pub mod member_view_table;
 pub mod shovel_reducer;
 pub mod tick_lobby_reducer;
+pub mod vent_air_reducer;
 
+pub use add_air_reducer::add_air;
 pub use add_water_reducer::add_water;
 pub use buy_upgrade_reducer::buy_upgrade;
 pub use create_lobby_reducer::create_lobby;
@@ -31,6 +34,7 @@ pub use member_type::Member;
 pub use member_view_table::*;
 pub use shovel_reducer::shovel;
 pub use tick_lobby_reducer::tick_lobby;
+pub use vent_air_reducer::vent_air;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -40,6 +44,7 @@ pub use tick_lobby_reducer::tick_lobby;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    AddAir,
     AddWater,
     BuyUpgrade {
         upgrade: u8,
@@ -57,6 +62,7 @@ pub enum Reducer {
     LeaveLobby,
     Shovel,
     TickLobby,
+    VentAir,
 }
 
 impl __sdk::InModule for Reducer {
@@ -66,6 +72,7 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::AddAir => "add_air",
             Reducer::AddWater => "add_water",
             Reducer::BuyUpgrade { .. } => "buy_upgrade",
             Reducer::CreateLobby { .. } => "create_lobby",
@@ -74,12 +81,14 @@ impl __sdk::Reducer for Reducer {
             Reducer::LeaveLobby => "leave_lobby",
             Reducer::Shovel => "shovel",
             Reducer::TickLobby => "tick_lobby",
+            Reducer::VentAir => "vent_air",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::AddAir => __sats::bsatn::to_vec(&add_air_reducer::AddAirArgs {}),
             Reducer::AddWater => __sats::bsatn::to_vec(&add_water_reducer::AddWaterArgs {}),
             Reducer::BuyUpgrade { upgrade } => {
                 __sats::bsatn::to_vec(&buy_upgrade_reducer::BuyUpgradeArgs {
@@ -105,6 +114,7 @@ impl __sdk::Reducer for Reducer {
             Reducer::LeaveLobby => __sats::bsatn::to_vec(&leave_lobby_reducer::LeaveLobbyArgs {}),
             Reducer::Shovel => __sats::bsatn::to_vec(&shovel_reducer::ShovelArgs {}),
             Reducer::TickLobby => __sats::bsatn::to_vec(&tick_lobby_reducer::TickLobbyArgs {}),
+            Reducer::VentAir => __sats::bsatn::to_vec(&vent_air_reducer::VentAirArgs {}),
             _ => unreachable!(),
         }
     }

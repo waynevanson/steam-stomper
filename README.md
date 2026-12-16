@@ -21,6 +21,14 @@ repeats forever and the distance counter only goes up.
   kindling flame to a full, even fire. A bed of about five coal holds an even
   fire; above six coal chokes and wastes fuel, while an empty firebox lets the
   fire die out.
+- **Work the damper.** `ADD AIR` (`A`) opens the firebox damper and `VENT AIR`
+  (`S`) closes it, in 25% steps. More air burns coal faster, but each coal bed
+  has a recommended airflow: a gentle draft for kindling, a strong draft for an
+  even fire, and the full blast to clear a choked firebox. Starved fires lose
+  heat and can smother; too much draft wastes heat up the stack.
+- **Read the gauges.** The engine gauges show coal, airflow, firebox heat,
+  boiler water and tender water against their minimums and maximums. The green
+  band on each gauge marks the recommended range for the current firebox state.
 - **Boil water into steam.** Heat from the firebox turns boiler water into
   steam, and steam drives the train 10 metres per unit of water. A dry boiler
   burns coal without moving the train, so keep topping the boiler up from the
@@ -60,6 +68,8 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 | Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire                             |
 | `Space` (tap or hold)           | Shovel coal; holding repeats automatically                                            |
 | Click `ADD WATER` or `W`        | Move water from the tender reservoir into the boiler                                  |
+| Click `ADD AIR` or `A`          | Open the damper by 25% to increase airflow to the firebox                             |
+| Click `VENT AIR` or `S`         | Close the damper by 25% to reduce airflow                                             |
 | Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it                                           |
 | Click an upgrade                | Buy one level if you have enough fare                                                 |
 | `1` / `2` / `3` / `4` / `5`     | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
@@ -203,8 +213,8 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the latest run (`coal`, `boiler_water`, `tender_water`, `fire_heat`, `distance`,
-`fare`, `shovels`, and upgrade levels). In a lobby the server is the source of
+the latest run (`coal`, `boiler_water`, `tender_water`, `fire_heat`, `air`,
+`distance`, `fare`, `shovels`, and upgrade levels). In a lobby the server is the source of
 truth; the saved run keeps offline solo play working and caches the last
 snapshot seen.
 

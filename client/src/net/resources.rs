@@ -151,6 +151,7 @@ mod tests {
             boiler_water: 0.0,
             tender_water: 0.0,
             fire_heat: 0.0,
+            air: 50.0,
             fare: 0.0,
             shovels: 0,
             shovel_level: 0,

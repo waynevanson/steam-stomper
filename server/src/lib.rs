@@ -38,6 +38,7 @@ pub struct Lobby {
     pub boiler_water: f64,
     pub tender_water: f64,
     pub fire_heat: f64,
+    pub air: f64,
     pub fare: f64,
     pub shovels: u64,
     pub shovel_level: u32,
@@ -137,6 +138,7 @@ pub fn create_lobby(
         boiler_water: game.boiler_water,
         tender_water: game.tender_water,
         fire_heat: game.fire_heat,
+        air: game.air,
         fare: game.fare,
         shovels: game.shovels,
         shovel_level: game.shovel_level,
@@ -215,6 +217,42 @@ pub fn add_water(ctx: &ReducerContext) -> Result<(), String> {
 }
 
 #[reducer]
+pub fn add_air(ctx: &ReducerContext) -> Result<(), String> {
+    let members = ctx.db.member_record();
+    let Some(member) = members.identity().find(ctx.sender()) else {
+        return Err("Join a lobby before working the damper".to_string());
+    };
+    let lobbies = ctx.db.lobby_record();
+    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
+        return Err("This lobby no longer exists".to_string());
+    };
+
+    let mut game = advance_lobby(ctx, &mut lobby);
+    game.add_air().map_err(|message| message.to_string())?;
+    write_game(&mut lobby, &game);
+    lobbies.code().update(lobby);
+    Ok(())
+}
+
+#[reducer]
+pub fn vent_air(ctx: &ReducerContext) -> Result<(), String> {
+    let members = ctx.db.member_record();
+    let Some(member) = members.identity().find(ctx.sender()) else {
+        return Err("Join a lobby before venting the damper".to_string());
+    };
+    let lobbies = ctx.db.lobby_record();
+    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
+        return Err("This lobby no longer exists".to_string());
+    };
+
+    let mut game = advance_lobby(ctx, &mut lobby);
+    game.vent_air().map_err(|message| message.to_string())?;
+    write_game(&mut lobby, &game);
+    lobbies.code().update(lobby);
+    Ok(())
+}
+
+#[reducer]
 pub fn kindle(ctx: &ReducerContext) -> Result<(), String> {
     let members = ctx.db.member_record();
     let Some(member) = members.identity().find(ctx.sender()) else {
@@ -287,6 +325,7 @@ fn read_game(lobby: &Lobby) -> GameState {
         boiler_water: lobby.boiler_water,
         tender_water: lobby.tender_water,
         fire_heat: lobby.fire_heat,
+        air: lobby.air,
         distance: lobby.distance,
         fare: lobby.fare,
         shovels: lobby.shovels,
@@ -305,6 +344,7 @@ fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.boiler_water = game.boiler_water;
     lobby.tender_water = game.tender_water;
     lobby.fire_heat = game.fire_heat;
+    lobby.air = game.air;
     lobby.distance = game.distance;
     lobby.fare = game.fare;
     lobby.shovels = game.shovels;

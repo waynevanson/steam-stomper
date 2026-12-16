@@ -58,10 +58,24 @@ pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 pub(super) const WATER_BUTTON: Color = Color::srgb(0.153, 0.282, 0.361);
 pub(super) const WATER_BUTTON_HOVER: Color = Color::srgb(0.184, 0.333, 0.424);
 pub(super) const WATER_BUTTON_PRESSED: Color = Color::srgb(0.122, 0.227, 0.290);
+pub(super) const AIR_BUTTON: Color = Color::srgb(0.204, 0.310, 0.322);
+pub(super) const AIR_BUTTON_HOVER: Color = Color::srgb(0.247, 0.376, 0.388);
+pub(super) const AIR_BUTTON_PRESSED: Color = Color::srgb(0.161, 0.243, 0.251);
 pub(super) const KINDLE_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
 pub(super) const KINDLE_BUTTON_HOVER: Color = Color::srgb(0.541, 0.184, 0.122);
 pub(super) const KINDLE_BUTTON_PRESSED: Color = Color::srgb(0.349, 0.110, 0.075);
 pub(super) const ACTION_BUTTON_DISABLED: Color = Color::srgb(0.302, 0.282, 0.231);
+
+// Brass-bezelled instruments on the parchment gauge card.
+pub(super) const GAUGE_TRACK: Color = Color::srgb(0.122, 0.098, 0.082);
+pub(super) const GAUGE_RECOMMENDED: Color = Color::srgb(0.345, 0.678, 0.427);
+pub(super) const GAUGE_NEEDLE: Color = Color::srgb(0.976, 0.945, 0.866);
+pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
+pub(super) const GAUGE_BOILER: Color = Color::srgb(0.369, 0.663, 0.753);
+pub(super) const GAUGE_TENDER: Color = Color::srgb(0.278, 0.522, 0.627);
+pub(super) const GAUGE_COAL: Color = Color::srgb(0.922, 0.561, 0.200);
+pub(super) const GAUGE_AIR: Color = Color::srgb(0.659, 0.808, 0.769);
+pub(super) const GAUGE_HEAT: Color = Color::srgb(0.890, 0.369, 0.192);
 
 pub(super) const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
 pub(super) const FURNACE_BRICK_HOVER: Color = Color::srgb(0.502, 0.220, 0.149);
