@@ -865,6 +865,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Button,
                         ActivateOnPress,
                         Hovered::default(),
+                        POINTER_CURSOR,
                         LobbyButton::Leave,
                         LeaveLobbyButton,
                         Node {
@@ -942,6 +943,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 Button,
                 ActivateOnPress,
                 Hovered::default(),
+                POINTER_CURSOR,
                 FurnaceButton,
                 Node {
                     width: percent(100.0),
@@ -1323,6 +1325,7 @@ fn spawn_action_button(
             Button,
             ActivateOnPress,
             Hovered::default(),
+            POINTER_CURSOR,
             action,
             Node {
                 flex_grow: 1.0,
@@ -1446,6 +1449,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Button,
                         ActivateOnPress,
                         Hovered::default(),
+                        POINTER_CURSOR,
                         UpgradeButton(kind),
                         Node {
                             width: percent(100.0),
@@ -1822,6 +1826,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Button,
                         ActivateOnPress,
                         Hovered::default(),
+                        POINTER_CURSOR,
                         LobbyButton::JoinRow(index),
                         LobbyRow(index),
                         Node {
@@ -1894,6 +1899,7 @@ fn spawn_lobby_field(
             Button,
             ActivateOnPress,
             Hovered::default(),
+            TEXT_CURSOR,
             LobbyButton::Focus(field),
             Node {
                 flex_grow: 1.0,
@@ -1937,6 +1943,7 @@ fn spawn_lobby_button(
             Button,
             ActivateOnPress,
             Hovered::default(),
+            POINTER_CURSOR,
             action,
             Node {
                 height: px(34.0),

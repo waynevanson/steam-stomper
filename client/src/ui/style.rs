@@ -1,7 +1,9 @@
 //! Theme palette, dimensions, and reusable UI bundle constructors.
 
+use bevy::picking::cursor::EntityCursor;
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
+use bevy::window::SystemCursorIcon;
 
 use crate::game::UpgradeKind;
 
@@ -80,6 +82,9 @@ pub(super) const SLEEPERS_PER_STRIP: usize = 48;
 pub(super) const STRIP_WIDTH: f32 = SLEEPER_SPACING * SLEEPERS_PER_STRIP as f32;
 pub(super) const PIXELS_PER_METER: f64 = 12.0;
 pub(super) const CLOUD_SPAN: f32 = 1_600.0;
+
+pub(super) const POINTER_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Pointer);
+pub(super) const TEXT_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Text);
 pub(super) fn card_node() -> Node {
     Node {
         flex_direction: FlexDirection::Column,
