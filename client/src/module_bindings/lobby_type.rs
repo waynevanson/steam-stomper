@@ -10,6 +10,7 @@ pub struct Lobby {
     pub code: String,
     pub name: String,
     pub host: __sdk::Identity,
+    pub is_public: bool,
     pub created_at: __sdk::Timestamp,
     pub updated_at: __sdk::Timestamp,
     pub distance: f64,
@@ -37,6 +38,7 @@ pub struct LobbyCols {
     pub code: __sdk::__query_builder::Col<Lobby, String>,
     pub name: __sdk::__query_builder::Col<Lobby, String>,
     pub host: __sdk::__query_builder::Col<Lobby, __sdk::Identity>,
+    pub is_public: __sdk::__query_builder::Col<Lobby, bool>,
     pub created_at: __sdk::__query_builder::Col<Lobby, __sdk::Timestamp>,
     pub updated_at: __sdk::__query_builder::Col<Lobby, __sdk::Timestamp>,
     pub distance: __sdk::__query_builder::Col<Lobby, f64>,
@@ -60,6 +62,7 @@ impl __sdk::__query_builder::HasCols for Lobby {
             code: __sdk::__query_builder::Col::new(table_name, "code"),
             name: __sdk::__query_builder::Col::new(table_name, "name"),
             host: __sdk::__query_builder::Col::new(table_name, "host"),
+            is_public: __sdk::__query_builder::Col::new(table_name, "is_public"),
             created_at: __sdk::__query_builder::Col::new(table_name, "created_at"),
             updated_at: __sdk::__query_builder::Col::new(table_name, "updated_at"),
             distance: __sdk::__query_builder::Col::new(table_name, "distance"),
@@ -83,6 +86,7 @@ impl __sdk::__query_builder::HasCols for Lobby {
 /// Provides typed access to indexed columns for query building.
 pub struct LobbyIxCols {
     pub code: __sdk::__query_builder::IxCol<Lobby, String>,
+    pub is_public: __sdk::__query_builder::IxCol<Lobby, bool>,
 }
 
 impl __sdk::__query_builder::HasIxCols for Lobby {
@@ -90,6 +94,7 @@ impl __sdk::__query_builder::HasIxCols for Lobby {
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         LobbyIxCols {
             code: __sdk::__query_builder::IxCol::new(table_name, "code"),
+            is_public: __sdk::__query_builder::IxCol::new(table_name, "is_public"),
         }
     }
 }

@@ -47,6 +47,7 @@ impl __sdk::__query_builder::HasCols for Member {
 /// Provides typed access to indexed columns for query building.
 pub struct MemberIxCols {
     pub identity: __sdk::__query_builder::IxCol<Member, __sdk::Identity>,
+    pub lobby_code: __sdk::__query_builder::IxCol<Member, String>,
 }
 
 impl __sdk::__query_builder::HasIxCols for Member {
@@ -54,6 +55,7 @@ impl __sdk::__query_builder::HasIxCols for Member {
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         MemberIxCols {
             identity: __sdk::__query_builder::IxCol::new(table_name, "identity"),
+            lobby_code: __sdk::__query_builder::IxCol::new(table_name, "lobby_code"),
         }
     }
 }

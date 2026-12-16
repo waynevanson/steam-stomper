@@ -2,24 +2,28 @@
 
 The module in `server/` implements server-authoritative co-op lobbies. A lobby
 is one shared train; the module owns its simulation and clamps all values.
-Clients subscribe to the public lobby and member tables, send shovel, water,
-kindling, and upgrade intents, and mirror the resulting snapshots. There are no
-permissions yet: any client can list, create, join, or leave lobbies.
+Lobbies are public or private: public lobbies are listed and joinable by any
+user, while private lobbies stay unlisted and can only be joined with their
+code. Clients subscribe to the caller-filtered `lobby_view` and `member_view`
+views, send shovel, water, kindling, and upgrade intents, and mirror the
+resulting snapshots.
 
 The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
 the client and module run the same code.
 
 ## Tables
 
-### `lobby` (public)
+### `lobby` (private)
 
-One row per shared train, keyed by its join code.
+One row per shared train, keyed by its join code. The table itself is private;
+clients read it through the `lobby_view` view.
 
 | Column            | Type        | Meaning                                     |
 | ----------------- | ----------- | ------------------------------------------- |
 | `code`            | `String`    | Primary key; five-character join code       |
 | `name`            | `String`    | Sanitised display name, up to 24 characters |
 | `host`            | `Identity`  | Creator (informational; not enforced)       |
+| `is_public`       | `bool`      | Listed in the depot and open to any user    |
 | `created_at`      | `Timestamp` | Creation time                               |
 | `updated_at`      | `Timestamp` | Last simulation advance                     |
 | `distance`        | `f64`       | Total metres travelled (never resets)       |
@@ -35,9 +39,10 @@ One row per shared train, keyed by its join code.
 | `stoker_level`    | `u32`       | Mechanical Stoker level                     |
 | `conductor_level` | `u32`       | Fare Conductor level                        |
 
-### `member` (public)
+### `member` (private)
 
-One row per SpacetimeDB identity currently in a lobby.
+One row per SpacetimeDB identity currently in a lobby. Clients read it through
+the `member_view` view.
 
 | Column       | Type        | Meaning                                     |
 | ------------ | ----------- | ------------------------------------------- |
@@ -47,13 +52,26 @@ One row per SpacetimeDB identity currently in a lobby.
 | `shovels`    | `u64`       | Personal shovels thrown in this lobby       |
 | `joined_at`  | `Timestamp` | When the player joined the current lobby    |
 
+### `lobby_view` (public view)
+
+Returns every public lobby to every client, plus the caller's own current lobby
+when it is private. Private lobbies are never visible to non-members.
+
+### `member_view` (public view)
+
+Returns the members of every public lobby to every client, plus the full crew of
+the caller's own lobby so a private crew can see its own board.
+
 ## Reducers
 
-- `create_lobby(name, callsign) -> Result<(), String>` — creates a lobby with a
-  unique generated code, inserts the caller's member row, and returns.
-- `join_lobby(code, callsign) -> Result<(), String>` — joins an existing lobby
-  by code (case-insensitive). Errors if the code is unknown. Switching lobbies
-  resets personal shovels; rejoining the same lobby keeps them.
+- `create_lobby(name, callsign, is_public) -> Result<(), String>` — creates a
+  public or private lobby with a unique generated code, inserts the caller's
+  member row, and returns. Public lobbies are listed for everyone; private
+  lobbies are unlisted.
+- `join_lobby(code, callsign) -> Result<(), String>` — joins an existing public
+  or private lobby by code (case-insensitive). Errors if the code is unknown.
+  Switching lobbies resets personal shovels; rejoining the same lobby keeps
+  them.
 - `leave_lobby() -> Result<(), String>` — removes the caller's member row and
   deletes the lobby when the last member leaves.
 - `shovel() -> Result<(), String>` — advances the caller's lobby to the current
@@ -94,12 +112,13 @@ codes to uppercase ASCII alphanumerics.
 1. Connect to `CLEVELAND_STEAMER_URI` (default `http://127.0.0.1:3000`) with
    database `CLEVELAND_STEAMER_DB` (default `cleveland-steamer`) and the token
    from the local save, if any.
-2. Subscribe to `SELECT * FROM lobby` and `SELECT * FROM member`.
-3. Seed the local lobby board from the subscribed tables. If the caller's
+2. Subscribe to `SELECT * FROM lobby_view` and `SELECT * FROM member_view`.
+3. Seed the local lobby board from the subscribed views. If the caller's
    member row exists, enter that lobby and load its snapshot.
-4. In the depot browser: create a lobby, enter a join code, or click an existing
-   lobby row. While in a lobby, the crew board lists members ranked by personal
-   shovels and a `LEAVE LOBBY` button returns to the browser.
+4. In the depot browser: create a public or private lobby, enter a join code,
+   or click a listed public lobby row. While in a lobby, the crew board lists
+   members ranked by personal shovels and a `LEAVE LOBBY` button returns to the
+   browser.
 5. Shovel, water, kindling, and upgrade actions apply locally for prediction
    and invoke the matching reducer; reducer errors are surfaced as a toast.
    Each authoritative `lobby` row update replaces the displayed `GameState`.
@@ -118,13 +137,14 @@ spacetime publish --server http://127.0.0.1:3000 \
   --yes cleveland-steamer
 ```
 
-Inspect lobbies and members while the client is running:
+Inspect lobbies and members while the client is running. The raw tables are
+private, so query the views; the rows shown depend on the caller's identity:
 
 ```sh
 spacetime sql --server http://127.0.0.1:3000 cleveland-steamer \
-  "SELECT code, name, distance, fare, shovels FROM lobby"
+  "SELECT code, name, is_public, distance, fare, shovels FROM lobby_view"
 spacetime sql --server http://127.0.0.1:3000 cleveland-steamer \
-  "SELECT callsign, lobby_code, shovels FROM member"
+  "SELECT callsign, lobby_code, shovels FROM member_view"
 ```
 
 Regenerate the Rust client bindings after changing the module:

@@ -15,8 +15,9 @@ use crate::save::SaveState;
 
 use super::components::{
     ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText,
-    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot,
-    SmokePuff, StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot,
+    UpgradeButton, Wheel,
 };
 use super::resources::{LobbyUi, ShovelFx, Toast};
 use super::style::*;
@@ -299,8 +300,17 @@ pub(super) fn on_lobby_activate(
                 return;
             }
             if let Some(conn) = conn.as_deref() {
-                crate::net::create_lobby(conn, &feedback, ui.name.clone(), save.callsign.clone());
+                crate::net::create_lobby(
+                    conn,
+                    &feedback,
+                    ui.name.clone(),
+                    save.callsign.clone(),
+                    ui.is_public,
+                );
             }
+        }
+        LobbyButton::Visibility(is_public) => {
+            ui.is_public = is_public;
         }
         LobbyButton::JoinCode => {
             if !state.show_lobby_browser() {
@@ -417,6 +427,7 @@ pub(super) fn lobby_keyboard(
                     &feedback,
                     ui.name.clone(),
                     save.callsign.clone(),
+                    ui.is_public,
                 ),
                 LobbyField::Code => crate::net::join_lobby(
                     conn,
@@ -507,6 +518,11 @@ pub(super) fn update_lobby_ui(
     mut game_pages: GamePageQuery,
     mut leave_buttons: LeaveLobbyButtonQuery,
     mut rows: LobbyRowQuery,
+    mut visibility_buttons: Query<(
+        &LobbyVisibilityButton,
+        &mut BackgroundColor,
+        &mut BorderColor,
+    )>,
     mut texts: Query<(&LobbyText, &mut Text, &mut TextColor)>,
 ) {
     let show_browser = state.show_lobby_browser();
@@ -555,6 +571,12 @@ pub(super) fn update_lobby_ui(
         );
     }
 
+    for (option, mut bg, mut border) in &mut visibility_buttons {
+        let selected = option.0 == ui.is_public;
+        set_bg(&mut bg, if selected { PANEL_LIGHT } else { PANEL_DIM });
+        set_border(&mut border, if selected { CARD_BORDER } else { CARD_INNER });
+    }
+
     for (label, mut text, mut color) in &mut texts {
         match *label {
             LobbyText::Input(field) => {
@@ -597,9 +619,7 @@ pub(super) fn update_lobby_ui(
                     let message = match state.status {
                         NetStatus::Connecting => "Connecting to the depot...".to_string(),
                         NetStatus::Retrying => "Server offline - retrying...".to_string(),
-                        NetStatus::Online => {
-                            "Choose an existing game or create a new one.".to_string()
-                        }
+                        NetStatus::Online => "Choose a public game or create your own.".to_string(),
                         NetStatus::Offline => "Playing offline solo.".to_string(),
                     };
                     set_text(&mut text, message);
@@ -610,11 +630,14 @@ pub(super) fn update_lobby_ui(
                 if lobbies.is_empty() {
                     set_text(
                         &mut text,
-                        "No trains are boarding yet - start the first game.",
+                        "No public trains are boarding yet - start the first game.",
                     );
                     set_color(&mut color, MUTED);
                 } else {
-                    set_text(&mut text, "Click a lobby to join its crew.");
+                    set_text(
+                        &mut text,
+                        "Click a public lobby to join its crew, or enter a private code.",
+                    );
                     set_color(&mut color, DIM);
                 }
             }
@@ -645,6 +668,11 @@ pub(super) fn update_lobby_ui(
                     set_text(&mut text, "");
                     set_color(&mut color, DIM);
                 }
+            }
+            LobbyText::Visibility(is_public) => {
+                let selected = is_public == ui.is_public;
+                set_text(&mut text, if is_public { "PUBLIC" } else { "PRIVATE" });
+                set_color(&mut color, if selected { EMBER } else { MUTED });
             }
         }
     }
@@ -1252,7 +1280,12 @@ pub(super) fn update_hud(
                         .and_then(|code| board.lobbies.get(code))
                     {
                         Some(lobby) => {
-                            format!("{}  ·  {}", lobby.name.to_uppercase(), lobby.code)
+                            let visibility = if lobby.is_public { "PUBLIC" } else { "PRIVATE" };
+                            format!(
+                                "{visibility}  ·  {}  ·  {}",
+                                lobby.name.to_uppercase(),
+                                lobby.code
+                            )
                         }
                         None => "Choose a lobby to play".to_string(),
                     },
@@ -1384,5 +1417,15 @@ fn set_color(color: &mut TextColor, value: Color) {
 fn set_bg(bg: &mut BackgroundColor, value: Color) {
     if bg.0 != value {
         bg.0 = value;
+    }
+}
+
+fn set_border(border: &mut BorderColor, value: Color) {
+    if border.top != value
+        || border.right != value
+        || border.bottom != value
+        || border.left != value
+    {
+        *border = BorderColor::all(value);
     }
 }

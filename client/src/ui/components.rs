@@ -51,6 +51,7 @@ pub(super) enum LobbyText {
     BoardEmpty,
     RowName(usize),
     RowMeta(usize),
+    Visibility(bool),
 }
 
 #[derive(Component)]
@@ -66,7 +67,11 @@ pub(super) enum LobbyButton {
     JoinRow(usize),
     Leave,
     Focus(LobbyField),
+    Visibility(bool),
 }
+
+#[derive(Component)]
+pub(super) struct LobbyVisibilityButton(pub(super) bool);
 
 #[derive(Component)]
 pub(super) struct FurnaceButton;

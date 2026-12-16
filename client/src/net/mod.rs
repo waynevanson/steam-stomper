@@ -1,9 +1,9 @@
 //! SpacetimeDB integration.
 //!
 //! Lobbies are server-authoritative shared trains. Clients subscribe to the
-//! public `lobby` and `member` tables, send intents through reducers, and
-//! mirror lobby snapshots into the local [`GameState`](crate::game::GameState)
-//! for display and prediction.
+//! caller-filtered `lobby_view` and `member_view` tables, send intents through
+//! reducers, and mirror lobby snapshots into the local
+//! [`GameState`](crate::game::GameState) for display and prediction.
 
 mod actions;
 mod resources;
@@ -14,7 +14,9 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy_stdb::prelude::*;
 
-use crate::module_bindings::{DbConnection, LobbyTableAccessor, MemberTableAccessor, RemoteModule};
+use crate::module_bindings::{
+    DbConnection, LobbyViewTableAccessor, MemberViewTableAccessor, RemoteModule,
+};
 
 pub use actions::{add_water, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel};
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
@@ -87,8 +89,8 @@ pub fn add_networking(app: &mut App, config: &NetConfig) {
             max_attempts: 0,
         })
         .with_subscriptions::<SubKey>()
-        .add_table::<LobbyTableAccessor>()
-        .add_table::<MemberTableAccessor>();
+        .add_view::<LobbyViewTableAccessor>()
+        .add_view::<MemberViewTableAccessor>();
 
     if let Some(token) = config.token.clone() {
         plugin = plugin.with_token(token);

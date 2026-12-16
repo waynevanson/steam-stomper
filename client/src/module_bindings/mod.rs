@@ -12,10 +12,10 @@ pub mod create_lobby_reducer;
 pub mod join_lobby_reducer;
 pub mod kindle_reducer;
 pub mod leave_lobby_reducer;
-pub mod lobby_table;
 pub mod lobby_type;
-pub mod member_table;
+pub mod lobby_view_table;
 pub mod member_type;
+pub mod member_view_table;
 pub mod shovel_reducer;
 pub mod tick_lobby_reducer;
 
@@ -25,10 +25,10 @@ pub use create_lobby_reducer::create_lobby;
 pub use join_lobby_reducer::join_lobby;
 pub use kindle_reducer::kindle;
 pub use leave_lobby_reducer::leave_lobby;
-pub use lobby_table::*;
 pub use lobby_type::Lobby;
-pub use member_table::*;
+pub use lobby_view_table::*;
 pub use member_type::Member;
+pub use member_view_table::*;
 pub use shovel_reducer::shovel;
 pub use tick_lobby_reducer::tick_lobby;
 
@@ -41,9 +41,18 @@ pub use tick_lobby_reducer::tick_lobby;
 
 pub enum Reducer {
     AddWater,
-    BuyUpgrade { upgrade: u8 },
-    CreateLobby { name: String, callsign: String },
-    JoinLobby { code: String, callsign: String },
+    BuyUpgrade {
+        upgrade: u8,
+    },
+    CreateLobby {
+        name: String,
+        callsign: String,
+        is_public: bool,
+    },
+    JoinLobby {
+        code: String,
+        callsign: String,
+    },
     Kindle,
     LeaveLobby,
     Shovel,
@@ -77,12 +86,15 @@ impl __sdk::Reducer for Reducer {
                     upgrade: upgrade.clone(),
                 })
             }
-            Reducer::CreateLobby { name, callsign } => {
-                __sats::bsatn::to_vec(&create_lobby_reducer::CreateLobbyArgs {
-                    name: name.clone(),
-                    callsign: callsign.clone(),
-                })
-            }
+            Reducer::CreateLobby {
+                name,
+                callsign,
+                is_public,
+            } => __sats::bsatn::to_vec(&create_lobby_reducer::CreateLobbyArgs {
+                name: name.clone(),
+                callsign: callsign.clone(),
+                is_public: is_public.clone(),
+            }),
             Reducer::JoinLobby { code, callsign } => {
                 __sats::bsatn::to_vec(&join_lobby_reducer::JoinLobbyArgs {
                     code: code.clone(),
@@ -102,8 +114,8 @@ impl __sdk::Reducer for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
-    lobby: __sdk::TableUpdate<Lobby>,
-    member: __sdk::TableUpdate<Member>,
+    lobby_view: __sdk::TableUpdate<Lobby>,
+    member_view: __sdk::TableUpdate<Member>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -112,12 +124,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in __sdk::transaction_update_iter_table_updates(raw) {
             match &table_update.table_name[..] {
-                "lobby" => db_update
-                    .lobby
-                    .append(lobby_table::parse_table_update(table_update)?),
-                "member" => db_update
-                    .member
-                    .append(member_table::parse_table_update(table_update)?),
+                "lobby_view" => db_update
+                    .lobby_view
+                    .append(lobby_view_table::parse_table_update(table_update)?),
+                "member_view" => db_update
+                    .member_view
+                    .append(member_view_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -144,12 +156,8 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
-        diff.lobby = cache
-            .apply_diff_to_table::<Lobby>("lobby", &self.lobby)
-            .with_updates_by_pk(|row| &row.code);
-        diff.member = cache
-            .apply_diff_to_table::<Member>("member", &self.member)
-            .with_updates_by_pk(|row| &row.identity);
+        diff.lobby_view = cache.apply_diff_to_table::<Lobby>("lobby_view", &self.lobby_view);
+        diff.member_view = cache.apply_diff_to_table::<Member>("member_view", &self.member_view);
 
         diff
     }
@@ -157,11 +165,11 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "lobby" => db_update
-                    .lobby
+                "lobby_view" => db_update
+                    .lobby_view
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
-                "member" => db_update
-                    .member
+                "member_view" => db_update
+                    .member_view
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -176,11 +184,11 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
-                "lobby" => db_update
-                    .lobby
+                "lobby_view" => db_update
+                    .lobby_view
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
-                "member" => db_update
-                    .member
+                "member_view" => db_update
+                    .member_view
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -197,8 +205,8 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
-    lobby: __sdk::TableAppliedDiff<'r, Lobby>,
-    member: __sdk::TableAppliedDiff<'r, Member>,
+    lobby_view: __sdk::TableAppliedDiff<'r, Lobby>,
+    member_view: __sdk::TableAppliedDiff<'r, Member>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -212,8 +220,8 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
-        callbacks.invoke_table_row_callbacks::<Lobby>("lobby", &self.lobby, event);
-        callbacks.invoke_table_row_callbacks::<Member>("member", &self.member, event);
+        callbacks.invoke_table_row_callbacks::<Lobby>("lobby_view", &self.lobby_view, event);
+        callbacks.invoke_table_row_callbacks::<Member>("member_view", &self.member_view, event);
     }
 }
 
@@ -898,8 +906,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type QueryBuilder = __sdk::QueryBuilder;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
-        lobby_table::register_table(client_cache);
-        member_table::register_table(client_cache);
+        lobby_view_table::register_table(client_cache);
+        member_view_table::register_table(client_cache);
     }
-    const ALL_TABLE_NAMES: &'static [&'static str] = &["lobby", "member"];
+    const ALL_TABLE_NAMES: &'static [&'static str] = &["lobby_view", "member_view"];
 }

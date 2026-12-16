@@ -11,8 +11,9 @@ use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
     ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, HudText,
-    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText, NetStatusDot,
-    SmokePuff, StationBarFill, TrackLayer, TrainRoot, UpgradeButton, Wheel,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot,
+    UpgradeButton, Wheel,
 };
 use super::resources::Fonts;
 use super::style::*;
@@ -1769,7 +1770,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 });
 
                 card.spawn((
-                    Text::new("Choose an existing game or create a new one."),
+                    Text::new("Choose a public game or create your own."),
                     TextFont {
                         font: fonts.italic.clone().into(),
                         font_size: FontSize::Px(12.0),
@@ -1789,8 +1790,21 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 })
                 .with_children(|row| {
                     spawn_lobby_field(row, fonts, LobbyField::Name, "LOBBY NAME (OPTIONAL)");
+                    spawn_visibility_button(row, fonts, "PUBLIC", true);
+                    spawn_visibility_button(row, fonts, "PRIVATE", false);
                     spawn_lobby_button(row, fonts, "CREATE NEW GAME", LobbyButton::Create);
                 });
+                card.spawn((
+                    Text::new(
+                        "Public games are listed in the depot. Private games are joined by code.",
+                    ),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(10.5),
+                        ..default()
+                    },
+                    TextColor(DIM),
+                ));
 
                 card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 9.0));
                 card.spawn(Node {
@@ -1806,13 +1820,13 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 spawn_ornament_rule(card, CARD_INNER);
 
                 card.spawn(heading_label(
-                    "LOBBY BOARD - CLICK TO JOIN",
+                    "PUBLIC GAMES - CLICK TO JOIN",
                     fonts,
                     MUTED,
                     9.0,
                 ));
                 card.spawn((
-                    Text::new("No trains are boarding yet - start the first game."),
+                    Text::new("No public trains are boarding yet - start the first game."),
                     TextFont {
                         font: fonts.italic.clone().into(),
                         font_size: FontSize::Px(10.5),
@@ -1928,6 +1942,52 @@ fn spawn_lobby_field(
                 TextColor(DIM),
                 LetterSpacing::Px(0.4),
                 LobbyText::Input(field),
+            ));
+        });
+}
+
+fn spawn_visibility_button(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    label: &str,
+    is_public: bool,
+) {
+    parent
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            POINTER_CURSOR,
+            LobbyButton::Visibility(is_public),
+            LobbyVisibilityButton(is_public),
+            Node {
+                height: px(34.0),
+                padding: UiRect {
+                    left: px(10.0),
+                    right: px(10.0),
+                    ..default()
+                },
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(if is_public { PANEL_LIGHT } else { PANEL_DIM }),
+            BorderColor::all(if is_public { CARD_BORDER } else { CARD_INNER }),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new(label),
+                TextFont {
+                    font: fonts.heading.clone().into(),
+                    font_size: FontSize::Px(9.5),
+                    weight: FontWeight::BOLD,
+                    ..default()
+                },
+                TextColor(if is_public { EMBER } else { MUTED }),
+                LetterSpacing::Px(1.2),
+                LobbyText::Visibility(is_public),
             ));
         });
 }

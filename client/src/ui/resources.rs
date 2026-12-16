@@ -48,11 +48,23 @@ impl ShovelFx {
     }
 }
 
-#[derive(Resource, Default)]
+#[derive(Resource)]
 pub(super) struct LobbyUi {
     pub(super) name: String,
     pub(super) join_code: String,
     pub(super) focus: Option<LobbyField>,
+    pub(super) is_public: bool,
+}
+
+impl Default for LobbyUi {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            join_code: String::new(),
+            focus: None,
+            is_public: true,
+        }
+    }
 }
 
 #[derive(Resource)]

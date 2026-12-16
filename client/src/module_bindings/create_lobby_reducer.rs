@@ -9,6 +9,7 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 pub(super) struct CreateLobbyArgs {
     pub name: String,
     pub callsign: String,
+    pub is_public: bool,
 }
 
 impl From<CreateLobbyArgs> for super::Reducer {
@@ -16,6 +17,7 @@ impl From<CreateLobbyArgs> for super::Reducer {
         Self::CreateLobby {
             name: args.name,
             callsign: args.callsign,
+            is_public: args.is_public,
         }
     }
 }
@@ -35,8 +37,8 @@ pub trait create_lobby {
     /// The reducer will run asynchronously in the future,
     ///  and this method provides no way to listen for its completion status.
     /// /// Use [`create_lobby:create_lobby_then`] to run a callback after the reducer completes.
-    fn create_lobby(&self, name: String, callsign: String) -> __sdk::Result<()> {
-        self.create_lobby_then(name, callsign, |_, _| {})
+    fn create_lobby(&self, name: String, callsign: String, is_public: bool) -> __sdk::Result<()> {
+        self.create_lobby_then(name, callsign, is_public, |_, _| {})
     }
 
     /// Request that the remote module invoke the reducer `create_lobby` to run as soon as possible,
@@ -49,6 +51,7 @@ pub trait create_lobby {
         &self,
         name: String,
         callsign: String,
+        is_public: bool,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
@@ -61,12 +64,19 @@ impl create_lobby for super::RemoteReducers {
         &self,
         name: String,
         callsign: String,
+        is_public: bool,
 
         callback: impl FnOnce(&super::ReducerEventContext, Result<Result<(), String>, __sdk::InternalError>)
             + Send
             + 'static,
     ) -> __sdk::Result<()> {
-        self.imp
-            .invoke_reducer_with_callback(CreateLobbyArgs { name, callsign }, callback)
+        self.imp.invoke_reducer_with_callback(
+            CreateLobbyArgs {
+                name,
+                callsign,
+                is_public,
+            },
+            callback,
+        )
     }
 }

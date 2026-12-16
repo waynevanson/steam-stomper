@@ -18,11 +18,19 @@ fn report<E: std::fmt::Debug>(feedback: &ReducerFeedback, result: Result<Result<
     }
 }
 
-pub fn create_lobby(conn: &StdbConn, feedback: &ReducerFeedback, name: String, callsign: String) {
+pub fn create_lobby(
+    conn: &StdbConn,
+    feedback: &ReducerFeedback,
+    name: String,
+    callsign: String,
+    is_public: bool,
+) {
     let out = feedback.clone();
-    if let Err(err) = conn
-        .reducers()
-        .create_lobby_then(name, callsign, move |_, result| report(&out, result))
+    if let Err(err) =
+        conn.reducers()
+            .create_lobby_then(name, callsign, is_public, move |_, result| {
+                report(&out, result)
+            })
     {
         feedback.push_error(format!("create_lobby: {err}"));
     }

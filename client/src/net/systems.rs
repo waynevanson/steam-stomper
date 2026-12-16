@@ -6,8 +6,8 @@ use spacetimedb_sdk::{Identity, Table};
 
 use crate::game::{game_from_lobby, GameState};
 use crate::module_bindings::{
-    lobbyQueryTableAccess, memberQueryTableAccess, Lobby, LobbyTableAccess, Member,
-    MemberTableAccess,
+    lobby_viewQueryTableAccess, member_viewQueryTableAccess, Lobby, LobbyViewTableAccess, Member,
+    MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
 
@@ -43,8 +43,8 @@ pub(super) fn on_connected(
             save.dirty = true;
         }
         cmds.set_token(message.access_token.clone());
-        subs.subscribe_query(SubKey::Lobbies, |q| q.from.lobby());
-        subs.subscribe_query(SubKey::Members, |q| q.from.member());
+        subs.subscribe_query(SubKey::Lobbies, |q| q.from.lobby_view());
+        subs.subscribe_query(SubKey::Members, |q| q.from.member_view());
     }
 }
 
@@ -79,11 +79,11 @@ fn seed_from_cache(
     game: &mut GameState,
 ) {
     board.lobbies.clear();
-    for row in conn.db().lobby().iter() {
+    for row in conn.db().lobby_view().iter() {
         board.lobbies.insert(row.code.clone(), row);
     }
     board.members.clear();
-    for row in conn.db().member().iter() {
+    for row in conn.db().member_view().iter() {
         board.members.insert(row.identity, row);
     }
 

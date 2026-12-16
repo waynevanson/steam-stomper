@@ -94,9 +94,14 @@ pub struct LobbyBoard {
 }
 
 impl LobbyBoard {
-    /// Lobbies furthest down the line first, then by name.
+    /// Public lobbies furthest down the line first, then by name. Private
+    /// lobbies are joined by code and never appear in the depot board.
     pub fn sorted_lobbies(&self) -> Vec<&Lobby> {
-        let mut rows: Vec<&Lobby> = self.lobbies.values().collect();
+        let mut rows: Vec<&Lobby> = self
+            .lobbies
+            .values()
+            .filter(|lobby| lobby.is_public)
+            .collect();
         rows.sort_by(|a, b| {
             b.distance
                 .total_cmp(&a.distance)
@@ -125,5 +130,52 @@ impl LobbyBoard {
             .values()
             .filter(|member| member.lobby_code == code)
             .count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use spacetimedb_sdk::Timestamp;
+
+    fn lobby(code: &str, distance: f64, is_public: bool) -> Lobby {
+        Lobby {
+            code: code.to_string(),
+            name: code.to_string(),
+            host: Identity::from_hex("11".repeat(32)).unwrap(),
+            is_public,
+            created_at: Timestamp::UNIX_EPOCH,
+            updated_at: Timestamp::UNIX_EPOCH,
+            distance,
+            coal: 0.0,
+            boiler_water: 0.0,
+            tender_water: 0.0,
+            fire_heat: 0.0,
+            fare: 0.0,
+            shovels: 0,
+            shovel_level: 0,
+            fire_level: 0,
+            wheel_level: 0,
+            stoker_level: 0,
+            conductor_level: 0,
+        }
+    }
+
+    #[test]
+    fn only_public_lobbies_are_listed() {
+        let mut board = LobbyBoard::default();
+        board
+            .lobbies
+            .insert("PUB1".into(), lobby("PUB1", 100.0, true));
+        board
+            .lobbies
+            .insert("PRIV1".into(), lobby("PRIV1", 500.0, false));
+
+        let codes: Vec<&str> = board
+            .sorted_lobbies()
+            .into_iter()
+            .map(|lobby| lobby.code.as_str())
+            .collect();
+        assert_eq!(codes, ["PUB1"]);
     }
 }

@@ -35,11 +35,12 @@ repeats forever and the distance counter only goes up.
 - **Build an engine that runs itself.** The Mechanical Stoker shovels coal
   automatically into a lit fire and never overfeeds it, so an upgraded engine
   keeps travelling even while you watch.
-- **Share a train.** Online, the depot lobby browser lets you create a new game
-  or join an existing one by code or by clicking it. Everyone in a lobby shares
-  one boiler, tender, firebox, fare and upgrades; the crew board ranks each
-  engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a
-  local solo run.
+- **Share a train.** Online, the depot lobby browser lets you create a public
+  or private game. Public games are listed in the depot and can be joined by
+  any user; private games stay unlisted and are joined by their code. Everyone
+  in a lobby shares one boiler, tender, firebox, fare and upgrades; the crew
+  board ranks each engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the
+  game plays as a local solo run.
 
 | #   | Upgrade           | Effect                               | Base cost |
 | --- | ----------------- | ------------------------------------ | --------- |
@@ -63,6 +64,7 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 | Click an upgrade                | Buy one level if you have enough fare                                                 |
 | `1` / `2` / `3` / `4` / `5`     | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
 | Click a field and type          | Enter a lobby name or join code in the depot browser                                  |
+| Click `PUBLIC` / `PRIVATE`      | List a new game in the depot or keep it unlisted                                      |
 | `Enter`                         | Create or join from the focused lobby field                                           |
 | Click `LEAVE LOBBY`             | Return to the lobby browser                                                           |
 | `Esc`                           | Quit (local progress is saved)                                                        |
@@ -148,11 +150,15 @@ cargo build --release -p cleveland-steamer
 Online play is server-authoritative and organised into lobbies. Each lobby is
 one shared train: the SpacetimeDB module owns the coal, fare, distance and
 upgrade levels, while each member row records a player's lobby and personal
-shovel count. The **depot** browser lists existing lobbies; you can create a
-new game, join by its five-character code, or click a lobby in the list.
+shovel count. When creating a game in the **depot** browser you choose whether
+it is **public** or **private**. Public games are listed for every user to
+browse and click to join; private games are unlisted and only accessible by
+typing their five-character code.
 
-Once you are in a lobby, the client subscribes to the public `lobby` and
-`member` tables. Clicking the furnace or buying an upgrade applies immediately
+The server keeps the raw `lobby` and `member` tables private and exposes
+caller-filtered `lobby_view` and `member_view` views. Public lobbies and their
+crews are visible to everyone; a private lobby and its crew are visible only
+to its members. Clicking the furnace or buying an upgrade applies immediately
 locally for responsiveness and sends the intent to the server with the `shovel`
 or `buy_upgrade` reducer. The server validates the action, advances the lobby
 by the wall-clock time since its last update, and broadcasts the new snapshot;
