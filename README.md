@@ -266,6 +266,6 @@ Cleveland Steamer is dual-licensed under either of:
 
 at your option.
 
-Rye, Cinzel, and Old Standard TT are bundled under the SIL Open Font License;
+Rye, Cinzel, and Spectral are bundled under the SIL Open Font License;
 see `client/assets/fonts/licenses/`. `vendor/bevy_stdb` retains its upstream
 MIT/Apache-2.0 licenses.

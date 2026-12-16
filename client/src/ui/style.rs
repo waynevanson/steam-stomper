@@ -16,7 +16,7 @@ pub(super) const BG: Color = Color::srgb(0.078, 0.137, 0.110);
 pub(super) const WOOD: Color = Color::srgb(0.180, 0.129, 0.094);
 pub(super) const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
 pub(super) const BRASS_DEEP: Color = Color::srgb(0.612, 0.478, 0.227);
-pub(super) const FOOTER_DIM: Color = Color::srgb(0.663, 0.608, 0.494);
+pub(super) const FOOTER_DIM: Color = Color::srgb(0.792, 0.741, 0.620);
 
 // Parchment panels and cards.
 pub(super) const PANEL: Color = Color::srgb(0.929, 0.882, 0.761);
@@ -31,12 +31,12 @@ pub(super) const PAPER_EDGE: Color = Color::srgb(0.784, 0.710, 0.549);
 // Sepia inks for use on paper.
 pub(super) const INK: Color = Color::srgb(0.165, 0.114, 0.075);
 pub(super) const INK_DARK: Color = Color::srgb(0.090, 0.059, 0.039);
-pub(super) const MUTED: Color = Color::srgb(0.353, 0.278, 0.200);
-pub(super) const DIM: Color = Color::srgb(0.478, 0.400, 0.298);
+pub(super) const MUTED: Color = Color::srgb(0.278, 0.208, 0.141);
+pub(super) const DIM: Color = Color::srgb(0.376, 0.302, 0.220);
 
 pub(super) const EMBER: Color = Color::srgb(0.490, 0.145, 0.090);
-pub(super) const GOLD: Color = Color::srgb(0.486, 0.357, 0.125);
-pub(super) const GREEN: Color = Color::srgb(0.165, 0.353, 0.227);
+pub(super) const GOLD: Color = Color::srgb(0.420, 0.298, 0.102);
+pub(super) const GREEN: Color = Color::srgb(0.118, 0.298, 0.180);
 pub(super) const RED: Color = Color::srgb(0.549, 0.141, 0.110);
 
 // The scene is a tinted Victorian railway lithograph.
@@ -140,7 +140,7 @@ pub(super) fn hud_text(
             ..default()
         },
         TextColor(color),
-        LetterSpacing::Px(0.3),
+        LetterSpacing::Px(0.2),
         hud,
     )
 }
@@ -157,11 +157,11 @@ pub(super) fn hud_heading(
         TextFont {
             font: fonts.heading.clone().into(),
             font_size: FontSize::Px(size),
-            weight: FontWeight::MEDIUM,
+            weight: FontWeight::BOLD,
             ..default()
         },
         TextColor(color),
-        LetterSpacing::Px((size * 0.13).clamp(0.8, 2.2)),
+        LetterSpacing::Px((size * 0.06).clamp(0.4, 1.0)),
         hud,
     )
 }
@@ -172,11 +172,11 @@ pub(super) fn heading_label(value: &str, fonts: &Fonts, color: Color, size: f32)
         TextFont {
             font: fonts.heading.clone().into(),
             font_size: FontSize::Px(size),
-            weight: FontWeight::BOLD,
+            weight: FontWeight::EXTRA_BOLD,
             ..default()
         },
         TextColor(color),
-        LetterSpacing::Px((size * 0.15).clamp(0.8, 2.2)),
+        LetterSpacing::Px((size * 0.07).clamp(0.4, 1.1)),
     )
 }
 

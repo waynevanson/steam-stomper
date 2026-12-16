@@ -66,13 +66,13 @@ pub(super) fn setup(mut commands: Commands, mut fonts: ResMut<Assets<Font>>) {
             include_bytes!("../../assets/fonts/Cinzel.ttf").to_vec(),
         )),
         body: fonts.add(Font::from_bytes(
-            include_bytes!("../../assets/fonts/OldStandard-Regular.ttf").to_vec(),
+            include_bytes!("../../assets/fonts/Spectral-Regular.ttf").to_vec(),
         )),
         bold: fonts.add(Font::from_bytes(
-            include_bytes!("../../assets/fonts/OldStandard-Bold.ttf").to_vec(),
+            include_bytes!("../../assets/fonts/Spectral-SemiBold.ttf").to_vec(),
         )),
         italic: fonts.add(Font::from_bytes(
-            include_bytes!("../../assets/fonts/OldStandard-Italic.ttf").to_vec(),
+            include_bytes!("../../assets/fonts/Spectral-Italic.ttf").to_vec(),
         )),
     };
 
@@ -189,7 +189,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             ..default()
                         },
                         TextColor(EMBER),
-                        LetterSpacing::Px(2.2),
+                        LetterSpacing::Px(1.4),
                     ));
                     stack.spawn((
                         Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
@@ -199,7 +199,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             ..default()
                         },
                         TextColor(MUTED),
-                        LetterSpacing::Px(0.5),
+                        LetterSpacing::Px(0.2),
                     ));
                 });
             });
@@ -418,7 +418,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         ..default()
                     },
                     TextColor(BRASS),
-                    LetterSpacing::Px(1.3),
+                    LetterSpacing::Px(0.6),
                 ));
             });
 
@@ -778,12 +778,12 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                 Text::new("RECOMMENDED"),
                                 TextFont {
                                     font: fonts.heading.clone().into(),
-                                    font_size: FontSize::Px(10.5),
-                                    weight: FontWeight::MEDIUM,
+                                    font_size: FontSize::Px(11.5),
+                                    weight: FontWeight::SEMIBOLD,
                                     ..default()
                                 },
                                 TextColor(MUTED),
-                                LetterSpacing::Px(0.8),
+                                LetterSpacing::Px(0.4),
                             ));
                         });
                     });
@@ -987,7 +987,7 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                 ..default()
                             },
                             TextColor(EMBER),
-                            LetterSpacing::Px(1.4),
+                            LetterSpacing::Px(0.8),
                         ));
                     });
                 });
@@ -1145,7 +1145,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ..default()
                 })
                 .with_children(|stat| {
-                    stat.spawn(heading_label("PER SHOVEL", fonts, MUTED, 10.5));
+                    stat.spawn(heading_label("PER SHOVEL", fonts, MUTED, 11.5));
                     stat.spawn(hud_text(
                         "+2.0 coal",
                         &fonts.bold,
@@ -1160,7 +1160,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ..default()
                 })
                 .with_children(|stat| {
-                    stat.spawn(heading_label("AUTO STOKER", fonts, MUTED, 10.5));
+                    stat.spawn(heading_label("AUTO STOKER", fonts, MUTED, 11.5));
                     stat.spawn(hud_text(
                         "+0.00/s",
                         &fonts.bold,
@@ -1504,7 +1504,7 @@ fn spawn_action_button(
                     ..default()
                 },
                 TextColor(PANEL_LIGHT),
-                LetterSpacing::Px(1.0),
+                LetterSpacing::Px(0.5),
             ));
             button.spawn(hud_text(detail, &fonts.body, 14.0, PANEL_LIGHT, hud));
         });
@@ -1533,7 +1533,7 @@ fn spawn_gauge(
                 ..default()
             })
             .with_children(|name| {
-                name.spawn(heading_label(label, fonts, MUTED, 11.5));
+                name.spawn(heading_label(label, fonts, MUTED, 12.5));
             });
 
             row.spawn((
@@ -1615,7 +1615,7 @@ fn spawn_gauge(
                 ..default()
             })
             .with_children(|readout| {
-                readout.spawn(hud_text(value, &fonts.bold, 12.5, INK, hud));
+                readout.spawn(hud_text(value, &fonts.bold, 13.0, INK, hud));
             });
         });
 }
@@ -1751,7 +1751,7 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                             ..default()
                                         },
                                         TextColor(INK),
-                                        LetterSpacing::Px(0.5),
+                                        LetterSpacing::Px(0.2),
                                     ));
                                     row.spawn(hud_text(
                                         "LV 0",
@@ -1791,12 +1791,12 @@ fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     Text::new(format!("BUY - {}", index + 1)),
                                     TextFont {
                                         font: fonts.heading.clone().into(),
-                                        font_size: FontSize::Px(12.5),
-                                        weight: FontWeight::MEDIUM,
+                                        font_size: FontSize::Px(13.0),
+                                        weight: FontWeight::SEMIBOLD,
                                         ..default()
                                     },
                                     TextColor(DIM),
-                                    LetterSpacing::Px(1.0),
+                                    LetterSpacing::Px(0.5),
                                 ));
                             });
                     });
@@ -1837,11 +1837,11 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             TextFont {
                 font: fonts.heading.clone().into(),
                 font_size: FontSize::Px(13.5),
-                weight: FontWeight::MEDIUM,
+                weight: FontWeight::SEMIBOLD,
                 ..default()
             },
             TextColor(FOOTER_DIM),
-            LetterSpacing::Px(1.1),
+            LetterSpacing::Px(0.5),
         ));
         row.spawn(Node {
             align_items: AlignItems::Center,
@@ -1887,7 +1887,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             },
             TextColor(BRASS),
-            LetterSpacing::Px(1.8),
+            LetterSpacing::Px(1.2),
         ));
     });
 }
@@ -2160,7 +2160,7 @@ fn spawn_lobby_field(
                     ..default()
                 },
                 TextColor(DIM),
-                LetterSpacing::Px(0.4),
+                LetterSpacing::Px(0.2),
                 LobbyText::Input(field),
             ));
         });
@@ -2206,7 +2206,7 @@ fn spawn_visibility_button(
                     ..default()
                 },
                 TextColor(if is_public { EMBER } else { MUTED }),
-                LetterSpacing::Px(1.2),
+                LetterSpacing::Px(0.7),
                 LobbyText::Visibility(is_public),
             ));
         });
@@ -2251,7 +2251,7 @@ fn spawn_lobby_button(
                     ..default()
                 },
                 TextColor(EMBER),
-                LetterSpacing::Px(1.4),
+                LetterSpacing::Px(0.8),
             ));
         });
 }
@@ -2275,11 +2275,11 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             TextFont {
                 font: fonts.heading.clone().into(),
                 font_size: FontSize::Px(13.5),
-                weight: FontWeight::MEDIUM,
+                weight: FontWeight::SEMIBOLD,
                 ..default()
             },
             TextColor(FOOTER_DIM),
-            LetterSpacing::Px(1.1),
+            LetterSpacing::Px(0.5),
         ));
         row.spawn((
             Text::new("PICK A LINE. START A CREW."),
@@ -2290,7 +2290,7 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             },
             TextColor(BRASS),
-            LetterSpacing::Px(1.8),
+            LetterSpacing::Px(1.2),
         ));
     });
 }
