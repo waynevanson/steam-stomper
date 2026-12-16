@@ -25,7 +25,7 @@ pub use actions::{
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 
 const TICK_INTERVAL_SECONDS: f32 = 1.0;
-pub const LEADERBOARD_ROWS: usize = 5;
+pub const LEADERBOARD_ROWS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SubKey {

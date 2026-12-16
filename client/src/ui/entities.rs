@@ -753,96 +753,46 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
                     card.spawn(Node {
                         width: percent(100.0),
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::SpaceBetween,
+                        flex_direction: FlexDirection::Column,
+                        row_gap: px(2.0),
                         ..default()
                     })
-                    .with_children(|row| {
-                        row.spawn(heading_label("ENGINE GAUGES", fonts, EMBER, 12.5));
-                        row.spawn(Node {
-                            align_items: AlignItems::Center,
-                            column_gap: px(4.0),
-                            ..default()
-                        })
-                        .with_children(|legend| {
-                            legend.spawn((
-                                Node {
-                                    width: px(10.0),
-                                    height: px(10.0),
-                                    border_radius: BorderRadius::all(px(1.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(GAUGE_RECOMMENDED.with_alpha(0.7)),
-                            ));
-                            legend.spawn((
-                                Text::new("RECOMMENDED"),
-                                TextFont {
-                                    font: fonts.heading.clone().into(),
-                                    font_size: FontSize::Px(11.5),
-                                    weight: FontWeight::SEMIBOLD,
-                                    ..default()
-                                },
-                                TextColor(MUTED),
-                                LetterSpacing::Px(0.4),
-                            ));
-                        });
+                    .with_children(|stats| {
+                        stats
+                            .spawn(Node {
+                                width: percent(100.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::SpaceBetween,
+                                ..default()
+                            })
+                            .with_children(|row| {
+                                row.spawn(heading_label("PER SHOVEL", fonts, MUTED, 11.5));
+                                row.spawn(hud_text(
+                                    "+2.0 coal",
+                                    &fonts.bold,
+                                    15.0,
+                                    INK,
+                                    HudText::PerShovel,
+                                ));
+                            });
+                        stats
+                            .spawn(Node {
+                                width: percent(100.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::SpaceBetween,
+                                ..default()
+                            })
+                            .with_children(|row| {
+                                row.spawn(heading_label("AUTO STOKER", fonts, MUTED, 11.5));
+                                row.spawn(hud_text(
+                                    "+0.00/s",
+                                    &fonts.bold,
+                                    15.0,
+                                    GREEN,
+                                    HudText::AutoStoker,
+                                ));
+                            });
                     });
-
-                    spawn_gauge(
-                        card,
-                        fonts,
-                        GaugeKind::Coal,
-                        "COAL",
-                        "0.0/12",
-                        HudText::GaugeValue(GaugeKind::Coal),
-                        GAUGE_COAL,
-                    );
-                    card.spawn((
-                        Text::new("Dead fire - add wool & oily rags"),
-                        TextFont {
-                            font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(14.0),
-                            ..default()
-                        },
-                        TextColor(RED),
-                        HudText::Burn,
-                    ));
-                    spawn_gauge(
-                        card,
-                        fonts,
-                        GaugeKind::Air,
-                        "AIRFLOW",
-                        "50/100",
-                        HudText::GaugeValue(GaugeKind::Air),
-                        GAUGE_AIR,
-                    );
-                    spawn_gauge(
-                        card,
-                        fonts,
-                        GaugeKind::Heat,
-                        "HEAT",
-                        "0.00/1.00",
-                        HudText::GaugeValue(GaugeKind::Heat),
-                        GAUGE_HEAT,
-                    );
-                    spawn_gauge(
-                        card,
-                        fonts,
-                        GaugeKind::Boiler,
-                        "BOILER",
-                        "0/20",
-                        HudText::GaugeValue(GaugeKind::Boiler),
-                        GAUGE_BOILER,
-                    );
-                    spawn_gauge(
-                        card,
-                        fonts,
-                        GaugeKind::Tender,
-                        "TENDER",
-                        "120/120",
-                        HudText::GaugeValue(GaugeKind::Tender),
-                        GAUGE_TENDER,
-                    );
 
                     spawn_ornament_rule(card, CARD_INNER);
 
@@ -910,7 +860,8 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         card.spawn((
                             Node {
                                 width: percent(100.0),
-                                height: px(22.0),
+                                min_height: px(22.0),
+                                flex_grow: 1.0,
                                 align_items: AlignItems::Center,
                                 justify_content: JustifyContent::SpaceBetween,
                                 column_gap: px(6.0),
@@ -1002,7 +953,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 min_width: px(300.0),
                 flex_direction: FlexDirection::Column,
                 padding: UiRect::all(px(12.0)),
-                row_gap: px(5.0),
+                row_gap: px(3.0),
                 border: UiRect::all(px(2.0)),
                 border_radius: BorderRadius::all(px(4.0)),
                 ..default()
@@ -1060,7 +1011,7 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
             card.spawn(Node {
                 width: percent(100.0),
-                height: px(26.0),
+                height: px(20.0),
                 justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
                 ..default()
@@ -1078,121 +1029,150 @@ fn spawn_center_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             card.spawn(Node {
                 width: percent(100.0),
                 column_gap: px(8.0),
+                align_items: AlignItems::FlexStart,
                 ..default()
             })
             .with_children(|row| {
-                spawn_action_button(
-                    row,
-                    fonts,
-                    ActionButton::Water,
-                    "ADD WATER  ·  W",
-                    "Boiler 0/20  ·  Tender 120/120",
-                    HudText::WaterDetail,
-                    WATER_BUTTON,
-                );
-                spawn_action_button(
-                    row,
-                    fonts,
-                    ActionButton::Kindle,
-                    "WOOL & OILY RAGS  ·  K",
-                    "Light the firebox",
-                    HudText::KindleDetail,
-                    KINDLE_BUTTON,
-                );
-            });
-
-            card.spawn(Node {
-                width: percent(100.0),
-                column_gap: px(8.0),
-                ..default()
-            })
-            .with_children(|row| {
-                spawn_action_button(
-                    row,
-                    fonts,
-                    ActionButton::Air,
-                    "ADD AIR  ·  A",
-                    "50/100  ·  rec 25-50",
-                    HudText::AirDetail,
-                    AIR_BUTTON,
-                );
-                spawn_action_button(
-                    row,
-                    fonts,
-                    ActionButton::Vent,
-                    "VENT AIR  ·  S",
-                    "Close the damper",
-                    HudText::VentDetail,
-                    AIR_BUTTON,
-                );
-            });
-
-            card.spawn(Node {
-                width: percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                padding: UiRect {
-                    left: px(2.0),
-                    right: px(2.0),
-                    ..default()
-                },
-                ..default()
-            })
-            .with_children(|row| {
+                // Engine gauges beside the action buttons they report on.
                 row.spawn(Node {
-                    align_items: AlignItems::Center,
-                    column_gap: px(5.0),
+                    flex_grow: 1.0,
+                    min_width: px(0.0),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(2.0),
                     ..default()
                 })
-                .with_children(|stat| {
-                    stat.spawn(heading_label("PER SHOVEL", fonts, MUTED, 11.5));
-                    stat.spawn(hud_text(
-                        "+2.0 coal",
-                        &fonts.bold,
-                        15.0,
-                        INK,
-                        HudText::PerShovel,
+                .with_children(|gauges| {
+                    gauges.spawn(heading_label("ENGINE GAUGES", fonts, EMBER, 12.5));
+                    gauges
+                        .spawn(Node {
+                            align_items: AlignItems::Center,
+                            column_gap: px(4.0),
+                            ..default()
+                        })
+                        .with_children(|legend| {
+                            legend.spawn((
+                                Node {
+                                    width: px(10.0),
+                                    height: px(10.0),
+                                    border_radius: BorderRadius::all(px(1.0)),
+                                    ..default()
+                                },
+                                BackgroundColor(GAUGE_RECOMMENDED.with_alpha(0.7)),
+                            ));
+                            legend.spawn((
+                                Text::new("RECOMMENDED"),
+                                TextFont {
+                                    font: fonts.heading.clone().into(),
+                                    font_size: FontSize::Px(11.5),
+                                    weight: FontWeight::SEMIBOLD,
+                                    ..default()
+                                },
+                                TextColor(MUTED),
+                                LetterSpacing::Px(0.4),
+                            ));
+                        });
+
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Coal,
+                        "COAL",
+                        "0.0/12",
+                        HudText::GaugeValue(GaugeKind::Coal),
+                        GAUGE_COAL,
+                    );
+                    gauges.spawn((
+                        Text::new("Dead fire - add wool & oily rags"),
+                        TextFont {
+                            font: fonts.italic.clone().into(),
+                            font_size: FontSize::Px(14.0),
+                            ..default()
+                        },
+                        TextColor(RED),
+                        HudText::Burn,
                     ));
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Air,
+                        "AIRFLOW",
+                        "50/100",
+                        HudText::GaugeValue(GaugeKind::Air),
+                        GAUGE_AIR,
+                    );
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Heat,
+                        "HEAT",
+                        "0.00/1.00",
+                        HudText::GaugeValue(GaugeKind::Heat),
+                        GAUGE_HEAT,
+                    );
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Boiler,
+                        "BOILER",
+                        "0/20",
+                        HudText::GaugeValue(GaugeKind::Boiler),
+                        GAUGE_BOILER,
+                    );
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Tender,
+                        "TENDER",
+                        "120/120",
+                        HudText::GaugeValue(GaugeKind::Tender),
+                        GAUGE_TENDER,
+                    );
                 });
+
                 row.spawn(Node {
-                    align_items: AlignItems::Center,
-                    column_gap: px(5.0),
+                    width: px(220.0),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: px(3.0),
                     ..default()
                 })
-                .with_children(|stat| {
-                    stat.spawn(heading_label("AUTO STOKER", fonts, MUTED, 11.5));
-                    stat.spawn(hud_text(
-                        "+0.00/s",
-                        &fonts.bold,
-                        15.0,
-                        GREEN,
-                        HudText::AutoStoker,
-                    ));
+                .with_children(|buttons| {
+                    spawn_action_button(
+                        buttons,
+                        fonts,
+                        ActionButton::Water,
+                        "ADD WATER  ·  W",
+                        "Boiler 0/20  ·  Tender 120/120",
+                        HudText::WaterDetail,
+                        WATER_BUTTON,
+                    );
+                    spawn_action_button(
+                        buttons,
+                        fonts,
+                        ActionButton::Kindle,
+                        "WOOL & OILY RAGS  ·  K",
+                        "Light the firebox",
+                        HudText::KindleDetail,
+                        KINDLE_BUTTON,
+                    );
+                    spawn_action_button(
+                        buttons,
+                        fonts,
+                        ActionButton::Air,
+                        "ADD AIR  ·  A",
+                        "50/100  ·  rec 25-50",
+                        HudText::AirDetail,
+                        AIR_BUTTON,
+                    );
+                    spawn_action_button(
+                        buttons,
+                        fonts,
+                        ActionButton::Vent,
+                        "VENT AIR  ·  S",
+                        "Close the damper",
+                        HudText::VentDetail,
+                        AIR_BUTTON,
+                    );
                 });
-            });
-
-            card.spawn(Node {
-                flex_grow: 1.0,
-                ..default()
-            });
-
-            card.spawn(Node {
-                width: percent(100.0),
-                justify_content: JustifyContent::Center,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn((
-                    Text::new(
-                        "SPACE stokes  ·  W water  ·  K kindling  ·  A/S air  ·  1–5 upgrades",
-                    ),
-                    TextFont {
-                        font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(14.5),
-                        ..default()
-                    },
-                    TextColor(DIM),
-                ));
             });
         });
 }
@@ -1468,15 +1448,15 @@ fn spawn_action_button(
             POINTER_CURSOR,
             action,
             Node {
-                flex_grow: 1.0,
+                width: percent(100.0),
                 flex_direction: FlexDirection::Column,
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::Center,
                 padding: UiRect {
                     left: px(6.0),
                     right: px(6.0),
-                    top: px(5.0),
-                    bottom: px(5.0),
+                    top: px(3.0),
+                    bottom: px(3.0),
                 },
                 row_gap: px(1.0),
                 border: UiRect::all(px(1.0)),
@@ -1522,9 +1502,9 @@ fn spawn_gauge(
     parent
         .spawn(Node {
             width: percent(100.0),
-            height: px(18.0),
+            height: px(20.0),
             align_items: AlignItems::Center,
-            column_gap: px(6.0),
+            column_gap: px(5.0),
             ..default()
         })
         .with_children(|row| {
@@ -1539,7 +1519,7 @@ fn spawn_gauge(
             row.spawn((
                 Node {
                     flex_grow: 1.0,
-                    height: px(12.0),
+                    height: px(13.0),
                     border: UiRect::all(px(1.0)),
                     border_radius: BorderRadius::all(px(2.0)),
                     overflow: Overflow::clip(),
@@ -1610,7 +1590,7 @@ fn spawn_gauge(
             });
 
             row.spawn(Node {
-                width: px(64.0),
+                width: px(62.0),
                 justify_content: JustifyContent::End,
                 ..default()
             })

@@ -24,8 +24,8 @@ fn main() {
             title: "Cleveland Steamer - Endless Line".to_string(),
             resolution: WindowResolution::new(1280, 720),
             resize_constraints: WindowResizeConstraints {
-                min_width: 1120.0,
-                min_height: 700.0,
+                min_width: 1280.0,
+                min_height: 720.0,
                 ..default()
             },
             ..default()
