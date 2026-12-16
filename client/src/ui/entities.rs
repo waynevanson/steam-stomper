@@ -64,88 +64,7 @@ pub(super) fn setup(
 ) {
     commands.spawn(Camera2d);
 
-    let flame_images = [
-        images.add(flame_image(&[
-            FlameLobe {
-                base: 0.02,
-                lean: 0.10,
-                half_width: 0.36,
-                tip: 0.0,
-                growth: 1.7,
-                phase: 0.4,
-            },
-            FlameLobe {
-                base: -0.27,
-                lean: -0.09,
-                half_width: 0.22,
-                tip: 0.24,
-                growth: 1.5,
-                phase: 2.1,
-            },
-        ])),
-        images.add(flame_image(&[
-            FlameLobe {
-                base: -0.03,
-                lean: -0.11,
-                half_width: 0.34,
-                tip: 0.0,
-                growth: 1.8,
-                phase: 1.7,
-            },
-            FlameLobe {
-                base: 0.27,
-                lean: 0.08,
-                half_width: 0.23,
-                tip: 0.19,
-                growth: 1.6,
-                phase: 3.9,
-            },
-        ])),
-        images.add(flame_image(&[
-            FlameLobe {
-                base: 0.0,
-                lean: 0.04,
-                half_width: 0.35,
-                tip: 0.0,
-                growth: 1.65,
-                phase: 3.1,
-            },
-            FlameLobe {
-                base: -0.28,
-                lean: -0.07,
-                half_width: 0.21,
-                tip: 0.30,
-                growth: 1.5,
-                phase: 0.8,
-            },
-            FlameLobe {
-                base: 0.26,
-                lean: 0.10,
-                half_width: 0.19,
-                tip: 0.38,
-                growth: 1.45,
-                phase: 4.6,
-            },
-        ])),
-        images.add(flame_image(&[
-            FlameLobe {
-                base: -0.04,
-                lean: -0.06,
-                half_width: 0.33,
-                tip: 0.0,
-                growth: 1.75,
-                phase: 5.2,
-            },
-            FlameLobe {
-                base: 0.24,
-                lean: 0.13,
-                half_width: 0.24,
-                tip: 0.21,
-                growth: 1.55,
-                phase: 2.6,
-            },
-        ])),
-    ];
+    let flame_images = build_flame_images(&mut images);
 
     let fonts = Fonts {
         display: fonts.add(Font::from_bytes(
@@ -1270,61 +1189,108 @@ fn spawn_center_column(
 }
 
 struct FlameLobe {
-    base: f32,
+    base_x: f32,
+    reach: f32,
+    width: f32,
     lean: f32,
-    half_width: f32,
-    tip: f32,
-    growth: f32,
+    wobble: f32,
+    cycles: f32,
     phase: f32,
+    curl: f32,
+    head: f32,
+    head_t: f32,
 }
 
-const FLAME_TEX_WIDTH: usize = 64;
-const FLAME_TEX_HEIGHT: usize = 128;
+struct FlameDroplet {
+    x: f32,
+    v: f32,
+    r: f32,
+}
 
-fn flame_image(lobes: &[FlameLobe]) -> Image {
+struct FlameCircle {
+    x: f32,
+    y: f32,
+    r: f32,
+}
+
+const FLAME_TEX_WIDTH: usize = 128;
+const FLAME_TEX_HEIGHT: usize = 256;
+
+fn flame_smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
+    let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn flame_smin(a: f32, b: f32, k: f32) -> f32 {
+    let h = (k - (a - b).abs()).max(0.0) / k;
+    a.min(b) - h * h * k * 0.25
+}
+
+fn flame_circle(
+    lobe: &FlameLobe,
+    t: f32,
+    radius_scale: f32,
+    width: f32,
+    height: f32,
+) -> FlameCircle {
+    let sway =
+        lobe.wobble * (t * lobe.cycles * std::f32::consts::TAU + lobe.phase).sin() * t.powf(1.15);
+    let curl = lobe.curl * t.powf(3.4);
+    let x = (0.5 + lobe.base_x + lobe.lean * t + sway + curl) * width;
+    let y = (1.0 - lobe.reach * t) * height;
+    let body = 0.78 + 0.22 * (std::f32::consts::PI * (t / 0.68).min(1.0)).sin();
+    let neck = 1.0 - 0.46 * flame_smoothstep(0.42, 0.80, t);
+    let wisp = 1.0 - 0.55 * flame_smoothstep(0.86, 1.0, t);
+    FlameCircle {
+        x,
+        y,
+        r: lobe.width * body * neck * wisp * radius_scale * width,
+    }
+}
+
+fn flame_image(lobes: &[FlameLobe], droplets: &[FlameDroplet]) -> Image {
+    let width_f = FLAME_TEX_WIDTH as f32;
+    let height_f = FLAME_TEX_HEIGHT as f32;
+    let mut circles = Vec::new();
+    for lobe in lobes {
+        const STEPS: usize = 30;
+        for i in 0..=STEPS {
+            let t = i as f32 / STEPS as f32;
+            circles.push(flame_circle(lobe, t, 1.0, width_f, height_f));
+        }
+        if lobe.head > 0.0 {
+            let mut head = flame_circle(lobe, lobe.head_t, 1.0, width_f, height_f);
+            head.r = lobe.width * lobe.head * width_f;
+            circles.push(head);
+        }
+    }
+    for droplet in droplets {
+        circles.push(FlameCircle {
+            x: (0.5 + droplet.x) * width_f,
+            y: (1.0 - droplet.v) * height_f,
+            r: droplet.r * width_f,
+        });
+    }
     let width = FLAME_TEX_WIDTH;
     let height = FLAME_TEX_HEIGHT;
     let mut data = vec![0u8; width * height * 4];
     for y in 0..height {
-        let v = (y as f32 + 0.5) / height as f32;
+        let py = y as f32 + 0.5;
         for x in 0..width {
-            let u = (x as f32 + 0.5) / width as f32 - 0.5;
-            let mut edge_px = f32::NEG_INFINITY;
-            let mut penetration = 0.0;
-            let mut widest = 0.0;
-            for lobe in lobes {
-                if v < lobe.tip {
-                    continue;
-                }
-                let vv = ((v - lobe.tip) / (1.0 - lobe.tip)).clamp(0.0, 1.0);
-                // Zero width at the tip, swelling smoothly towards the base.
-                let taper = 1.0 - (1.0 - vv).powf(lobe.growth);
-                let ripple = 1.0 + 0.11 * (vv * 7.5 + lobe.phase).sin() * vv.sqrt();
-                let half_w = (lobe.half_width * taper * ripple * (1.0 - 0.08 * vv)).max(0.0);
-                let center = lobe.base
-                    + lobe.lean * vv.powf(1.6)
-                    + 0.03 * (vv * 4.5 + lobe.phase * 0.7).sin() * vv;
-                let dx_px = (u - center).abs() * width as f32;
-                let half_px = half_w * width as f32;
-                let signed = half_px - dx_px;
-                if signed > edge_px {
-                    edge_px = signed;
-                    widest = half_px;
-                    penetration = if half_px > 0.001 {
-                        (1.0 - dx_px / half_px).clamp(0.0, 1.0)
-                    } else {
-                        0.0
-                    };
-                }
+            let px = x as f32 + 0.5;
+            let mut distance = 1.0e9_f32;
+            for circle in &circles {
+                let dx = px - circle.x;
+                let dy = py - circle.y;
+                let dist = (dx * dx + dy * dy).sqrt() - circle.r;
+                distance = flame_smin(distance, dist, 9.0);
             }
-            let alpha = (edge_px + 0.5).clamp(0.0, 1.0);
-            if alpha <= 0.0 {
+            let alpha = flame_smoothstep(1.6, -1.6, distance);
+            if alpha <= 0.001 {
                 continue;
             }
-            let width_factor = (widest / (width as f32 * 0.34)).clamp(0.0, 1.0);
-            let heat =
-                (0.06 + 0.46 * penetration * (0.45 + 0.55 * v) + 0.42 * penetration * width_factor)
-                    .clamp(0.0, 1.0);
+            let inside = -distance;
+            let heat = ((inside - 2.5) / 16.0).clamp(0.0, 1.0);
             let [r, g, b] = flame_heat_color(heat);
             let index = (y * width + x) * 4;
             data[index] = (r * 255.0).round() as u8;
@@ -1346,12 +1312,236 @@ fn flame_image(lobes: &[FlameLobe]) -> Image {
     )
 }
 
+fn build_flame_images(images: &mut Assets<Image>) -> [Handle<Image>; 4] {
+    [
+        images.add(flame_image(
+            &[
+                FlameLobe {
+                    base_x: -0.03,
+                    reach: 0.82,
+                    width: 0.17,
+                    lean: 0.16,
+                    wobble: 0.17,
+                    cycles: 0.85,
+                    phase: 0.9,
+                    curl: 0.20,
+                    head: 0.72,
+                    head_t: 0.80,
+                },
+                FlameLobe {
+                    base_x: -0.20,
+                    reach: 0.64,
+                    width: 0.135,
+                    lean: -0.16,
+                    wobble: 0.12,
+                    cycles: 1.05,
+                    phase: 2.4,
+                    curl: -0.16,
+                    head: 0.64,
+                    head_t: 0.78,
+                },
+                FlameLobe {
+                    base_x: 0.22,
+                    reach: 0.54,
+                    width: 0.125,
+                    lean: 0.10,
+                    wobble: 0.10,
+                    cycles: 1.15,
+                    phase: 4.3,
+                    curl: 0.16,
+                    head: 0.58,
+                    head_t: 0.76,
+                },
+            ],
+            &[
+                FlameDroplet {
+                    x: 0.25,
+                    v: 0.90,
+                    r: 0.052,
+                },
+                FlameDroplet {
+                    x: -0.06,
+                    v: 0.95,
+                    r: 0.032,
+                },
+                FlameDroplet {
+                    x: 0.08,
+                    v: 0.98,
+                    r: 0.024,
+                },
+            ],
+        )),
+        images.add(flame_image(
+            &[
+                FlameLobe {
+                    base_x: 0.03,
+                    reach: 0.86,
+                    width: 0.175,
+                    lean: -0.17,
+                    wobble: 0.16,
+                    cycles: 0.9,
+                    phase: 2.0,
+                    curl: -0.20,
+                    head: 0.70,
+                    head_t: 0.80,
+                },
+                FlameLobe {
+                    base_x: 0.20,
+                    reach: 0.62,
+                    width: 0.135,
+                    lean: 0.17,
+                    wobble: 0.12,
+                    cycles: 1.15,
+                    phase: 3.9,
+                    curl: 0.17,
+                    head: 0.62,
+                    head_t: 0.78,
+                },
+                FlameLobe {
+                    base_x: -0.22,
+                    reach: 0.48,
+                    width: 0.12,
+                    lean: -0.12,
+                    wobble: 0.09,
+                    cycles: 1.1,
+                    phase: 1.1,
+                    curl: -0.12,
+                    head: 0.55,
+                    head_t: 0.75,
+                },
+            ],
+            &[
+                FlameDroplet {
+                    x: -0.22,
+                    v: 0.91,
+                    r: 0.046,
+                },
+                FlameDroplet {
+                    x: 0.10,
+                    v: 0.96,
+                    r: 0.030,
+                },
+            ],
+        )),
+        images.add(flame_image(
+            &[
+                FlameLobe {
+                    base_x: 0.0,
+                    reach: 0.90,
+                    width: 0.165,
+                    lean: 0.07,
+                    wobble: 0.16,
+                    cycles: 1.0,
+                    phase: 3.1,
+                    curl: 0.18,
+                    head: 0.76,
+                    head_t: 0.82,
+                },
+                FlameLobe {
+                    base_x: -0.21,
+                    reach: 0.68,
+                    width: 0.135,
+                    lean: -0.17,
+                    wobble: 0.13,
+                    cycles: 1.0,
+                    phase: 0.9,
+                    curl: -0.18,
+                    head: 0.64,
+                    head_t: 0.79,
+                },
+                FlameLobe {
+                    base_x: 0.21,
+                    reach: 0.56,
+                    width: 0.125,
+                    lean: 0.16,
+                    wobble: 0.10,
+                    cycles: 1.1,
+                    phase: 4.6,
+                    curl: 0.15,
+                    head: 0.58,
+                    head_t: 0.77,
+                },
+            ],
+            &[
+                FlameDroplet {
+                    x: 0.04,
+                    v: 0.97,
+                    r: 0.055,
+                },
+                FlameDroplet {
+                    x: 0.25,
+                    v: 0.91,
+                    r: 0.038,
+                },
+                FlameDroplet {
+                    x: -0.12,
+                    v: 0.96,
+                    r: 0.026,
+                },
+            ],
+        )),
+        images.add(flame_image(
+            &[
+                FlameLobe {
+                    base_x: -0.02,
+                    reach: 0.84,
+                    width: 0.17,
+                    lean: -0.10,
+                    wobble: 0.16,
+                    cycles: 0.95,
+                    phase: 5.2,
+                    curl: -0.16,
+                    head: 0.68,
+                    head_t: 0.81,
+                },
+                FlameLobe {
+                    base_x: 0.19,
+                    reach: 0.70,
+                    width: 0.14,
+                    lean: 0.18,
+                    wobble: 0.13,
+                    cycles: 1.15,
+                    phase: 2.7,
+                    curl: 0.18,
+                    head: 0.62,
+                    head_t: 0.79,
+                },
+                FlameLobe {
+                    base_x: -0.23,
+                    reach: 0.48,
+                    width: 0.115,
+                    lean: -0.13,
+                    wobble: 0.09,
+                    cycles: 1.2,
+                    phase: 1.3,
+                    curl: -0.12,
+                    head: 0.52,
+                    head_t: 0.75,
+                },
+            ],
+            &[
+                FlameDroplet {
+                    x: -0.15,
+                    v: 0.93,
+                    r: 0.044,
+                },
+                FlameDroplet {
+                    x: 0.19,
+                    v: 0.92,
+                    r: 0.036,
+                },
+            ],
+        )),
+    ]
+}
+
 fn flame_heat_color(heat: f32) -> [f32; 3] {
-    const STOPS: [(f32, [f32; 3]); 4] = [
-        (0.00, [0.490, 0.145, 0.090]),
-        (0.32, [0.700, 0.190, 0.060]),
-        (0.68, [0.960, 0.610, 0.160]),
-        (1.00, [1.000, 0.914, 0.651]),
+    const STOPS: [(f32, [f32; 3]); 5] = [
+        (0.00, [0.949, 0.290, 0.090]),
+        (0.24, [0.992, 0.486, 0.090]),
+        (0.50, [1.000, 0.722, 0.220]),
+        (0.78, [1.000, 0.898, 0.560]),
+        (1.00, [1.000, 0.976, 0.855]),
     ];
     for pair in STOPS.windows(2) {
         let (t0, c0) = pair[0];
