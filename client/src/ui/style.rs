@@ -13,7 +13,6 @@ use super::resources::Fonts;
 // Heritage palette: bottled greens, dark walnut, aged parchment, oxblood and
 // antique brass, drawn from late-nineteenth-century railway posters and ledgers.
 pub(super) const BG: Color = Color::srgb(0.078, 0.137, 0.110);
-pub(super) const WOOD: Color = Color::srgb(0.180, 0.129, 0.094);
 pub(super) const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
 pub(super) const BRASS_DEEP: Color = Color::srgb(0.612, 0.478, 0.227);
 pub(super) const FOOTER_DIM: Color = Color::srgb(0.792, 0.741, 0.620);
@@ -114,7 +113,6 @@ pub(super) fn paper_style() -> impl Bundle {
     (
         BackgroundColor(PANEL),
         BorderColor::all(CARD_BORDER),
-        Outline::new(px(1.0), px(3.0), CARD_INNER),
         BoxShadow::new(
             Color::srgba(0.01, 0.015, 0.01, 0.45),
             px(0.0),

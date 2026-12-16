@@ -279,7 +279,6 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         },
         BackgroundColor(SKY),
         BorderColor::all(CARD_BORDER),
-        Outline::new(px(2.0), px(1.0), WOOD),
         BoxShadow::new(
             Color::srgba(0.0, 0.0, 0.0, 0.40),
             px(0.0),
