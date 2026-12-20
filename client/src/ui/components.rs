@@ -17,7 +17,6 @@ pub(super) enum HudText {
     PerShovel,
     AutoStoker,
     ShovelHint,
-    WaterDetail,
     AirDetail,
     VentDetail,
     KindleDetail,
@@ -38,8 +37,6 @@ pub(super) enum HudText {
 pub(super) enum GaugeKind {
     Air,
     Coal,
-    Boiler,
-    Tender,
     Heat,
 }
 
@@ -102,7 +99,6 @@ pub(crate) struct FurnaceButton;
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ActionButton {
-    Water,
     Air,
     Vent,
     Kindle,

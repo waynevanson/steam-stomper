@@ -1030,7 +1030,7 @@ fn spawn_center_column(
             })
             .with_children(|row| {
                 row.spawn(hud_heading(
-                    "ADD WATER TO THE BOILER (W)",
+                    "SHOVEL A LITTLE COAL (SPACE)",
                     fonts,
                     14.0,
                     MUTED,
@@ -1121,24 +1121,6 @@ fn spawn_center_column(
                         HudText::GaugeValue(GaugeKind::Heat),
                         GAUGE_HEAT,
                     );
-                    spawn_gauge(
-                        gauges,
-                        fonts,
-                        GaugeKind::Boiler,
-                        "BOILER",
-                        "0/20",
-                        HudText::GaugeValue(GaugeKind::Boiler),
-                        GAUGE_BOILER,
-                    );
-                    spawn_gauge(
-                        gauges,
-                        fonts,
-                        GaugeKind::Tender,
-                        "TENDER",
-                        "120/120",
-                        HudText::GaugeValue(GaugeKind::Tender),
-                        GAUGE_TENDER,
-                    );
                 });
 
                 row.spawn(Node {
@@ -1148,15 +1130,6 @@ fn spawn_center_column(
                     ..default()
                 })
                 .with_children(|buttons| {
-                    spawn_action_button(
-                        buttons,
-                        fonts,
-                        ActionButton::Water,
-                        "ADD WATER  ·  W",
-                        "Boiler 0/20  ·  Tender 120/120",
-                        HudText::WaterDetail,
-                        WATER_BUTTON,
-                    );
                     spawn_action_button(
                         buttons,
                         fonts,
@@ -2272,7 +2245,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     .with_children(|row| {
         row.spawn((
             Text::new(
-                "SPACE shovel   ·   W water   ·   K kindling   ·   A/S air   ·   1–5 upgrade   ·   ESC quit",
+                "SPACE shovel   ·   K kindling   ·   A/S air   ·   1–5 upgrade   ·   ESC quit",
             ),
             TextFont {
                 font: fonts.heading.clone().into(),

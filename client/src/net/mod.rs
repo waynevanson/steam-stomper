@@ -19,8 +19,7 @@ use crate::module_bindings::{
 };
 
 pub use actions::{
-    add_air, add_water, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel,
-    vent_air,
+    add_air, buy_upgrade, create_lobby, join_lobby, kindle, leave_lobby, shovel, vent_air,
 };
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 

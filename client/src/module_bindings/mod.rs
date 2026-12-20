@@ -7,7 +7,6 @@
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
 pub mod add_air_reducer;
-pub mod add_water_reducer;
 pub mod buy_upgrade_reducer;
 pub mod create_lobby_reducer;
 pub mod join_lobby_reducer;
@@ -22,7 +21,6 @@ pub mod tick_lobby_reducer;
 pub mod vent_air_reducer;
 
 pub use add_air_reducer::add_air;
-pub use add_water_reducer::add_water;
 pub use buy_upgrade_reducer::buy_upgrade;
 pub use create_lobby_reducer::create_lobby;
 pub use join_lobby_reducer::join_lobby;
@@ -45,7 +43,6 @@ pub use vent_air_reducer::vent_air;
 
 pub enum Reducer {
     AddAir,
-    AddWater,
     BuyUpgrade {
         upgrade: u8,
     },
@@ -73,7 +70,6 @@ impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
             Reducer::AddAir => "add_air",
-            Reducer::AddWater => "add_water",
             Reducer::BuyUpgrade { .. } => "buy_upgrade",
             Reducer::CreateLobby { .. } => "create_lobby",
             Reducer::JoinLobby { .. } => "join_lobby",
@@ -89,7 +85,6 @@ impl __sdk::Reducer for Reducer {
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
             Reducer::AddAir => __sats::bsatn::to_vec(&add_air_reducer::AddAirArgs {}),
-            Reducer::AddWater => __sats::bsatn::to_vec(&add_water_reducer::AddWaterArgs {}),
             Reducer::BuyUpgrade { upgrade } => {
                 __sats::bsatn::to_vec(&buy_upgrade_reducer::BuyUpgradeArgs {
                     upgrade: upgrade.clone(),

@@ -3,20 +3,18 @@
 An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 
 You are the engineer of an old steam engine with a firebox that will not stoke
-itself. Fill the boiler with water, lay a little coal, light the wool and oily
-rags, then build an even fire and keep the water and coal balanced so the train
-rolls further down an endless line. Every metre travelled earns fare; fare buys
-bigger shovels, hotter fires, better wheels, and a mechanical stoker that keeps
-working while you rest. There is no last stop and no ending: every upgrade
+itself. The boiler is always full of water, so lay a little coal, light the wool
+and oily rags, then build an even fire and keep the coal bed burning so the
+train rolls further down an endless line. Every metre travelled earns fare; fare
+buys bigger shovels, hotter fires, better wheels, and a mechanical stoker that
+keeps working while you rest. There is no last stop and no ending: every upgrade
 repeats forever and the distance counter only goes up.
 
 ## How it plays
 
-- **Start the fire.** Add water from the tender to the boiler (`W` or the
-  `ADD WATER` button), shovel a little coal into the firebox (`Space` or click
+- **Start the fire.** Shovel a little coal into the firebox (`Space` or click
   the furnace), then add wool and oily rags (`K` or the `WOOL & OILY RAGS`
-  button) to light it. The boiler needs water before it will light, and too much
-  coal smothers the kindling.
+  button) to light it. Too much coal smothers the kindling.
 - **Build an even fire.** Once lit, add more coal so the firebox grows from a
   kindling flame to a full, even fire. A bed of about five coal holds an even
   fire; above six coal chokes and wastes fuel, while an empty firebox lets the
@@ -26,16 +24,15 @@ repeats forever and the distance counter only goes up.
   has a recommended airflow: a gentle draft for kindling, a strong draft for an
   even fire, and the full blast to clear a choked firebox. Starved fires lose
   heat and can smother; too much draft wastes heat up the stack.
-- **Read the gauges.** The engine gauges show coal, airflow, firebox heat,
-  boiler water and tender water against their minimums and maximums. The green
-  band on each gauge marks the recommended range for the current firebox state.
-- **Boil water into steam.** Heat from the firebox turns boiler water into
-  steam, and steam drives the train 10 metres per unit of water. A dry boiler
-  burns coal without moving the train, so keep topping the boiler up from the
-  tender.
-- **Keep the balance.** Coal burns at 1 per second at an even fire. The tender
-  refills whenever the train passes a station (every 1,000 metres), so keep
-  transferring water into the boiler and shovelling coal as the fire burns.
+- **Read the gauges.** The engine gauges show coal, airflow and firebox heat
+  against their minimums and maximums. The green band on each gauge marks the
+  recommended range for the current firebox state.
+- **Raise steam.** Heat from the firebox turns the boiler's water into steam,
+  and steam drives the train 10 metres per unit of coal burnt cleanly. The
+  boiler is always full, so only the fire and coal bed need tending.
+- **Keep the balance.** Coal burns at 1 per second at an even fire, so keep
+  shovelling coal as the fire burns and hold the damper at its recommended
+  draft.
 - **Earn fare.** Every metre travelled earns fare (0.25 per metre to begin
   with). Fare is spent on upgrades; it is never a score that ends the run.
 - **Buy upgrades forever.** Costs rise each level, effects compound, and the
@@ -46,9 +43,9 @@ repeats forever and the distance counter only goes up.
 - **Share a train.** Online, the depot lobby browser lets you create a public
   or private game. Public games are listed in the depot and can be joined by
   any user; private games stay unlisted and are joined by their code. Everyone
-  in a lobby shares one boiler, tender, firebox, fare and upgrades; the crew
-  board ranks each engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the
-  game plays as a local solo run.
+  in a lobby shares one firebox, fare and upgrades; the crew board ranks each
+  engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a
+  local solo run.
 
 | #   | Upgrade           | Effect                               | Base cost |
 | --- | ----------------- | ------------------------------------ | --------- |
@@ -67,7 +64,6 @@ goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
 | ------------------------------- | ------------------------------------------------------------------------------------- |
 | Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire                             |
 | `Space` (tap or hold)           | Shovel coal; holding repeats automatically                                            |
-| Click `ADD WATER` or `W`        | Move water from the tender reservoir into the boiler                                  |
 | Click `ADD AIR` or `A`          | Open the damper by 25% to increase airflow to the firebox                             |
 | Click `VENT AIR` or `S`         | Close the damper by 25% to reduce airflow                                             |
 | Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it                                           |
@@ -213,8 +209,8 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the latest run (`coal`, `boiler_water`, `tender_water`, `fire_heat`, `air`,
-`distance`, `fare`, `shovels`, and upgrade levels). In a lobby the server is the source of
+the latest run (`coal`, `fire_heat`, `air`, `distance`, `fare`, `shovels`, and
+upgrade levels). In a lobby the server is the source of
 truth; the saved run keeps offline solo play working and caches the last
 snapshot seen.
 

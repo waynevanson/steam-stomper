@@ -7,8 +7,8 @@ use bevy::ui_widgets::Activate;
 
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    UpgradeKind, AIRFLOW_CAPACITY, BOILER_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY,
-    FIREBOX_OVERFEED, KINDLE_COAL_MAX, TENDER_CAPACITY,
+    UpgradeKind, AIRFLOW_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED,
+    KINDLE_COAL_MAX,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
@@ -57,9 +57,6 @@ pub(super) fn on_activate(
         );
     } else if let Ok(action) = action_buttons.get(activate.entity) {
         match *action {
-            ActionButton::Water => {
-                add_water_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
-            }
             ActionButton::Air => {
                 add_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
             }
@@ -96,29 +93,6 @@ fn shovel_once(
             if state.in_lobby() {
                 if let Some(conn) = conn {
                     crate::net::shovel(conn, feedback);
-                }
-            }
-        }
-        Err(message) => toast.show(message, false),
-    }
-}
-
-fn add_water_once(
-    game: &mut GameState,
-    toast: &mut Toast,
-    state: &NetState,
-    conn: Option<&StdbConn>,
-    feedback: &ReducerFeedback,
-) {
-    match game.add_water() {
-        Ok(amount) => {
-            toast.show(
-                format!("Added {} water to the boiler", format_decimal(amount, 0)),
-                true,
-            );
-            if state.in_lobby() {
-                if let Some(conn) = conn {
-                    crate::net::add_water(conn, feedback);
                 }
             }
         }
@@ -241,9 +215,6 @@ pub(super) fn keyboard_input(
     if !state.can_play() {
         *hold = 0.0;
         return;
-    }
-    if keys.just_pressed(KeyCode::KeyW) {
-        add_water_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
     }
     if keys.just_pressed(KeyCode::KeyK) {
         kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
@@ -890,13 +861,11 @@ type ActionButtonQuery<'w, 's> = Query<
 pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionButtonQuery) {
     for (action, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
         let available = match action {
-            ActionButton::Water => game.can_add_water(),
             ActionButton::Air => game.can_add_air(),
             ActionButton::Vent => game.can_vent_air(),
             ActionButton::Kindle => game.can_kindle(),
         };
         let (base, hover, down) = match action {
-            ActionButton::Water => (WATER_BUTTON, WATER_BUTTON_HOVER, WATER_BUTTON_PRESSED),
             ActionButton::Air | ActionButton::Vent => {
                 (AIR_BUTTON, AIR_BUTTON_HOVER, AIR_BUTTON_PRESSED)
             }
@@ -1251,9 +1220,6 @@ pub(super) fn update_hud(
                     _ if air_high => ("Too much draft - vent the damper (S)".to_string(), RED),
                     FireStatus::Kindling => ("Kindling - add coal".to_string(), GOLD),
                     FireStatus::Building => ("Fire building - add coal".to_string(), GOLD),
-                    FireStatus::Even if game.boiler_water <= 0.0 => {
-                        ("Dry boiler - add water!".to_string(), RED)
-                    }
                     FireStatus::Even => (
                         format!(
                             "Even fire - {}s coal left",
@@ -1300,26 +1266,6 @@ pub(super) fn update_hud(
                 );
                 set_color(&mut color, BRASS);
             }
-            HudText::WaterDetail => {
-                set_text(
-                    &mut text,
-                    format!(
-                        "Boiler {}/{}  ·  Tender {}/{}",
-                        format_decimal(game.boiler_water, 0),
-                        format_decimal(BOILER_CAPACITY, 0),
-                        format_decimal(game.tender_water, 0),
-                        format_decimal(TENDER_CAPACITY, 0),
-                    ),
-                );
-                let tone = if game.boiler_water <= 0.0 {
-                    FIRE_HOT
-                } else if !game.can_add_water() {
-                    FOOTER_DIM
-                } else {
-                    PANEL_LIGHT
-                };
-                set_color(&mut color, tone);
-            }
             HudText::AirDetail => {
                 let range = game.recommended_air_range();
                 set_text(
@@ -1361,8 +1307,6 @@ pub(super) fn update_hud(
                         "Wool & oily rags light the firebox".to_string(),
                         PANEL_LIGHT,
                     )
-                } else if game.boiler_water <= 0.0 {
-                    ("Add water to the boiler first".to_string(), BRASS)
                 } else if game.coal <= 0.0 {
                     ("Shovel a little coal first".to_string(), BRASS)
                 } else if game.coal > KINDLE_COAL_MAX {
@@ -1383,9 +1327,7 @@ pub(super) fn update_hud(
                     let air_low = game.air < air_range.0 - 1e-9;
                     let air_high = game.air > air_range.1 + 1e-9;
                     let (hint, tone) = if !game.is_lit() {
-                        if game.boiler_water <= 0.0 {
-                            ("ADD WATER TO THE BOILER (W)", MUTED)
-                        } else if game.coal <= 0.0 {
+                        if game.coal <= 0.0 {
                             ("SHOVEL A LITTLE COAL (SPACE)", MUTED)
                         } else if game.coal > KINDLE_COAL_MAX {
                             ("TOO MUCH COAL - LIGHT THE FIREBOX (K)", RED)
@@ -1408,12 +1350,8 @@ pub(super) fn update_hud(
                         ("TOO MUCH COAL - LET THE FIRE BURN DOWN", RED)
                     } else if game.fire_heat < EVEN_FIRE_HEAT {
                         ("ADD MORE COAL FOR A BIGGER EVEN FIRE", MUTED)
-                    } else if game.boiler_water <= 0.0 {
-                        ("BOILER DRY - ADD WATER (W)", RED)
-                    } else if game.boiler_water < 5.0 {
-                        ("BOILER RUNNING LOW - ADD WATER (W)", GOLD)
                     } else {
-                        ("KEEP COAL AND WATER UP - CLICK OR SPACE", MUTED)
+                        ("KEEP COAL UP - CLICK OR SPACE", MUTED)
                     };
                     set_text(&mut text, hint);
                     set_color(&mut color, tone);
@@ -1614,22 +1552,6 @@ fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
             recommended: game.recommended_coal_range(),
             accent: GAUGE_COAL,
             value_decimals: 1,
-            max_decimals: 0,
-        },
-        GaugeKind::Boiler => GaugeInfo {
-            current: game.boiler_water,
-            max: BOILER_CAPACITY,
-            recommended: game.recommended_boiler_range(),
-            accent: GAUGE_BOILER,
-            value_decimals: 0,
-            max_decimals: 0,
-        },
-        GaugeKind::Tender => GaugeInfo {
-            current: game.tender_water,
-            max: TENDER_CAPACITY,
-            recommended: game.recommended_tender_range(),
-            accent: GAUGE_TENDER,
-            value_decimals: 0,
             max_decimals: 0,
         },
         GaugeKind::Heat => GaugeInfo {

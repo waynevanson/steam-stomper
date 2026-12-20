@@ -1,7 +1,7 @@
 //! Cleveland Steamer's SpacetimeDB module.
 //!
 //! A lobby is a shared train. The server owns the simulation: clients send
-//! intents (shovel, add water, kindle, buy upgrade) and receive lobby
+//! intents (shovel, damper, kindle, buy upgrade) and receive lobby
 //! snapshots. Every reducer advances its lobby using wall-clock time since
 //! `updated_at`, so the train keeps running without a scheduled ticker.
 
@@ -35,8 +35,6 @@ pub struct Lobby {
     pub updated_at: Timestamp,
     pub distance: f64,
     pub coal: f64,
-    pub boiler_water: f64,
-    pub tender_water: f64,
     pub fire_heat: f64,
     pub air: f64,
     pub fare: f64,
@@ -135,8 +133,6 @@ pub fn create_lobby(
         updated_at: now,
         distance: game.distance,
         coal: game.coal,
-        boiler_water: game.boiler_water,
-        tender_water: game.tender_water,
         fire_heat: game.fire_heat,
         air: game.air,
         fare: game.fare,
@@ -195,24 +191,6 @@ pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
 
     member.shovels = member.shovels.saturating_add(1);
     members.identity().update(member);
-    Ok(())
-}
-
-#[reducer]
-pub fn add_water(ctx: &ReducerContext) -> Result<(), String> {
-    let members = ctx.db.member_record();
-    let Some(member) = members.identity().find(ctx.sender()) else {
-        return Err("Join a lobby before adding water".to_string());
-    };
-    let lobbies = ctx.db.lobby_record();
-    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
-        return Err("This lobby no longer exists".to_string());
-    };
-
-    let mut game = advance_lobby(ctx, &mut lobby);
-    game.add_water().map_err(|message| message.to_string())?;
-    write_game(&mut lobby, &game);
-    lobbies.code().update(lobby);
     Ok(())
 }
 
@@ -322,8 +300,6 @@ fn advance_lobby(ctx: &ReducerContext, lobby: &mut Lobby) -> GameState {
 fn read_game(lobby: &Lobby) -> GameState {
     let mut game = GameState {
         coal: lobby.coal,
-        boiler_water: lobby.boiler_water,
-        tender_water: lobby.tender_water,
         fire_heat: lobby.fire_heat,
         air: lobby.air,
         distance: lobby.distance,
@@ -341,8 +317,6 @@ fn read_game(lobby: &Lobby) -> GameState {
 
 fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.coal = game.coal;
-    lobby.boiler_water = game.boiler_water;
-    lobby.tender_water = game.tender_water;
     lobby.fire_heat = game.fire_heat;
     lobby.air = game.air;
     lobby.distance = game.distance;

@@ -148,8 +148,6 @@ mod tests {
             updated_at: Timestamp::UNIX_EPOCH,
             distance,
             coal: 0.0,
-            boiler_water: 0.0,
-            tender_water: 0.0,
             fire_heat: 0.0,
             air: 50.0,
             fare: 0.0,
