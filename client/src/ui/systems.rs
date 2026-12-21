@@ -8,8 +8,7 @@ use bevy::ui_widgets::Activate;
 use crate::fire::FireInput;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    UpgradeKind, AIRFLOW_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
-    FIREBOX_OVERFEED, KINDLE_COAL_MAX,
+    EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, KINDLE_COAL_MAX,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
@@ -17,8 +16,7 @@ use crate::save::SaveState;
 use super::components::{
     ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart,
     GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot,
-    UpgradeButton, Wheel,
+    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
 };
 use super::resources::{FireSimulation, LobbyUi, ShovelFx, Toast};
 use super::style::*;
@@ -36,7 +34,6 @@ pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
     action_buttons: Query<&ActionButton>,
-    upgrade_buttons: Query<&UpgradeButton>,
     state: Res<NetState>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
@@ -58,25 +55,10 @@ pub(super) fn on_activate(
         );
     } else if let Ok(action) = action_buttons.get(activate.entity) {
         match *action {
-            ActionButton::Air => {
-                add_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
-            }
-            ActionButton::Vent => {
-                vent_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
-            }
             ActionButton::Kindle => {
                 kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
             }
         }
-    } else if let Ok(upgrade) = upgrade_buttons.get(activate.entity) {
-        try_purchase(
-            upgrade.0,
-            &mut game,
-            &mut toast,
-            &state,
-            conn.as_deref(),
-            &feedback,
-        );
     }
 }
 
@@ -94,52 +76,6 @@ fn shovel_once(
             if state.in_lobby() {
                 if let Some(conn) = conn {
                     crate::net::shovel(conn, feedback);
-                }
-            }
-        }
-        Err(message) => toast.show(message, false),
-    }
-}
-
-fn add_air_once(
-    game: &mut GameState,
-    toast: &mut Toast,
-    state: &NetState,
-    conn: Option<&StdbConn>,
-    feedback: &ReducerFeedback,
-) {
-    match game.add_air() {
-        Ok(_) => {
-            toast.show(
-                format!("Damper opened to {}%", format_decimal(game.air, 0)),
-                true,
-            );
-            if state.in_lobby() {
-                if let Some(conn) = conn {
-                    crate::net::add_air(conn, feedback);
-                }
-            }
-        }
-        Err(message) => toast.show(message, false),
-    }
-}
-
-fn vent_air_once(
-    game: &mut GameState,
-    toast: &mut Toast,
-    state: &NetState,
-    conn: Option<&StdbConn>,
-    feedback: &ReducerFeedback,
-) {
-    match game.vent_air() {
-        Ok(_) => {
-            toast.show(
-                format!("Damper closed to {}%", format_decimal(game.air, 0)),
-                true,
-            );
-            if state.in_lobby() {
-                if let Some(conn) = conn {
-                    crate::net::vent_air(conn, feedback);
                 }
             }
         }
@@ -167,40 +103,6 @@ fn kindle_once(
     }
 }
 
-fn try_purchase(
-    kind: UpgradeKind,
-    game: &mut GameState,
-    toast: &mut Toast,
-    state: &NetState,
-    conn: Option<&StdbConn>,
-    feedback: &ReducerFeedback,
-) {
-    if !state.can_play() {
-        return;
-    }
-    if game.buy_upgrade(kind) {
-        toast.show(
-            format!("{} is now level {}", kind.name(), game.level(kind)),
-            true,
-        );
-        if state.in_lobby() {
-            if let Some(conn) = conn {
-                crate::net::buy_upgrade(conn, feedback, kind);
-            }
-        }
-    } else {
-        let shortfall = (game.upgrade_cost(kind) - game.fare).ceil().max(0.0);
-        toast.show(
-            format!(
-                "Need {} more fare for {}",
-                format_count(shortfall),
-                kind.name()
-            ),
-            false,
-        );
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
@@ -219,12 +121,6 @@ pub(super) fn keyboard_input(
     }
     if keys.just_pressed(KeyCode::KeyK) {
         kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
-    }
-    if keys.just_pressed(KeyCode::KeyA) {
-        add_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
-    }
-    if keys.just_pressed(KeyCode::KeyS) {
-        vent_air_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
     }
 
     let mut shovels = 0u32;
@@ -264,31 +160,6 @@ pub(super) fn keyboard_input(
                     crate::net::shovel(conn, &feedback);
                 }
             }
-        }
-    }
-
-    const SHORTCUTS: [(KeyCode, UpgradeKind); 10] = [
-        (KeyCode::Digit1, UpgradeKind::Shovel),
-        (KeyCode::Digit2, UpgradeKind::Fire),
-        (KeyCode::Digit3, UpgradeKind::Wheels),
-        (KeyCode::Digit4, UpgradeKind::Stoker),
-        (KeyCode::Digit5, UpgradeKind::Conductor),
-        (KeyCode::Numpad1, UpgradeKind::Shovel),
-        (KeyCode::Numpad2, UpgradeKind::Fire),
-        (KeyCode::Numpad3, UpgradeKind::Wheels),
-        (KeyCode::Numpad4, UpgradeKind::Stoker),
-        (KeyCode::Numpad5, UpgradeKind::Conductor),
-    ];
-    for (key, kind) in SHORTCUTS {
-        if keys.just_pressed(key) {
-            try_purchase(
-                kind,
-                &mut game,
-                &mut toast,
-                &state,
-                conn.as_deref(),
-                &feedback,
-            );
         }
     }
 }
@@ -738,7 +609,6 @@ pub(super) fn simulate_fire(
         burning: game.is_burning(),
         heat: game.fire_heat.clamp(0.0, 1.0) as f32,
         bed: (game.coal / FIREBOX_EVEN_COAL).clamp(0.0, 1.0) as f32,
-        draft: (game.air / AIRFLOW_CAPACITY).clamp(0.0, 1.0) as f32,
         choke,
     };
     fire.step(time.delta_secs(), input, &mut images);
@@ -760,20 +630,7 @@ type FurnaceButtonQuery<'w, 's> = Query<
         &'static mut BorderColor,
         &'static mut UiTransform,
     ),
-    (With<FurnaceButton>, Without<UpgradeButton>),
->;
-
-type UpgradeButtonQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static UpgradeButton,
-        &'static Hovered,
-        Has<Pressed>,
-        &'static mut BackgroundColor,
-        &'static mut BorderColor,
-        &'static mut UiTransform,
-    ),
+    With<FurnaceButton>,
 >;
 
 type TrackQuery<'w, 's> = Query<
@@ -884,14 +741,9 @@ type ActionButtonQuery<'w, 's> = Query<
 pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionButtonQuery) {
     for (action, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
         let available = match action {
-            ActionButton::Air => game.can_add_air(),
-            ActionButton::Vent => game.can_vent_air(),
             ActionButton::Kindle => game.can_kindle(),
         };
         let (base, hover, down) = match action {
-            ActionButton::Air | ActionButton::Vent => {
-                (AIR_BUTTON, AIR_BUTTON_HOVER, AIR_BUTTON_PRESSED)
-            }
             ActionButton::Kindle => (KINDLE_BUTTON, KINDLE_BUTTON_HOVER, KINDLE_BUTTON_PRESSED),
         };
         let color = if !available {
@@ -996,39 +848,6 @@ pub(super) fn animate_furnace(
         let rotation = Rot2::radians(toss.spin * u);
         if transform.rotation != rotation {
             transform.rotation = rotation;
-        }
-    }
-}
-
-pub(super) fn update_upgrade_buttons(game: Res<GameState>, mut buttons: UpgradeButtonQuery) {
-    for (upgrade, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
-        let affordable = game.can_afford(upgrade.0);
-        let bg_color = if pressed {
-            PANEL_PRESSED
-        } else if hovered.get() && affordable {
-            PANEL_HOVER
-        } else if affordable {
-            PANEL_LIGHT
-        } else {
-            PANEL_DIM
-        };
-        set_bg(&mut bg, bg_color);
-        border.set_all(if pressed {
-            EMBER
-        } else if hovered.get() && affordable {
-            GOLD
-        } else if affordable {
-            GREEN.with_alpha(0.70)
-        } else {
-            CARD_INNER
-        });
-        let scale = if pressed {
-            Vec2::splat(0.99)
-        } else {
-            Vec2::ONE
-        };
-        if transform.scale != scale {
-            transform.scale = scale;
         }
     }
 }
@@ -1164,21 +983,13 @@ pub(super) fn update_hud(
                 set_color(&mut color, tone);
             }
             HudText::Burn => {
-                let air_range = game.recommended_air_range();
-                let air_low = game.air < air_range.0 - 1e-9;
-                let air_high = game.air > air_range.1 + 1e-9;
                 let (message, tone) = match game.fire_status() {
                     FireStatus::Out if game.coal > 0.0 => {
                         ("Fire out - add wool & oily rags".to_string(), RED)
                     }
                     FireStatus::Out => ("Dead fire - shovel coal!".to_string(), RED),
                     FireStatus::Dying => ("Dying - shovel coal!".to_string(), RED),
-                    FireStatus::Choked if air_low => {
-                        ("Choked - open the damper (A)".to_string(), RED)
-                    }
                     FireStatus::Choked => ("Choked - too much coal".to_string(), RED),
-                    _ if air_low => ("Starved of air - open the damper (A)".to_string(), RED),
-                    _ if air_high => ("Too much draft - vent the damper (S)".to_string(), RED),
                     FireStatus::Kindling => ("Kindling - add coal".to_string(), GOLD),
                     FireStatus::Building => ("Fire building - add coal".to_string(), GOLD),
                     FireStatus::Even => (
@@ -1210,13 +1021,6 @@ pub(super) fn update_hud(
                 );
                 set_color(&mut color, INK);
             }
-            HudText::AutoStoker => {
-                set_text(
-                    &mut text,
-                    format!("+{}/s", format_decimal(game.auto_stoker(), 2)),
-                );
-                set_color(&mut color, GREEN);
-            }
             HudText::ShovelHint => {
                 set_text(
                     &mut text,
@@ -1226,39 +1030,6 @@ pub(super) fn update_hud(
                     ),
                 );
                 set_color(&mut color, BRASS);
-            }
-            HudText::AirDetail => {
-                let range = game.recommended_air_range();
-                set_text(
-                    &mut text,
-                    format!(
-                        "{}/{}  ·  rec {:.0}-{:.0}",
-                        format_decimal(game.air, 0),
-                        format_decimal(AIRFLOW_CAPACITY, 0),
-                        range.0,
-                        range.1
-                    ),
-                );
-                let tone = if in_recommended(game.air, range) {
-                    PANEL_LIGHT
-                } else {
-                    FIRE_HOT
-                };
-                set_color(&mut color, tone);
-            }
-            HudText::VentDetail => {
-                let range = game.recommended_air_range();
-                let (message, tone) = if game.air <= 1e-9 {
-                    ("Damper closed".to_string(), FOOTER_DIM)
-                } else if game.air > range.1 + 1e-9 {
-                    ("Too much draft - vent".to_string(), FIRE_HOT)
-                } else if game.air < range.0 - 1e-9 {
-                    ("Air is starved".to_string(), BRASS)
-                } else {
-                    ("Close the damper".to_string(), PANEL_LIGHT)
-                };
-                set_text(&mut text, message);
-                set_color(&mut color, tone);
             }
             HudText::KindleDetail => {
                 let (message, tone) = if game.is_lit() {
@@ -1284,29 +1055,16 @@ pub(super) fn update_hud(
                     set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
-                    let air_range = game.recommended_air_range();
-                    let air_low = game.air < air_range.0 - 1e-9;
-                    let air_high = game.air > air_range.1 + 1e-9;
                     let (hint, tone) = if !game.is_lit() {
                         if game.coal <= 0.0 {
                             ("SHOVEL A LITTLE COAL (SPACE)", MUTED)
                         } else if game.coal > KINDLE_COAL_MAX {
                             ("TOO MUCH COAL - LIGHT THE FIREBOX (K)", RED)
-                        } else if air_low {
-                            ("OPEN THE DAMPER TO LET THE KINDLING CATCH (A)", RED)
-                        } else if air_high {
-                            ("DAMPER TOO WIDE FOR A COLD FIREBOX (S)", GOLD)
                         } else {
                             ("ADD WOOL & OILY RAGS TO LIGHT THE FIRE (K)", MUTED)
                         }
                     } else if game.coal <= 0.0 {
                         ("DYING FIRE - SHOVEL COAL (SPACE)", RED)
-                    } else if air_low && game.coal > FIREBOX_OVERFEED {
-                        ("CHOKED - OPEN THE DAMPER TO CLEAR IT (A)", RED)
-                    } else if air_low {
-                        ("STARVED OF AIR - OPEN THE DAMPER (A)", RED)
-                    } else if air_high {
-                        ("TOO MUCH DRAFT - VENT THE DAMPER (S)", RED)
                     } else if game.coal > FIREBOX_OVERFEED {
                         ("TOO MUCH COAL - LET THE FIRE BURN DOWN", RED)
                     } else if game.fire_heat < EVEN_FIRE_HEAT {
@@ -1404,26 +1162,12 @@ pub(super) fn update_hud(
                     set_color(&mut color, MUTED);
                 }
             },
-            HudText::UpgradeLevel(kind) => {
-                set_text(&mut text, format!("LV {}", game.level(kind)));
-                set_color(&mut color, GOLD);
-            }
-            HudText::UpgradeCost(kind) => {
-                set_text(
-                    &mut text,
-                    format!("{} FARE", format_count(game.upgrade_cost(kind))),
-                );
-                set_color(&mut color, if game.can_afford(kind) { GREEN } else { RED });
-            }
             HudText::Toast => {
                 if toast.timer > 0.0 {
                     set_text(&mut text, toast.message.clone());
                     set_color(&mut color, if toast.ok { GREEN } else { RED });
                 } else {
-                    set_text(
-                        &mut text,
-                        "Every upgrade repeats forever. The line has no end.",
-                    );
+                    set_text(&mut text, "Keep the fire even. The line has no end.");
                     set_color(&mut color, MUTED);
                 }
             }
@@ -1499,14 +1243,6 @@ struct GaugeInfo {
 
 fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
     match kind {
-        GaugeKind::Air => GaugeInfo {
-            current: game.air,
-            max: AIRFLOW_CAPACITY,
-            recommended: game.recommended_air_range(),
-            accent: GAUGE_AIR,
-            value_decimals: 0,
-            max_decimals: 0,
-        },
         GaugeKind::Coal => GaugeInfo {
             current: game.coal,
             max: FIREBOX_COAL_CAPACITY,

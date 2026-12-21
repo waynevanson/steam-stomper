@@ -5,10 +5,8 @@ An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 You are the engineer of an old steam engine with a firebox that will not stoke
 itself. The boiler is always full of water, so lay a little coal, light the wool
 and oily rags, then build an even fire and keep the coal bed burning so the
-train rolls further down an endless line. Every metre travelled earns fare; fare
-buys bigger shovels, hotter fires, better wheels, and a mechanical stoker that
-keeps working while you rest. There is no last stop and no ending: every upgrade
-repeats forever and the distance counter only goes up.
+train rolls further down an endless line. Every metre travelled earns fare.
+There is no last stop and no ending: the distance counter only goes up.
 
 ## How it plays
 
@@ -19,61 +17,34 @@ repeats forever and the distance counter only goes up.
   kindling flame to a full, even fire. A bed of about five coal holds an even
   fire; above six coal chokes and wastes fuel, while an empty firebox lets the
   fire die out.
-- **Work the damper.** `ADD AIR` (`A`) opens the firebox damper and `VENT AIR`
-  (`S`) closes it, in 25% steps. More air burns coal faster, but each coal bed
-  has a recommended airflow: a gentle draft for kindling, a strong draft for an
-  even fire, and the full blast to clear a choked firebox. Starved fires lose
-  heat and can smother; too much draft wastes heat up the stack.
-- **Read the gauges.** The engine gauges show coal, airflow and firebox heat
-  against their minimums and maximums. The green band on each gauge marks the
+- **Read the gauges.** The engine gauges show coal and firebox heat against
+  their minimums and maximums. The green band on each gauge marks the
   recommended range for the current firebox state.
 - **Raise steam.** Heat from the firebox turns the boiler's water into steam,
   and steam drives the train 10 metres per unit of coal burnt cleanly. The
   boiler is always full, so only the fire and coal bed need tending.
 - **Keep the balance.** Coal burns at 1 per second at an even fire, so keep
-  shovelling coal as the fire burns and hold the damper at its recommended
-  draft.
-- **Earn fare.** Every metre travelled earns fare (0.25 per metre to begin
-  with). Fare is spent on upgrades; it is never a score that ends the run.
-- **Buy upgrades forever.** Costs rise each level, effects compound, and the
-  list never runs out. Upgrades can be clicked or bought with `1`–`5`.
-- **Build an engine that runs itself.** The Mechanical Stoker shovels coal
-  automatically into a lit fire and never overfeeds it, so an upgraded engine
-  keeps travelling even while you watch.
+  shovelling coal as the fire burns.
+- **Earn fare.** Every metre travelled earns fare (0.25 per metre).
 - **Share a train.** Online, the depot lobby browser lets you create a public
   or private game. Public games are listed in the depot and can be joined by
   any user; private games stay unlisted and are joined by their code. Everyone
-  in a lobby shares one firebox, fare and upgrades; the crew board ranks each
-  engineer's shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a
-  local solo run.
-
-| #   | Upgrade           | Effect                               | Base cost |
-| --- | ----------------- | ------------------------------------ | --------- |
-| 1   | Bigger Shovel     | +25% coal per shovel                 | 25 fare   |
-| 2   | Hotter Fire       | +20% coal burnt per second (faster)  | 40 fare   |
-| 3   | Greased Wheels    | +30% distance per steam              | 60 fare   |
-| 4   | Mechanical Stoker | +25% automatic shovelling per second | 100 fare  |
-| 5   | Fare Conductor    | +30% fare per metre travelled        | 140 fare  |
-
-All five upgrades repeat without limit. Costs grow geometrically while the line
-goes on forever; large values are shown with `K`, `M`, `B`, `T`, and so on.
+  in a lobby shares one firebox and fare; the crew board ranks each engineer's
+  shovels. With `CLEVELAND_STEAMER_OFFLINE=1` the game plays as a local solo
+  run.
 
 ## Controls
 
-| Input                           | Action                                                                                |
-| ------------------------------- | ------------------------------------------------------------------------------------- |
-| Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire                             |
-| `Space` (tap or hold)           | Shovel coal; holding repeats automatically                                            |
-| Click `ADD AIR` or `A`          | Open the damper by 25% to increase airflow to the firebox                             |
-| Click `VENT AIR` or `S`         | Close the damper by 25% to reduce airflow                                             |
-| Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it                                           |
-| Click an upgrade                | Buy one level if you have enough fare                                                 |
-| `1` / `2` / `3` / `4` / `5`     | Buy Bigger Shovel / Hotter Fire / Greased Wheels / Mechanical Stoker / Fare Conductor |
-| Click a field and type          | Enter a lobby name or join code in the depot browser                                  |
-| Click `PUBLIC` / `PRIVATE`      | List a new game in the depot or keep it unlisted                                      |
-| `Enter`                         | Create or join from the focused lobby field                                           |
-| Click `LEAVE LOBBY`             | Return to the lobby browser                                                           |
-| `Esc`                           | Quit (local progress is saved)                                                        |
+| Input                           | Action                                                    |
+| ------------------------------- | --------------------------------------------------------- |
+| Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire |
+| `Space` (tap or hold)           | Shovel coal; holding repeats automatically                |
+| Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it               |
+| Click a field and type          | Enter a lobby name or join code in the depot browser      |
+| Click `PUBLIC` / `PRIVATE`      | List a new game in the depot or keep it unlisted          |
+| `Enter`                         | Create or join from the focused lobby field               |
+| Click `LEAVE LOBBY`             | Return to the lobby browser                               |
+| `Esc`                           | Quit (local progress is saved)                            |
 
 ## Play
 
@@ -154,24 +125,23 @@ cargo build --release -p cleveland-steamer
 ## Lobbies and SpacetimeDB
 
 Online play is server-authoritative and organised into lobbies. Each lobby is
-one shared train: the SpacetimeDB module owns the coal, fare, distance and
-upgrade levels, while each member row records a player's lobby and personal
-shovel count. When creating a game in the **depot** browser you choose whether
-it is **public** or **private**. Public games are listed for every user to
-browse and click to join; private games are unlisted and only accessible by
-typing their five-character code.
+one shared train: the SpacetimeDB module owns the coal, heat, fare and distance,
+while each member row records a player's lobby and personal shovel count. When
+creating a game in the **depot** browser you choose whether it is **public** or
+**private**. Public games are listed for every user to browse and click to
+join; private games are unlisted and only accessible by typing their
+five-character code.
 
 The server keeps the raw `lobby` and `member` tables private and exposes
 caller-filtered `lobby_view` and `member_view` views. Public lobbies and their
 crews are visible to everyone; a private lobby and its crew are visible only
-to its members. Clicking the furnace or buying an upgrade applies immediately
-locally for responsiveness and sends the intent to the server with the `shovel`
-or `buy_upgrade` reducer. The server validates the action, advances the lobby
-by the wall-clock time since its last update, and broadcasts the new snapshot;
-the client replaces its local run with that snapshot. While in a lobby the
-client also calls `tick_lobby` once a second so the fire keeps burning and the
-automatic stoker keeps working. Leaving a lobby deletes the membership (and the
-lobby itself if nobody else is aboard).
+to its members. Clicking the furnace applies immediately locally for
+responsiveness and sends the intent to the server with the `shovel` reducer.
+The server validates the action, advances the lobby by the wall-clock time since
+its last update, and broadcasts the new snapshot; the client replaces its local
+run with that snapshot. While in a lobby the client also calls `tick_lobby` once
+a second so the fire keeps burning. Leaving a lobby deletes the membership (and
+the lobby itself if nobody else is aboard).
 
 The SpacetimeDB access token is saved in the local save file, so the next launch
 reconnects as the same engineer and re-enters their lobby if it still exists.
@@ -209,8 +179,8 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the latest run (`coal`, `fire_heat`, `air`, `distance`, `fare`, `shovels`, and
-upgrade levels). In a lobby the server is the source of
+the latest run (`coal`, `fire_heat`, `distance`, `fare`, and `shovels`). In a
+lobby the server is the source of
 truth; the saved run keeps offline solo play working and caches the last
 snapshot seen.
 

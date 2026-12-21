@@ -16,14 +16,8 @@ pub struct Lobby {
     pub distance: f64,
     pub coal: f64,
     pub fire_heat: f64,
-    pub air: f64,
     pub fare: f64,
     pub shovels: u64,
-    pub shovel_level: u32,
-    pub fire_level: u32,
-    pub wheel_level: u32,
-    pub stoker_level: u32,
-    pub conductor_level: u32,
 }
 
 impl __sdk::InModule for Lobby {
@@ -43,14 +37,8 @@ pub struct LobbyCols {
     pub distance: __sdk::__query_builder::Col<Lobby, f64>,
     pub coal: __sdk::__query_builder::Col<Lobby, f64>,
     pub fire_heat: __sdk::__query_builder::Col<Lobby, f64>,
-    pub air: __sdk::__query_builder::Col<Lobby, f64>,
     pub fare: __sdk::__query_builder::Col<Lobby, f64>,
     pub shovels: __sdk::__query_builder::Col<Lobby, u64>,
-    pub shovel_level: __sdk::__query_builder::Col<Lobby, u32>,
-    pub fire_level: __sdk::__query_builder::Col<Lobby, u32>,
-    pub wheel_level: __sdk::__query_builder::Col<Lobby, u32>,
-    pub stoker_level: __sdk::__query_builder::Col<Lobby, u32>,
-    pub conductor_level: __sdk::__query_builder::Col<Lobby, u32>,
 }
 
 impl __sdk::__query_builder::HasCols for Lobby {
@@ -66,14 +54,8 @@ impl __sdk::__query_builder::HasCols for Lobby {
             distance: __sdk::__query_builder::Col::new(table_name, "distance"),
             coal: __sdk::__query_builder::Col::new(table_name, "coal"),
             fire_heat: __sdk::__query_builder::Col::new(table_name, "fire_heat"),
-            air: __sdk::__query_builder::Col::new(table_name, "air"),
             fare: __sdk::__query_builder::Col::new(table_name, "fare"),
             shovels: __sdk::__query_builder::Col::new(table_name, "shovels"),
-            shovel_level: __sdk::__query_builder::Col::new(table_name, "shovel_level"),
-            fire_level: __sdk::__query_builder::Col::new(table_name, "fire_level"),
-            wheel_level: __sdk::__query_builder::Col::new(table_name, "wheel_level"),
-            stoker_level: __sdk::__query_builder::Col::new(table_name, "stoker_level"),
-            conductor_level: __sdk::__query_builder::Col::new(table_name, "conductor_level"),
         }
     }
 }

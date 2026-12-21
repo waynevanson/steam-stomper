@@ -181,7 +181,7 @@ mod tests {
             token: Some("token".to_string()),
             game: GameState {
                 distance: 12_345.5,
-                shovel_level: 4,
+                shovels: 4,
                 ..Default::default()
             },
             ..Default::default()
@@ -192,7 +192,7 @@ mod tests {
         assert_eq!(parsed.callsign, "ADA");
         assert_eq!(parsed.token.as_deref(), Some("token"));
         assert_eq!(parsed.game.distance, 12_345.5);
-        assert_eq!(parsed.game.shovel_level, 4);
+        assert_eq!(parsed.game.shovels, 4);
     }
 
     #[test]

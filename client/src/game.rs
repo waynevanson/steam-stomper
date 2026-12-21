@@ -1,8 +1,8 @@
 //! Client-side view of the shared simulation rules and number formatting.
 
 pub use cleveland_steamer_sim::{
-    FireStatus, GameState, UpgradeKind, AIRFLOW_CAPACITY, ALL_UPGRADES, EVEN_FIRE_HEAT,
-    FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, KINDLE_COAL_MAX,
+    FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
+    FIREBOX_OVERFEED, KINDLE_COAL_MAX,
 };
 
 use crate::module_bindings::Lobby;
@@ -12,15 +12,9 @@ pub fn game_from_lobby(row: &Lobby) -> GameState {
     let mut game = GameState {
         coal: row.coal,
         fire_heat: row.fire_heat,
-        air: row.air,
         distance: row.distance,
         fare: row.fare,
         shovels: row.shovels,
-        shovel_level: row.shovel_level,
-        fire_level: row.fire_level,
-        wheel_level: row.wheel_level,
-        stoker_level: row.stoker_level,
-        conductor_level: row.conductor_level,
     };
     game.sanitize();
     game

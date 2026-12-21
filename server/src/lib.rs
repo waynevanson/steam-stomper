@@ -1,11 +1,11 @@
 //! Cleveland Steamer's SpacetimeDB module.
 //!
 //! A lobby is a shared train. The server owns the simulation: clients send
-//! intents (shovel, damper, kindle, buy upgrade) and receive lobby
-//! snapshots. Every reducer advances its lobby using wall-clock time since
-//! `updated_at`, so the train keeps running without a scheduled ticker.
+//! intents (shovel, kindle) and receive lobby snapshots. Every reducer advances
+//! its lobby using wall-clock time since `updated_at`, so the train keeps
+//! running without a scheduled ticker.
 
-use cleveland_steamer_sim::{GameState, UpgradeKind};
+use cleveland_steamer_sim::GameState;
 use spacetimedb::{reducer, table, view, Identity, ReducerContext, Table, Timestamp, ViewContext};
 
 const MAX_CALLSIGN_CHARS: usize = 16;
@@ -36,14 +36,8 @@ pub struct Lobby {
     pub distance: f64,
     pub coal: f64,
     pub fire_heat: f64,
-    pub air: f64,
     pub fare: f64,
     pub shovels: u64,
-    pub shovel_level: u32,
-    pub fire_level: u32,
-    pub wheel_level: u32,
-    pub stoker_level: u32,
-    pub conductor_level: u32,
 }
 
 /// One player's current lobby membership and personal contribution.
@@ -134,14 +128,8 @@ pub fn create_lobby(
         distance: game.distance,
         coal: game.coal,
         fire_heat: game.fire_heat,
-        air: game.air,
         fare: game.fare,
         shovels: game.shovels,
-        shovel_level: game.shovel_level,
-        fire_level: game.fire_level,
-        wheel_level: game.wheel_level,
-        stoker_level: game.stoker_level,
-        conductor_level: game.conductor_level,
     });
     upsert_member(ctx, code, callsign, now);
     Ok(())
@@ -195,42 +183,6 @@ pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
 }
 
 #[reducer]
-pub fn add_air(ctx: &ReducerContext) -> Result<(), String> {
-    let members = ctx.db.member_record();
-    let Some(member) = members.identity().find(ctx.sender()) else {
-        return Err("Join a lobby before working the damper".to_string());
-    };
-    let lobbies = ctx.db.lobby_record();
-    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
-        return Err("This lobby no longer exists".to_string());
-    };
-
-    let mut game = advance_lobby(ctx, &mut lobby);
-    game.add_air().map_err(|message| message.to_string())?;
-    write_game(&mut lobby, &game);
-    lobbies.code().update(lobby);
-    Ok(())
-}
-
-#[reducer]
-pub fn vent_air(ctx: &ReducerContext) -> Result<(), String> {
-    let members = ctx.db.member_record();
-    let Some(member) = members.identity().find(ctx.sender()) else {
-        return Err("Join a lobby before venting the damper".to_string());
-    };
-    let lobbies = ctx.db.lobby_record();
-    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
-        return Err("This lobby no longer exists".to_string());
-    };
-
-    let mut game = advance_lobby(ctx, &mut lobby);
-    game.vent_air().map_err(|message| message.to_string())?;
-    write_game(&mut lobby, &game);
-    lobbies.code().update(lobby);
-    Ok(())
-}
-
-#[reducer]
 pub fn kindle(ctx: &ReducerContext) -> Result<(), String> {
     let members = ctx.db.member_record();
     let Some(member) = members.identity().find(ctx.sender()) else {
@@ -243,26 +195,6 @@ pub fn kindle(ctx: &ReducerContext) -> Result<(), String> {
 
     let mut game = advance_lobby(ctx, &mut lobby);
     game.kindle().map_err(|message| message.to_string())?;
-    write_game(&mut lobby, &game);
-    lobbies.code().update(lobby);
-    Ok(())
-}
-
-#[reducer]
-pub fn buy_upgrade(ctx: &ReducerContext, upgrade: u8) -> Result<(), String> {
-    let kind = UpgradeKind::from_index(upgrade).ok_or_else(|| "Unknown upgrade".to_string())?;
-    let Some(member) = ctx.db.member_record().identity().find(ctx.sender()) else {
-        return Err("Join a lobby first".to_string());
-    };
-    let lobbies = ctx.db.lobby_record();
-    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
-        return Err("This lobby no longer exists".to_string());
-    };
-
-    let mut game = advance_lobby(ctx, &mut lobby);
-    if !game.buy_upgrade(kind) {
-        return Err(format!("Not enough fare for {}", kind.name()));
-    }
     write_game(&mut lobby, &game);
     lobbies.code().update(lobby);
     Ok(())
@@ -301,15 +233,9 @@ fn read_game(lobby: &Lobby) -> GameState {
     let mut game = GameState {
         coal: lobby.coal,
         fire_heat: lobby.fire_heat,
-        air: lobby.air,
         distance: lobby.distance,
         fare: lobby.fare,
         shovels: lobby.shovels,
-        shovel_level: lobby.shovel_level,
-        fire_level: lobby.fire_level,
-        wheel_level: lobby.wheel_level,
-        stoker_level: lobby.stoker_level,
-        conductor_level: lobby.conductor_level,
     };
     game.sanitize();
     game
@@ -318,15 +244,9 @@ fn read_game(lobby: &Lobby) -> GameState {
 fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.coal = game.coal;
     lobby.fire_heat = game.fire_heat;
-    lobby.air = game.air;
     lobby.distance = game.distance;
     lobby.fare = game.fare;
     lobby.shovels = game.shovels;
-    lobby.shovel_level = game.shovel_level;
-    lobby.fire_level = game.fire_level;
-    lobby.wheel_level = game.wheel_level;
-    lobby.stoker_level = game.stoker_level;
-    lobby.conductor_level = game.conductor_level;
 }
 
 fn upsert_member(ctx: &ReducerContext, code: String, callsign: String, now: Timestamp) {

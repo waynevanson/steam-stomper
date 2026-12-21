@@ -6,8 +6,6 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
-pub mod add_air_reducer;
-pub mod buy_upgrade_reducer;
 pub mod create_lobby_reducer;
 pub mod join_lobby_reducer;
 pub mod kindle_reducer;
@@ -18,10 +16,7 @@ pub mod member_type;
 pub mod member_view_table;
 pub mod shovel_reducer;
 pub mod tick_lobby_reducer;
-pub mod vent_air_reducer;
 
-pub use add_air_reducer::add_air;
-pub use buy_upgrade_reducer::buy_upgrade;
 pub use create_lobby_reducer::create_lobby;
 pub use join_lobby_reducer::join_lobby;
 pub use kindle_reducer::kindle;
@@ -32,7 +27,6 @@ pub use member_type::Member;
 pub use member_view_table::*;
 pub use shovel_reducer::shovel;
 pub use tick_lobby_reducer::tick_lobby;
-pub use vent_air_reducer::vent_air;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -42,10 +36,6 @@ pub use vent_air_reducer::vent_air;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
-    AddAir,
-    BuyUpgrade {
-        upgrade: u8,
-    },
     CreateLobby {
         name: String,
         callsign: String,
@@ -59,7 +49,6 @@ pub enum Reducer {
     LeaveLobby,
     Shovel,
     TickLobby,
-    VentAir,
 }
 
 impl __sdk::InModule for Reducer {
@@ -69,27 +58,18 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
-            Reducer::AddAir => "add_air",
-            Reducer::BuyUpgrade { .. } => "buy_upgrade",
             Reducer::CreateLobby { .. } => "create_lobby",
             Reducer::JoinLobby { .. } => "join_lobby",
             Reducer::Kindle => "kindle",
             Reducer::LeaveLobby => "leave_lobby",
             Reducer::Shovel => "shovel",
             Reducer::TickLobby => "tick_lobby",
-            Reducer::VentAir => "vent_air",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
-            Reducer::AddAir => __sats::bsatn::to_vec(&add_air_reducer::AddAirArgs {}),
-            Reducer::BuyUpgrade { upgrade } => {
-                __sats::bsatn::to_vec(&buy_upgrade_reducer::BuyUpgradeArgs {
-                    upgrade: upgrade.clone(),
-                })
-            }
             Reducer::CreateLobby {
                 name,
                 callsign,
@@ -109,7 +89,6 @@ impl __sdk::Reducer for Reducer {
             Reducer::LeaveLobby => __sats::bsatn::to_vec(&leave_lobby_reducer::LeaveLobbyArgs {}),
             Reducer::Shovel => __sats::bsatn::to_vec(&shovel_reducer::ShovelArgs {}),
             Reducer::TickLobby => __sats::bsatn::to_vec(&tick_lobby_reducer::TickLobbyArgs {}),
-            Reducer::VentAir => __sats::bsatn::to_vec(&vent_air_reducer::VentAirArgs {}),
             _ => unreachable!(),
         }
     }

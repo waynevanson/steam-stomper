@@ -5,8 +5,6 @@
 
 use bevy::prelude::*;
 
-use crate::game::UpgradeKind;
-
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum HudText {
     Distance,
@@ -15,10 +13,7 @@ pub(super) enum HudText {
     Burn,
     Station,
     PerShovel,
-    AutoStoker,
     ShovelHint,
-    AirDetail,
-    VentDetail,
     KindleDetail,
     Feedback,
     GaugeValue(GaugeKind),
@@ -28,14 +23,11 @@ pub(super) enum HudText {
     LeaderName(usize),
     LeaderDistance(usize),
     LeaderSelf,
-    UpgradeLevel(UpgradeKind),
-    UpgradeCost(UpgradeKind),
     Toast,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeKind {
-    Air,
     Coal,
     Heat,
 }
@@ -99,8 +91,6 @@ pub(crate) struct FurnaceButton;
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum ActionButton {
-    Air,
-    Vent,
     Kindle,
 }
 
@@ -119,9 +109,6 @@ pub(super) struct CoalToss {
     pub(super) arc: f32,
     pub(super) spin: f32,
 }
-
-#[derive(Component)]
-pub(super) struct UpgradeButton(pub(super) UpgradeKind);
 
 #[derive(Component)]
 pub(super) struct NetStatusDot;

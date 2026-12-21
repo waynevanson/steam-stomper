@@ -149,14 +149,8 @@ mod tests {
             distance,
             coal: 0.0,
             fire_heat: 0.0,
-            air: 50.0,
             fare: 0.0,
             shovels: 0,
-            shovel_level: 0,
-            fire_level: 0,
-            wheel_level: 0,
-            stoker_level: 0,
-            conductor_level: 0,
         }
     }
 

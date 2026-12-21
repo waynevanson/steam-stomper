@@ -72,7 +72,6 @@ impl CaptureScenario {
                 distance: 420.0,
                 fare: 64.0,
                 shovels: 12,
-                ..default()
             },
             Self::Building => GameState {
                 coal: 3.4,
@@ -80,7 +79,6 @@ impl CaptureScenario {
                 distance: 860.0,
                 fare: 130.0,
                 shovels: 26,
-                ..default()
             },
             Self::Even => GameState {
                 coal: 4.4,
@@ -88,20 +86,13 @@ impl CaptureScenario {
                 distance: 1234.0,
                 fare: 90.0,
                 shovels: 48,
-                wheel_level: 1,
-                ..default()
             },
             Self::Choked => GameState {
                 coal: 8.5,
                 fire_heat: 0.8,
-                air: 75.0,
                 distance: 2140.0,
                 fare: 320.0,
                 shovels: 71,
-                shovel_level: 1,
-                fire_level: 1,
-                wheel_level: 1,
-                ..default()
             },
         }
     }

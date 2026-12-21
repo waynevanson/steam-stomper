@@ -28,6 +28,8 @@ const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
 const LIFT: f32 = 3.0;
 const ACCELERATION_RATE: f32 = 6.0;
+/// Fixed draft driving turbulence and lift in the firebox.
+const FIREBOX_DRAFT: f32 = 0.5;
 
 /// Interior simulation cells across the firebox.
 pub const GRID_COLS: usize = 96;
@@ -50,8 +52,6 @@ pub struct FireInput {
     pub heat: f32,
     /// How much of the coal bed is filled, in `0.0..=1.0`.
     pub bed: f32,
-    /// Normalised damper opening in `0.0..=1.0`.
-    pub draft: f32,
     /// Normalised overfeed choke in `0.0..=1.0`.
     pub choke: f32,
 }
@@ -59,10 +59,6 @@ pub struct FireInput {
 impl FireInput {
     fn heat(&self) -> f32 {
         self.heat.clamp(0.0, 1.0)
-    }
-
-    fn draft(&self) -> f32 {
-        self.draft.clamp(0.0, 1.0)
     }
 
     fn choke(&self) -> f32 {
@@ -385,7 +381,7 @@ impl FireFluid {
         let n = self.num_y;
         let h = self.h;
         let heat = input.heat();
-        let draft = input.draft();
+        let draft = FIREBOX_DRAFT;
         let choke = input.choke();
 
         let swirl_damping = SWIRL_DAMPING_RATE * dt;
@@ -626,7 +622,6 @@ mod tests {
             burning: true,
             heat: 0.98,
             bed: 0.9,
-            draft: 0.5,
             choke: 0.0,
         }
     }
@@ -700,7 +695,6 @@ mod tests {
             burning: true,
             heat: 0.3,
             bed: 0.32,
-            draft: 0.5,
             choke: 0.0,
         };
         for _ in 0..90 {

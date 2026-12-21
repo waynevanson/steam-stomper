@@ -5,8 +5,6 @@ use bevy::prelude::*;
 use bevy::text::LetterSpacing;
 use bevy::window::SystemCursorIcon;
 
-use crate::game::UpgradeKind;
-
 use super::components::HudText;
 use super::resources::Fonts;
 
@@ -20,9 +18,7 @@ pub(super) const FOOTER_DIM: Color = Color::srgb(0.792, 0.741, 0.620);
 // Parchment panels and cards.
 pub(super) const PANEL: Color = Color::srgb(0.929, 0.882, 0.761);
 pub(super) const PANEL_LIGHT: Color = Color::srgb(0.961, 0.925, 0.835);
-pub(super) const PANEL_HOVER: Color = Color::srgb(0.984, 0.957, 0.886);
 pub(super) const PANEL_DIM: Color = Color::srgb(0.878, 0.827, 0.706);
-pub(super) const PANEL_PRESSED: Color = Color::srgb(0.910, 0.863, 0.753);
 pub(super) const CARD_BORDER: Color = Color::srgb(0.482, 0.357, 0.169);
 pub(super) const CARD_INNER: Color = Color::srgb(0.706, 0.604, 0.404);
 pub(super) const PAPER_EDGE: Color = Color::srgb(0.784, 0.710, 0.549);
@@ -54,9 +50,6 @@ pub(super) const TRAIN_RED: Color = Color::srgb(0.494, 0.145, 0.098);
 pub(super) const TRAIN_METAL: Color = Color::srgb(0.718, 0.573, 0.294);
 pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 
-pub(super) const AIR_BUTTON: Color = Color::srgb(0.204, 0.310, 0.322);
-pub(super) const AIR_BUTTON_HOVER: Color = Color::srgb(0.247, 0.376, 0.388);
-pub(super) const AIR_BUTTON_PRESSED: Color = Color::srgb(0.161, 0.243, 0.251);
 pub(super) const KINDLE_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
 pub(super) const KINDLE_BUTTON_HOVER: Color = Color::srgb(0.541, 0.184, 0.122);
 pub(super) const KINDLE_BUTTON_PRESSED: Color = Color::srgb(0.349, 0.110, 0.075);
@@ -68,7 +61,6 @@ pub(super) const GAUGE_RECOMMENDED: Color = Color::srgb(0.345, 0.678, 0.427);
 pub(super) const GAUGE_NEEDLE: Color = Color::srgb(0.976, 0.945, 0.866);
 pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
 pub(super) const GAUGE_COAL: Color = Color::srgb(0.922, 0.561, 0.200);
-pub(super) const GAUGE_AIR: Color = Color::srgb(0.659, 0.808, 0.769);
 pub(super) const GAUGE_HEAT: Color = Color::srgb(0.890, 0.369, 0.192);
 
 pub(super) const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
@@ -170,14 +162,4 @@ pub(super) fn heading_label(value: &str, fonts: &Fonts, color: Color, size: f32)
         TextColor(color),
         LetterSpacing::Px((size * 0.07).clamp(0.4, 1.1)),
     )
-}
-
-pub(super) fn upgrade_color(kind: UpgradeKind) -> Color {
-    match kind {
-        UpgradeKind::Shovel => Color::srgb(0.530, 0.170, 0.110),
-        UpgradeKind::Fire => Color::srgb(0.550, 0.350, 0.080),
-        UpgradeKind::Wheels => Color::srgb(0.165, 0.353, 0.227),
-        UpgradeKind::Stoker => Color::srgb(0.155, 0.280, 0.390),
-        UpgradeKind::Conductor => Color::srgb(0.340, 0.170, 0.350),
-    }
 }

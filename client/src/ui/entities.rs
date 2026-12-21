@@ -6,14 +6,13 @@ use bevy::text::LetterSpacing;
 use bevy::ui::Display;
 use bevy::ui_widgets::{ActivateOnPress, Button};
 
-use crate::game::ALL_UPGRADES;
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
     ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind,
     GaugePart, GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow,
     LobbyText, LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer,
-    TrainRoot, UpgradeButton, Wheel,
+    TrainRoot, Wheel,
 };
 use super::resources::{FireSimulation, Fonts};
 use super::style::*;
@@ -134,7 +133,6 @@ pub(super) fn setup(
                 .with_children(|main| {
                     spawn_left_column(main, &fonts);
                     spawn_center_column(main, &fonts, &fire_texture);
-                    spawn_upgrades_column(main, &fonts);
                 });
                 spawn_footer(page, &fonts);
             });
@@ -782,23 +780,6 @@ fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                                     HudText::PerShovel,
                                 ));
                             });
-                        stats
-                            .spawn(Node {
-                                width: percent(100.0),
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                ..default()
-                            })
-                            .with_children(|row| {
-                                row.spawn(heading_label("AUTO STOKER", fonts, MUTED, 11.5));
-                                row.spawn(hud_text(
-                                    "+0.00/s",
-                                    &fonts.bold,
-                                    15.0,
-                                    GREEN,
-                                    HudText::AutoStoker,
-                                ));
-                            });
                     });
 
                     spawn_ornament_rule(card, CARD_INNER);
@@ -1105,15 +1086,6 @@ fn spawn_center_column(
                     spawn_gauge(
                         gauges,
                         fonts,
-                        GaugeKind::Air,
-                        "AIRFLOW",
-                        "50/100",
-                        HudText::GaugeValue(GaugeKind::Air),
-                        GAUGE_AIR,
-                    );
-                    spawn_gauge(
-                        gauges,
-                        fonts,
                         GaugeKind::Heat,
                         "HEAT",
                         "0.00/1.00",
@@ -1138,25 +1110,27 @@ fn spawn_center_column(
                         HudText::KindleDetail,
                         KINDLE_BUTTON,
                     );
-                    spawn_action_button(
-                        buttons,
-                        fonts,
-                        ActionButton::Air,
-                        "ADD AIR  ·  A",
-                        "50/100  ·  rec 25-50",
-                        HudText::AirDetail,
-                        AIR_BUTTON,
-                    );
-                    spawn_action_button(
-                        buttons,
-                        fonts,
-                        ActionButton::Vent,
-                        "VENT AIR  ·  S",
-                        "Close the damper",
-                        HudText::VentDetail,
-                        AIR_BUTTON,
-                    );
                 });
+            });
+
+            card.spawn(Node {
+                width: percent(100.0),
+                min_height: px(20.0),
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn((
+                    Text::new("Keep the fire even. The line has no end."),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(15.0),
+                        ..default()
+                    },
+                    TextColor(MUTED),
+                    HudText::Toast,
+                ));
             });
         });
 }
@@ -1569,202 +1543,6 @@ fn spawn_gauge(
         });
 }
 
-fn spawn_upgrades_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    parent
-        .spawn((
-            Node {
-                width: px(446.0),
-                flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(8.0)),
-                row_gap: px(5.0),
-                border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(4.0)),
-                ..default()
-            },
-            paper_style(),
-        ))
-        .with_children(|card| {
-            card.spawn(Node {
-                width: percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(heading_label("UPGRADES", fonts, EMBER, 15.5));
-                row.spawn((
-                    Text::new("Spend fare - never stop"),
-                    TextFont {
-                        font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.5),
-                        ..default()
-                    },
-                    TextColor(MUTED),
-                ));
-            });
-
-            spawn_ornament_rule(card, CARD_INNER);
-
-            card.spawn(Node {
-                width: percent(100.0),
-                flex_direction: FlexDirection::Column,
-                flex_grow: 1.0,
-                row_gap: px(4.0),
-                ..default()
-            })
-            .with_children(|list| {
-                const ROMAN: [&str; 5] = ["I", "II", "III", "IV", "V"];
-                for (index, kind) in ALL_UPGRADES.into_iter().enumerate() {
-                    list.spawn((
-                        Button,
-                        ActivateOnPress,
-                        Hovered::default(),
-                        POINTER_CURSOR,
-                        UpgradeButton(kind),
-                        Node {
-                            width: percent(100.0),
-                            height: px(72.0),
-                            flex_direction: FlexDirection::Row,
-                            align_items: AlignItems::Center,
-                            column_gap: px(6.0),
-                            padding: UiRect {
-                                left: px(6.0),
-                                right: px(7.0),
-                                top: px(3.0),
-                                bottom: px(3.0),
-                            },
-                            border: UiRect::all(px(2.0)),
-                            border_radius: BorderRadius::all(px(2.0)),
-                            ..default()
-                        },
-                        BackgroundColor(PANEL_LIGHT),
-                        BorderColor::all(CARD_INNER),
-                        BoxShadow::new(
-                            Color::srgba(0.02, 0.015, 0.01, 0.28),
-                            px(0.0),
-                            px(1.0),
-                            px(0.0),
-                            px(3.0),
-                        ),
-                        UiTransform::default(),
-                    ))
-                    .with_children(|button| {
-                        // Wax-seal medallion carrying the upgrade's Roman numeral.
-                        button
-                            .spawn((
-                                Node {
-                                    width: px(32.0),
-                                    height: px(32.0),
-                                    justify_content: JustifyContent::Center,
-                                    align_items: AlignItems::Center,
-                                    border: UiRect::all(px(1.0)),
-                                    border_radius: BorderRadius::MAX,
-                                    flex_shrink: 0.0,
-                                    ..default()
-                                },
-                                BackgroundColor(upgrade_color(kind)),
-                                BorderColor::all(INK_DARK),
-                            ))
-                            .with_children(|seal| {
-                                seal.spawn((
-                                    Text::new(ROMAN[index]),
-                                    TextFont {
-                                        font: fonts.bold.clone().into(),
-                                        font_size: FontSize::Px(16.5),
-                                        ..default()
-                                    },
-                                    TextColor(PANEL_LIGHT),
-                                ));
-                            });
-
-                        button
-                            .spawn(Node {
-                                flex_grow: 1.0,
-                                flex_direction: FlexDirection::Column,
-                                row_gap: px(1.0),
-                                ..default()
-                            })
-                            .with_children(|col| {
-                                col.spawn(Node {
-                                    align_items: AlignItems::Center,
-                                    column_gap: px(7.0),
-                                    ..default()
-                                })
-                                .with_children(|row| {
-                                    row.spawn((
-                                        Text::new(kind.name()),
-                                        TextFont {
-                                            font: fonts.heading.clone().into(),
-                                            font_size: FontSize::Px(17.5),
-                                            weight: FontWeight::BOLD,
-                                            ..default()
-                                        },
-                                        TextColor(INK),
-                                        LetterSpacing::Px(0.2),
-                                    ));
-                                    row.spawn(hud_text(
-                                        "LV 0",
-                                        &fonts.bold,
-                                        15.0,
-                                        GOLD,
-                                        HudText::UpgradeLevel(kind),
-                                    ));
-                                });
-                                col.spawn((
-                                    Text::new(kind.blurb()),
-                                    TextFont {
-                                        font: fonts.italic.clone().into(),
-                                        font_size: FontSize::Px(15.5),
-                                        ..default()
-                                    },
-                                    TextColor(MUTED),
-                                ));
-                            });
-
-                        button
-                            .spawn(Node {
-                                flex_direction: FlexDirection::Column,
-                                align_items: AlignItems::End,
-                                row_gap: px(1.0),
-                                ..default()
-                            })
-                            .with_children(|col| {
-                                col.spawn(hud_text(
-                                    "25 FARE",
-                                    &fonts.bold,
-                                    18.0,
-                                    GREEN,
-                                    HudText::UpgradeCost(kind),
-                                ));
-                                col.spawn((
-                                    Text::new(format!("BUY - {}", index + 1)),
-                                    TextFont {
-                                        font: fonts.heading.clone().into(),
-                                        font_size: FontSize::Px(13.0),
-                                        weight: FontWeight::SEMIBOLD,
-                                        ..default()
-                                    },
-                                    TextColor(DIM),
-                                    LetterSpacing::Px(0.5),
-                                ));
-                            });
-                    });
-                }
-            });
-
-            card.spawn((
-                Text::new("Every upgrade repeats forever. The line has no end."),
-                TextFont {
-                    font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(15.5),
-                    ..default()
-                },
-                TextColor(MUTED),
-                HudText::Toast,
-            ));
-        });
-}
-
 fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn(Node {
         width: percent(100.0),
@@ -1780,9 +1558,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     })
     .with_children(|row| {
         row.spawn((
-            Text::new(
-                "SPACE shovel   ·   K kindling   ·   A/S air   ·   1–5 upgrade   ·   ESC quit",
-            ),
+            Text::new("SPACE shovel   ·   K kindling   ·   ESC quit"),
             TextFont {
                 font: fonts.heading.clone().into(),
                 font_size: FontSize::Px(13.5),

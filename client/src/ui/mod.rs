@@ -4,8 +4,8 @@
 //! striped walls, aged parchment cards with brass double rules, engraved
 //! small-cap headings, and tall nineteenth-century serif figures. An animated
 //! lithograph strip of track and train runs across the top, engine gauges sit
-//! on the left, the firebox furnace in the middle, repeatable upgrades on the
-//! right, and the SpacetimeDB rail board underneath the gauges.
+//! on the left, the firebox furnace in the middle, and the SpacetimeDB rail
+//! board underneath the gauges.
 //!
 //! The module is split by ECS role: [`components`] holds UI components,
 //! [`resources`] holds UI resources, [`entities`] spawns the UI hierarchy, and
@@ -48,7 +48,6 @@ pub fn add_ui(app: &mut App) {
                 systems::animate_furnace,
                 systems::update_furnace_button,
                 systems::update_action_buttons,
-                systems::update_upgrade_buttons,
                 systems::show_feedback,
                 systems::update_lobby_ui,
                 systems::update_hud,

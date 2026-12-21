@@ -1,10 +1,8 @@
 //! Helpers for invoking lobby reducers and reporting reducer errors.
 
-use crate::game::UpgradeKind;
 use crate::module_bindings::{
-    add_air as AddAirReducer, buy_upgrade as BuyUpgradeReducer, create_lobby as CreateLobbyReducer,
-    join_lobby as JoinLobbyReducer, kindle as KindleReducer, leave_lobby as LeaveLobbyReducer,
-    shovel as ShovelReducer, tick_lobby as TickLobbyReducer, vent_air as VentAirReducer,
+    create_lobby as CreateLobbyReducer, join_lobby as JoinLobbyReducer, kindle as KindleReducer,
+    leave_lobby as LeaveLobbyReducer, shovel as ShovelReducer, tick_lobby as TickLobbyReducer,
 };
 
 use super::resources::ReducerFeedback;
@@ -62,26 +60,6 @@ pub fn shovel(conn: &StdbConn, feedback: &ReducerFeedback) {
     }
 }
 
-pub fn add_air(conn: &StdbConn, feedback: &ReducerFeedback) {
-    let out = feedback.clone();
-    if let Err(err) = conn
-        .reducers()
-        .add_air_then(move |_, result| report(&out, result))
-    {
-        feedback.push_error(format!("add_air: {err}"));
-    }
-}
-
-pub fn vent_air(conn: &StdbConn, feedback: &ReducerFeedback) {
-    let out = feedback.clone();
-    if let Err(err) = conn
-        .reducers()
-        .vent_air_then(move |_, result| report(&out, result))
-    {
-        feedback.push_error(format!("vent_air: {err}"));
-    }
-}
-
 pub fn kindle(conn: &StdbConn, feedback: &ReducerFeedback) {
     let out = feedback.clone();
     if let Err(err) = conn
@@ -89,16 +67,6 @@ pub fn kindle(conn: &StdbConn, feedback: &ReducerFeedback) {
         .kindle_then(move |_, result| report(&out, result))
     {
         feedback.push_error(format!("kindle: {err}"));
-    }
-}
-
-pub fn buy_upgrade(conn: &StdbConn, feedback: &ReducerFeedback, kind: UpgradeKind) {
-    let out = feedback.clone();
-    if let Err(err) = conn
-        .reducers()
-        .buy_upgrade_then(kind.index(), move |_, result| report(&out, result))
-    {
-        feedback.push_error(format!("buy_upgrade: {err}"));
     }
 }
 
