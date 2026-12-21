@@ -46,6 +46,44 @@ pub const TEXTURE_BYTES: usize = (TEXTURE_WIDTH * TEXTURE_HEIGHT * 4) as usize;
 
 const SIM_HEIGHT: f32 = 1.0;
 
+/// Live-adjustable parameters driving the fire fluid. The defaults match the
+/// tuning constants above so tests, captures, and normal play are unchanged
+/// until the debug panel overrides a field.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FireTuning {
+    pub gravity: f32,
+    pub swirl_time_span: f32,
+    pub swirl_omega: f32,
+    pub swirl_damping_rate: f32,
+    pub swirl_probability: f32,
+    pub swirl_radius: f32,
+    pub fire_cooling_rate: f32,
+    pub smoke_cooling_rate: f32,
+    pub lift: f32,
+    pub bed_coverage: f32,
+    pub acceleration_rate: f32,
+    pub firebox_draft: f32,
+}
+
+impl Default for FireTuning {
+    fn default() -> Self {
+        Self {
+            gravity: GRAVITY,
+            swirl_time_span: SWIRL_TIME_SPAN,
+            swirl_omega: SWIRL_OMEGA,
+            swirl_damping_rate: SWIRL_DAMPING_RATE,
+            swirl_probability: SWIRL_PROBABILITY,
+            swirl_radius: SWIRL_RADIUS,
+            fire_cooling_rate: FIRE_COOLING_RATE,
+            smoke_cooling_rate: SMOKE_COOLING_RATE,
+            lift: LIFT,
+            bed_coverage: BED_COVERAGE,
+            acceleration_rate: ACCELERATION_RATE,
+            firebox_draft: FIREBOX_DRAFT,
+        }
+    }
+}
+
 /// The firebox conditions that drive heat sources and turbulence.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FireInput {
@@ -130,6 +168,7 @@ pub struct FireFluid {
     new_t: Vec<f32>,
     swirls: Vec<Swirl>,
     rng: Rng,
+    tuning: FireTuning,
 }
 
 impl Default for FireFluid {
@@ -158,7 +197,21 @@ impl FireFluid {
             new_t: vec![0.0; num_cells],
             swirls: Vec::with_capacity(MAX_SWIRLS),
             rng: Rng::new(0x5EED_F1AE_2026_0001),
+            tuning: FireTuning::default(),
         }
+    }
+
+    /// The live tuning values driving this fluid.
+    #[cfg(any(debug_assertions, test))]
+    pub fn tuning(&self) -> FireTuning {
+        self.tuning
+    }
+
+    /// Replace the live tuning values; [`FireTuning::default`] restores the
+    /// compiled constants.
+    #[cfg(any(debug_assertions, test))]
+    pub fn set_tuning(&mut self, tuning: FireTuning) {
+        self.tuning = tuning;
     }
 
     #[cfg(test)]
@@ -354,7 +407,7 @@ impl FireFluid {
         }
 
         // Keep the coal bed clear of the side walls so flames curl inward.
-        let coverage = BED_COVERAGE * input.bed.clamp(0.0, 1.0);
+        let coverage = self.tuning.bed_coverage * input.bed.clamp(0.0, 1.0);
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
             return rows;
@@ -383,18 +436,19 @@ impl FireFluid {
     fn update_fire(&mut self, dt: f32, input: &FireInput) {
         let n = self.num_y;
         let h = self.h;
+        let tuning = self.tuning;
         let heat = input.heat();
-        let draft = FIREBOX_DRAFT;
+        let draft = tuning.firebox_draft;
         let choke = input.choke();
 
-        let swirl_damping = SWIRL_DAMPING_RATE * dt;
+        let swirl_damping = tuning.swirl_damping_rate * dt;
         let swirl_probability =
-            SWIRL_PROBABILITY * h * h * (0.5 + 0.5 * heat) * (0.6 + 0.4 * draft);
-        let fire_cooling = FIRE_COOLING_RATE * dt;
-        let smoke_cooling = SMOKE_COOLING_RATE * (1.0 - 0.35 * choke) * dt;
-        let lift = LIFT * (0.45 + 0.55 * heat) * (0.7 + 0.3 * draft);
-        let acceleration = ACCELERATION_RATE * dt;
-        let kernel_radius = SWIRL_RADIUS;
+            tuning.swirl_probability * h * h * (0.5 + 0.5 * heat) * (0.6 + 0.4 * draft);
+        let fire_cooling = tuning.fire_cooling_rate * dt;
+        let smoke_cooling = tuning.smoke_cooling_rate * (1.0 - 0.35 * choke) * dt;
+        let lift = tuning.lift * (0.45 + 0.55 * heat) * (0.7 + 0.3 * draft);
+        let acceleration = tuning.acceleration_rate * dt;
+        let kernel_radius = tuning.swirl_radius;
 
         // Age out old swirls.
         self.swirls.retain_mut(|swirl| {
@@ -474,8 +528,8 @@ impl FireFluid {
                         self.swirls.push(Swirl {
                             x: i as f32 * h,
                             y: j as f32 * h,
-                            omega: self.rng.signed() * SWIRL_OMEGA,
-                            time: SWIRL_TIME_SPAN,
+                            omega: self.rng.signed() * tuning.swirl_omega,
+                            time: tuning.swirl_time_span,
                         });
                     }
                 }
@@ -514,7 +568,8 @@ impl FireFluid {
 
     /// Advance the fire simulation by one fixed step.
     pub fn simulate(&mut self, dt: f32, input: &FireInput) {
-        self.integrate(dt, GRAVITY);
+        let gravity = self.tuning.gravity;
+        self.integrate(dt, gravity);
         self.solve_incompressibility(NUM_ITERATIONS, dt);
         self.extrapolate();
         self.advect_vel(dt);
@@ -705,6 +760,34 @@ mod tests {
             assert!((0.0..=1.0).contains(value));
         }
         assert!(!fluid.swirls.is_empty(), "fire should seed turbulence");
+    }
+
+    #[test]
+    fn fire_tuning_overrides_the_simulation() {
+        let mut normal = FireFluid::default();
+        let mut tuned = FireFluid::default();
+        tuned.set_tuning(FireTuning {
+            lift: 0.0,
+            swirl_probability: 0.0,
+            fire_cooling_rate: 2.0,
+            smoke_cooling_rate: 1.0,
+            ..FireTuning::default()
+        });
+        for _ in 0..60 {
+            normal.simulate(1.0 / 60.0, &hot_input());
+            tuned.simulate(1.0 / 60.0, &hot_input());
+        }
+        let upper_heat = |fluid: &FireFluid| -> f32 {
+            (GRID_ROWS / 2..GRID_ROWS)
+                .flat_map(|row| (0..GRID_COLS).map(move |col| fluid.temperature(col, row)))
+                .sum()
+        };
+        assert!(
+            upper_heat(&normal) > upper_heat(&tuned),
+            "tuned fire should be cooler aloft ({} vs {})",
+            upper_heat(&normal),
+            upper_heat(&tuned)
+        );
     }
 
     #[test]

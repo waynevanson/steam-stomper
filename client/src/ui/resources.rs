@@ -145,6 +145,35 @@ impl Default for LobbyUi {
     }
 }
 
+/// The debug-only fire tuning panel's open state. The panel itself is compiled
+/// only in debug builds; the resource always exists so gameplay input can be
+/// suppressed while the panel is open.
+#[derive(Resource, Default)]
+pub(crate) struct DevUi {
+    pub(crate) open: bool,
+}
+
+impl DevUi {
+    /// Read the initial panel visibility from `CLEVELAND_STEAMER_DEV_UI`.
+    /// Release builds ignore it so a stray environment variable cannot
+    /// suppress gameplay input.
+    pub(crate) fn from_env() -> Self {
+        let open = {
+            #[cfg(debug_assertions)]
+            {
+                std::env::var("CLEVELAND_STEAMER_DEV_UI")
+                    .map(|value| matches!(value.trim(), "1" | "true" | "on"))
+                    .unwrap_or(false)
+            }
+            #[cfg(not(debug_assertions))]
+            {
+                false
+            }
+        };
+        Self { open }
+    }
+}
+
 #[derive(Resource)]
 pub(super) struct Toast {
     pub(super) message: String,

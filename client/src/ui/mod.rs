@@ -13,6 +13,8 @@
 //! [`style`] holds the shared palette and bundle constructors.
 
 mod components;
+#[cfg(debug_assertions)]
+mod dev;
 mod entities;
 mod resources;
 mod style;
@@ -22,8 +24,8 @@ use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
+use resources::{DevUi, LobbyUi, Toast};
 pub(crate) use resources::{FireSimulation, ShovelFx};
-use resources::{LobbyUi, Toast};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
 
@@ -33,6 +35,7 @@ pub fn add_ui(app: &mut App) {
         .init_resource::<ShovelFx>()
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()
+        .insert_resource(DevUi::from_env())
         .add_observer(systems::on_activate)
         .add_observer(systems::on_lobby_activate)
         .add_systems(Startup, entities::setup)
@@ -55,4 +58,7 @@ pub fn add_ui(app: &mut App) {
             )
                 .chain(),
         );
+
+    #[cfg(debug_assertions)]
+    dev::add_dev_ui(app);
 }

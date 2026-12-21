@@ -1,0 +1,564 @@
+//! Debug-only live tuning panel for the client-side fire simulation.
+//!
+//! The module is compiled only in debug builds. Press `F1` to show or hide the
+//! panel; every slider writes straight into the fluid's [`FireTuning`], so the
+//! next simulation step uses the new value immediately.
+
+use bevy::input_focus::tab_navigation::TabIndex;
+use bevy::picking::hover::Hovered;
+use bevy::prelude::*;
+use bevy::text::LetterSpacing;
+use bevy::ui::Display;
+use bevy::ui_widgets::{
+    Activate, ActivateOnPress, Button, Slider, SliderPrecision, SliderRange, SliderStep,
+    SliderThumb, SliderValue, TrackClick, ValueChange,
+};
+
+use crate::fire::FireTuning;
+
+use super::resources::{DevUi, FireSimulation, Fonts};
+use super::style::*;
+
+const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
+const DEV_HINT: Color = Color::srgb(0.792, 0.741, 0.620);
+const DEV_TRACK: Color = Color::srgb(0.267, 0.204, 0.122);
+
+#[derive(Component)]
+struct DevPanelRoot;
+
+#[derive(Component, Clone, Copy)]
+struct DevSlider(FireParam);
+
+#[derive(Component, Clone, Copy)]
+struct DevSliderThumb(FireParam);
+
+#[derive(Component, Clone, Copy)]
+struct DevSliderFill(FireParam);
+
+#[derive(Component, Clone, Copy)]
+struct DevValueText(FireParam);
+
+#[derive(Component)]
+struct DevResetButton;
+
+/// The subset of [`FireTuning`] exposed as sliders, in panel order.
+const FIRE_PARAMS: [FireParam; 12] = [
+    FireParam::Lift,
+    FireParam::FireboxDraft,
+    FireParam::Acceleration,
+    FireParam::BedCoverage,
+    FireParam::FireCooling,
+    FireParam::SmokeCooling,
+    FireParam::SwirlOmega,
+    FireParam::SwirlDamping,
+    FireParam::SwirlProbability,
+    FireParam::SwirlRadius,
+    FireParam::SwirlTimeSpan,
+    FireParam::Gravity,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FireParam {
+    Gravity,
+    SwirlTimeSpan,
+    SwirlOmega,
+    SwirlDamping,
+    SwirlProbability,
+    SwirlRadius,
+    FireCooling,
+    SmokeCooling,
+    Lift,
+    BedCoverage,
+    Acceleration,
+    FireboxDraft,
+}
+
+#[derive(Clone, Copy)]
+struct ParamSpec {
+    label: &'static str,
+    min: f32,
+    max: f32,
+    step: f32,
+    decimals: usize,
+}
+
+impl ParamSpec {
+    fn percent(self, value: f32) -> f32 {
+        let span = self.max - self.min;
+        if span <= 0.0 {
+            0.0
+        } else {
+            ((value - self.min) / span).clamp(0.0, 1.0) * 100.0
+        }
+    }
+}
+
+impl FireParam {
+    fn spec(self) -> ParamSpec {
+        match self {
+            Self::Lift => ParamSpec {
+                label: "LIFT",
+                min: 0.0,
+                max: 10.0,
+                step: 0.1,
+                decimals: 2,
+            },
+            Self::FireboxDraft => ParamSpec {
+                label: "FIREBOX DRAFT",
+                min: 0.0,
+                max: 2.0,
+                step: 0.05,
+                decimals: 2,
+            },
+            Self::Acceleration => ParamSpec {
+                label: "ACCELERATION",
+                min: 0.0,
+                max: 20.0,
+                step: 0.2,
+                decimals: 2,
+            },
+            Self::BedCoverage => ParamSpec {
+                label: "BED COVERAGE",
+                min: 0.05,
+                max: 1.0,
+                step: 0.01,
+                decimals: 2,
+            },
+            Self::FireCooling => ParamSpec {
+                label: "FIRE COOLING",
+                min: 0.0,
+                max: 4.0,
+                step: 0.05,
+                decimals: 2,
+            },
+            Self::SmokeCooling => ParamSpec {
+                label: "SMOKE COOLING",
+                min: 0.0,
+                max: 2.0,
+                step: 0.05,
+                decimals: 2,
+            },
+            Self::SwirlOmega => ParamSpec {
+                label: "SWIRL OMEGA",
+                min: 0.0,
+                max: 40.0,
+                step: 0.5,
+                decimals: 1,
+            },
+            Self::SwirlDamping => ParamSpec {
+                label: "SWIRL DAMPING",
+                min: 0.0,
+                max: 20.0,
+                step: 0.5,
+                decimals: 1,
+            },
+            Self::SwirlProbability => ParamSpec {
+                label: "SWIRL PROBABILITY",
+                min: 0.0,
+                max: 20.0,
+                step: 0.5,
+                decimals: 1,
+            },
+            Self::SwirlRadius => ParamSpec {
+                label: "SWIRL RADIUS",
+                min: 0.005,
+                max: 0.2,
+                step: 0.005,
+                decimals: 3,
+            },
+            Self::SwirlTimeSpan => ParamSpec {
+                label: "SWIRL TIME",
+                min: 0.1,
+                max: 3.0,
+                step: 0.05,
+                decimals: 2,
+            },
+            Self::Gravity => ParamSpec {
+                label: "GRAVITY",
+                min: -2.0,
+                max: 2.0,
+                step: 0.05,
+                decimals: 2,
+            },
+        }
+    }
+
+    fn get(self, tuning: &FireTuning) -> f32 {
+        match self {
+            Self::Gravity => tuning.gravity,
+            Self::SwirlTimeSpan => tuning.swirl_time_span,
+            Self::SwirlOmega => tuning.swirl_omega,
+            Self::SwirlDamping => tuning.swirl_damping_rate,
+            Self::SwirlProbability => tuning.swirl_probability,
+            Self::SwirlRadius => tuning.swirl_radius,
+            Self::FireCooling => tuning.fire_cooling_rate,
+            Self::SmokeCooling => tuning.smoke_cooling_rate,
+            Self::Lift => tuning.lift,
+            Self::BedCoverage => tuning.bed_coverage,
+            Self::Acceleration => tuning.acceleration_rate,
+            Self::FireboxDraft => tuning.firebox_draft,
+        }
+    }
+
+    fn set(self, tuning: &mut FireTuning, value: f32) {
+        match self {
+            Self::Gravity => tuning.gravity = value,
+            Self::SwirlTimeSpan => tuning.swirl_time_span = value,
+            Self::SwirlOmega => tuning.swirl_omega = value,
+            Self::SwirlDamping => tuning.swirl_damping_rate = value,
+            Self::SwirlProbability => tuning.swirl_probability = value,
+            Self::SwirlRadius => tuning.swirl_radius = value,
+            Self::FireCooling => tuning.fire_cooling_rate = value,
+            Self::SmokeCooling => tuning.smoke_cooling_rate = value,
+            Self::Lift => tuning.lift = value,
+            Self::BedCoverage => tuning.bed_coverage = value,
+            Self::Acceleration => tuning.acceleration_rate = value,
+            Self::FireboxDraft => tuning.firebox_draft = value,
+        }
+    }
+}
+
+pub(super) fn add_dev_ui(app: &mut App) {
+    app.add_systems(Update, (toggle_panel, sync_panel).chain())
+        .add_observer(on_slider_change)
+        .add_observer(on_reset_activate);
+    info!("dev fire tuning panel available: press F1 to toggle");
+}
+
+pub(super) fn spawn_panel(commands: &mut Commands, fonts: &Fonts) {
+    let tuning = FireTuning::default();
+    let display = if DevUi::from_env().open {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    commands
+        .spawn((
+            DevPanelRoot,
+            Node {
+                position_type: PositionType::Absolute,
+                top: px(12.0),
+                right: px(12.0),
+                width: px(400.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: px(3.0),
+                padding: UiRect::all(px(10.0)),
+                border: UiRect::all(px(2.0)),
+                border_radius: BorderRadius::all(px(4.0)),
+                display,
+                ..default()
+            },
+            BackgroundColor(DEV_PANEL_BG),
+            BorderColor::all(BRASS.with_alpha(0.7)),
+            BoxShadow::new(
+                Color::srgba(0.0, 0.0, 0.0, 0.45),
+                px(0.0),
+                px(4.0),
+                px(0.0),
+                px(12.0),
+            ),
+            GlobalZIndex(1000),
+        ))
+        .with_children(|panel| {
+            panel
+                .spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new("DEV  ·  FIRE TUNING"),
+                        TextFont {
+                            font: fonts.heading.clone().into(),
+                            font_size: FontSize::Px(13.0),
+                            weight: FontWeight::BOLD,
+                            ..default()
+                        },
+                        TextColor(BRASS),
+                        LetterSpacing::Px(0.8),
+                    ));
+                    row.spawn((
+                        Text::new("F1 CLOSE"),
+                        TextFont {
+                            font: fonts.heading.clone().into(),
+                            font_size: FontSize::Px(10.5),
+                            weight: FontWeight::SEMIBOLD,
+                            ..default()
+                        },
+                        TextColor(DEV_HINT),
+                        LetterSpacing::Px(0.5),
+                    ));
+                });
+            panel.spawn((
+                Text::new("Client-only. Values apply to the live fire simulation."),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(11.5),
+                    ..default()
+                },
+                TextColor(DEV_HINT),
+            ));
+
+            for param in FIRE_PARAMS {
+                spawn_param_row(panel, fonts, param, param.get(&tuning));
+            }
+
+            spawn_reset_button(panel, fonts);
+        });
+}
+
+fn spawn_param_row(panel: &mut ChildSpawnerCommands, fonts: &Fonts, param: FireParam, value: f32) {
+    let spec = param.spec();
+    panel
+        .spawn(Node {
+            width: percent(100.0),
+            min_height: px(19.0),
+            align_items: AlignItems::Center,
+            column_gap: px(6.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn(Node {
+                width: px(124.0),
+                ..default()
+            })
+            .with_children(|label| {
+                label.spawn((
+                    Text::new(spec.label),
+                    TextFont {
+                        font: fonts.body.clone().into(),
+                        font_size: FontSize::Px(11.5),
+                        ..default()
+                    },
+                    TextColor(PANEL_LIGHT),
+                    LetterSpacing::Px(0.2),
+                ));
+            });
+
+            row.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    min_width: px(0.0),
+                    height: px(12.0),
+                    flex_direction: FlexDirection::Column,
+                    justify_content: JustifyContent::Center,
+                    ..default()
+                },
+                Hovered::default(),
+                TabIndex(0),
+                DevSlider(param),
+                Slider {
+                    track_click: TrackClick::Snap,
+                    ..default()
+                },
+                SliderValue(value),
+                SliderRange::new(spec.min, spec.max),
+                SliderStep(spec.step),
+                SliderPrecision(spec.decimals as i32),
+            ))
+            .with_children(|slider| {
+                slider
+                    .spawn((
+                        Node {
+                            width: percent(100.0),
+                            height: px(4.0),
+                            border_radius: BorderRadius::all(px(2.0)),
+                            overflow: Overflow::clip(),
+                            ..default()
+                        },
+                        BackgroundColor(DEV_TRACK),
+                    ))
+                    .with_children(|rail| {
+                        rail.spawn((
+                            Node {
+                                width: percent(0.0),
+                                height: percent(100.0),
+                                border_radius: BorderRadius::all(px(2.0)),
+                                ..default()
+                            },
+                            BackgroundColor(BRASS),
+                            DevSliderFill(param),
+                        ));
+                    });
+
+                slider
+                    .spawn(Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0.0),
+                        right: px(12.0),
+                        top: px(0.0),
+                        bottom: px(0.0),
+                        ..default()
+                    })
+                    .with_children(|track| {
+                        track.spawn((
+                            SliderThumb,
+                            DevSliderThumb(param),
+                            Node {
+                                width: px(12.0),
+                                height: px(12.0),
+                                position_type: PositionType::Absolute,
+                                left: percent(0.0),
+                                border_radius: BorderRadius::MAX,
+                                ..default()
+                            },
+                            BackgroundColor(GAUGE_NEEDLE),
+                        ));
+                    });
+            });
+
+            row.spawn(Node {
+                width: px(46.0),
+                justify_content: JustifyContent::FlexEnd,
+                ..default()
+            })
+            .with_children(|value_column| {
+                value_column.spawn((
+                    Text::new(format_value(value, spec.decimals)),
+                    TextFont {
+                        font: fonts.bold.clone().into(),
+                        font_size: FontSize::Px(11.5),
+                        ..default()
+                    },
+                    TextColor(PANEL_LIGHT),
+                    DevValueText(param),
+                ));
+            });
+        });
+}
+
+fn spawn_reset_button(panel: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    panel
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            POINTER_CURSOR,
+            DevResetButton,
+            Node {
+                margin: UiRect::top(px(4.0)),
+                height: px(24.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(KINDLE_BUTTON),
+            BorderColor::all(INK_DARK),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new("RESET DEFAULTS"),
+                TextFont {
+                    font: fonts.heading.clone().into(),
+                    font_size: FontSize::Px(11.5),
+                    weight: FontWeight::BOLD,
+                    ..default()
+                },
+                TextColor(PANEL_LIGHT),
+                LetterSpacing::Px(0.6),
+            ));
+        });
+}
+
+fn toggle_panel(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut ui: ResMut<DevUi>,
+    mut roots: Query<&mut Node, With<DevPanelRoot>>,
+) {
+    if !keys.just_pressed(KeyCode::F1) {
+        return;
+    }
+    ui.open = !ui.open;
+    let display = if ui.open {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    for mut node in &mut roots {
+        if node.display != display {
+            node.display = display;
+        }
+    }
+}
+
+fn on_slider_change(
+    change: On<ValueChange<f32>>,
+    sliders: Query<&DevSlider>,
+    mut fire: ResMut<FireSimulation>,
+) {
+    let Ok(slider) = sliders.get(change.source) else {
+        return;
+    };
+    let spec = slider.0.spec();
+    let value = change.value.clamp(spec.min, spec.max);
+    let mut tuning = fire.fluid.tuning();
+    slider.0.set(&mut tuning, value);
+    fire.fluid.set_tuning(tuning);
+}
+
+fn on_reset_activate(
+    activate: On<Activate>,
+    reset_buttons: Query<(), With<DevResetButton>>,
+    mut fire: ResMut<FireSimulation>,
+) {
+    if reset_buttons.contains(activate.entity) {
+        fire.fluid.set_tuning(FireTuning::default());
+    }
+}
+
+fn sync_panel(
+    ui: Res<DevUi>,
+    fire: Res<FireSimulation>,
+    mut sliders: Query<(Entity, &DevSlider, &SliderValue)>,
+    mut thumbs: Query<(&DevSliderThumb, &mut Node), Without<DevSliderFill>>,
+    mut fills: Query<(&DevSliderFill, &mut Node), Without<DevSliderThumb>>,
+    mut texts: Query<(&DevValueText, &mut Text)>,
+    mut commands: Commands,
+) {
+    if !ui.open {
+        return;
+    }
+    let tuning = fire.fluid.tuning();
+
+    for (entity, slider, current) in &mut sliders {
+        let spec = slider.0.spec();
+        let value = slider.0.get(&tuning).clamp(spec.min, spec.max);
+        if current.0 != value {
+            commands.entity(entity).insert(SliderValue(value));
+        }
+    }
+
+    for (thumb, mut node) in &mut thumbs {
+        let spec = thumb.0.spec();
+        let value = thumb.0.get(&tuning).clamp(spec.min, spec.max);
+        let left = percent(spec.percent(value));
+        if node.left != left {
+            node.left = left;
+        }
+    }
+
+    for (fill, mut node) in &mut fills {
+        let spec = fill.0.spec();
+        let value = fill.0.get(&tuning).clamp(spec.min, spec.max);
+        let width = percent(spec.percent(value));
+        if node.width != width {
+            node.width = width;
+        }
+    }
+
+    for (text, mut body) in &mut texts {
+        let spec = text.0.spec();
+        let formatted = format_value(text.0.get(&tuning), spec.decimals);
+        if body.0 != formatted {
+            body.0 = formatted;
+        }
+    }
+}
+
+fn format_value(value: f32, decimals: usize) -> String {
+    format!("{value:.decimals$}")
+}

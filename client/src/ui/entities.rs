@@ -139,6 +139,9 @@ pub(super) fn setup(
 
             spawn_lobby_page(root, &fonts);
         });
+
+    #[cfg(debug_assertions)]
+    super::dev::spawn_panel(&mut commands, &fonts);
 }
 
 fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {

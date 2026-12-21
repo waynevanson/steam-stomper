@@ -215,6 +215,9 @@ in
     RUSTC_WRAPPER = "sccache";
     CLEVELAND_STEAMER_URI = spacetimeUrl;
     CLEVELAND_STEAMER_DB = publishDatabase;
+    # Open the debug-only fire tuning panel by default inside devenv. Release
+    # builds ignore this variable; set it to 0 to hide the panel in a shell.
+    CLEVELAND_STEAMER_DEV_UI = "1";
   }
   // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
     # Bevy's windowing and graphics libraries are dlopen'd at runtime rather
@@ -257,6 +260,8 @@ in
   };
 
   processes.client = {
+    # Cargo's default dev profile is intentional: it compiles the debug-only
+    # fire tuning panel made visible by CLEVELAND_STEAMER_DEV_UI above.
     exec = "cargo run -p cleveland-steamer";
     cwd = toString config.devenv.root;
     start.enable = true;

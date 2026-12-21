@@ -18,7 +18,7 @@ use super::components::{
     GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
 };
-use super::resources::{FireSimulation, LobbyUi, ShovelFx, Toast};
+use super::resources::{DevUi, FireSimulation, LobbyUi, ShovelFx, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -109,13 +109,14 @@ pub(super) fn keyboard_input(
     time: Res<Time>,
     mut hold: Local<f32>,
     state: Res<NetState>,
+    dev: Res<DevUi>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
-    if !state.can_play() {
+    if !state.can_play() || dev.open {
         *hold = 0.0;
         return;
     }
