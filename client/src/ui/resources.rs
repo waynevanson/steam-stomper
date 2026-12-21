@@ -1,6 +1,7 @@
 //! Resources owned by the UI layer.
 
 use bevy::asset::RenderAssetUsages;
+use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
@@ -64,7 +65,7 @@ pub(crate) struct FireSimulation {
 
 impl FireSimulation {
     pub(crate) fn new(images: &mut Assets<Image>) -> Self {
-        let image = Image::new(
+        let mut image = Image::new(
             Extent3d {
                 width: TEXTURE_WIDTH,
                 height: TEXTURE_HEIGHT,
@@ -75,6 +76,7 @@ impl FireSimulation {
             TextureFormat::Rgba8UnormSrgb,
             RenderAssetUsages::default(),
         );
+        image.sampler = ImageSampler::linear();
         Self {
             fluid: FireFluid::default(),
             texture: images.add(image),

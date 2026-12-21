@@ -35,8 +35,9 @@ const FIREBOX_DRAFT: f32 = 0.5;
 pub const GRID_COLS: usize = 96;
 /// Interior simulation cells up the firebox.
 pub const GRID_ROWS: usize = 52;
-/// Pixels per simulation cell in the rendered temperature texture.
-pub const TEXTURE_SCALE: u32 = 2;
+/// Pixels per simulation cell in the rendered temperature texture. The field
+/// is bilinearly interpolated at this resolution so flames render smoothly.
+pub const TEXTURE_SCALE: u32 = 4;
 pub const TEXTURE_WIDTH: u32 = GRID_COLS as u32 * TEXTURE_SCALE;
 pub const TEXTURE_HEIGHT: u32 = GRID_ROWS as u32 * TEXTURE_SCALE;
 pub const TEXTURE_BYTES: usize = (TEXTURE_WIDTH * TEXTURE_HEIGHT * 4) as usize;
@@ -531,17 +532,33 @@ impl FireFluid {
         self.v[self.idx(col + 1, row + 1)]
     }
 
+    /// Bilinearly sample the interior temperature field at normalised `(u, v)`
+    /// coordinates, where integer grid coordinates sit on cell centres.
+    fn sample_temperature(&self, u: f32, v: f32) -> f32 {
+        let cols = self.num_x - 2;
+        let rows = self.num_y - 2;
+        let cell_x = (u * cols as f32 - 0.5).clamp(0.0, (cols - 1) as f32);
+        let cell_y = (v * rows as f32 - 0.5).clamp(0.0, (rows - 1) as f32);
+        let x0 = cell_x.floor() as usize;
+        let y0 = cell_y.floor() as usize;
+        let x1 = (x0 + 1).min(cols - 1);
+        let y1 = (y0 + 1).min(rows - 1);
+        let fx = cell_x - x0 as f32;
+        let fy = cell_y - y0 as f32;
+        let sample = |col: usize, row: usize| self.t[(col + 1) * self.num_y + (row + 1)];
+        let bottom = sample(x0, y0) * (1.0 - fx) + sample(x1, y0) * fx;
+        let top = sample(x0, y1) * (1.0 - fx) + sample(x1, y1) * fx;
+        bottom * (1.0 - fy) + top * fy
+    }
+
     /// Render the interior temperature field into an RGBA pixel buffer,
-    /// masked to the arch of the firebox opening.
+    /// bilinearly resampled and masked to the arch of the firebox opening.
     pub fn render_into(&self, pixels: &mut [u8]) {
         let width = TEXTURE_WIDTH as usize;
         let height = TEXTURE_HEIGHT as usize;
         debug_assert_eq!(pixels.len(), width * height * 4);
-        let cols = self.num_x - 2;
-        let rows = self.num_y - 2;
         for ty in 0..height {
             let v = 1.0 - (ty as f32 + 0.5) / height as f32;
-            let cell_j = ((v * rows as f32) as usize).min(rows - 1) + 1;
             for tx in 0..width {
                 let base = (ty * width + tx) * 4;
                 if !inside_arch_mask(tx, ty, width, height) {
@@ -549,8 +566,7 @@ impl FireFluid {
                     continue;
                 }
                 let u = (tx as f32 + 0.5) / width as f32;
-                let cell_i = ((u * cols as f32) as usize).min(cols - 1) + 1;
-                let temperature = self.t[cell_i * self.num_y + cell_j];
+                let temperature = self.sample_temperature(u, v);
                 let pixel = fire_rgba(temperature);
                 pixels[base..base + 4].copy_from_slice(&pixel);
             }
@@ -780,6 +796,18 @@ mod tests {
         assert!(red[0] > red[1]);
         let yellow = fire_rgba(1.0);
         assert_eq!(yellow, [255, 255, 0, 255]);
+    }
+
+    #[test]
+    fn bilinear_sampling_interpolates_between_cells() {
+        let mut fluid = FireFluid::new(2, 1, 1.0);
+        let left = fluid.idx(1, 1);
+        let right = fluid.idx(2, 1);
+        fluid.t[left] = 0.2;
+        fluid.t[right] = 0.8;
+        assert!((fluid.sample_temperature(0.25, 0.5) - 0.2).abs() < 1e-6);
+        assert!((fluid.sample_temperature(0.75, 0.5) - 0.8).abs() < 1e-6);
+        assert!((fluid.sample_temperature(0.5, 0.5) - 0.5).abs() < 1e-6);
     }
 
     #[test]
