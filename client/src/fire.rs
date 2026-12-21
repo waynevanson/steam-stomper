@@ -11,8 +11,9 @@
 //!    backtracing, and
 //! 4. burns source cells and cools the temperature field.
 //!
-//! Temperature is rendered through the tutorial's black -> grey -> red ->
-//! yellow ramp, with empty cells left transparent over the firebox.
+//! Temperature is rendered through an ink -> sepia smoke -> ember -> brass
+//! ramp matched to the app's Victorian palette, with empty cells left
+//! transparent over the firebox.
 
 const NUM_ITERATIONS: usize = 10;
 const GRAVITY: f32 = 0.0;
@@ -663,25 +664,41 @@ fn inside_arch_mask(x: usize, y: usize, width: usize, height: usize) -> bool {
     true
 }
 
-/// The tutorial's temperature colour ramp: black to grey to red to yellow.
+/// Temperature colour ramp re-tinted to the heritage palette: ink-dark
+/// chimney smoke, muted sepia, oxblood ember, deep fire, amber, brass-gold,
+/// and a faint parchment highlight at the hottest core.
 /// Empty cells fade to transparent so the firebox and glow show through.
 pub fn fire_rgba(value: f32) -> [u8; 4] {
+    const STOPS: [(f32, [f32; 3]); 8] = [
+        (0.00, [0.090, 0.059, 0.039]), // INK_DARK: smoke shadow
+        (0.18, [0.235, 0.122, 0.086]), // FURNACE_MORTAR: warm charcoal
+        (0.30, [0.356, 0.271, 0.184]), // muted sepia smoke
+        (0.40, [0.490, 0.145, 0.090]), // EMBER: oxblood
+        (0.56, [0.639, 0.165, 0.063]), // FIRE_DEEP
+        (0.74, [0.824, 0.396, 0.129]), // burnished amber
+        (0.90, [0.949, 0.639, 0.180]), // FIRE_HOT: brass-gold
+        (1.00, [0.949, 0.843, 0.624]), // parchment highlight
+    ];
     let val = value.clamp(0.0, 1.0);
-    let (r, g, b) = if val < 0.3 {
-        let s = val / 0.3;
-        (0.2 * s, 0.2 * s, 0.2 * s)
-    } else if val < 0.5 {
-        let s = (val - 0.3) / 0.2;
-        (0.2 + 0.8 * s, 0.1, 0.1)
-    } else {
-        let s = ((val - 0.5) / 0.48).clamp(0.0, 1.0);
-        (1.0, s, 0.0)
-    };
-    let alpha = (val / 0.14).clamp(0.0, 1.0);
+    let mut color = STOPS[STOPS.len() - 1].1;
+    for pair in STOPS.windows(2) {
+        let (t0, c0) = pair[0];
+        let (t1, c1) = pair[1];
+        if val <= t1 {
+            let s = ((val - t0) / (t1 - t0)).clamp(0.0, 1.0);
+            color = [
+                c0[0] + (c1[0] - c0[0]) * s,
+                c0[1] + (c1[1] - c0[1]) * s,
+                c0[2] + (c1[2] - c0[2]) * s,
+            ];
+            break;
+        }
+    }
+    let alpha = (val / 0.18).clamp(0.0, 1.0);
     [
-        (r * 255.0).round().clamp(0.0, 255.0) as u8,
-        (g * 255.0).round().clamp(0.0, 255.0) as u8,
-        (b * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color[0] * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color[1] * 255.0).round().clamp(0.0, 255.0) as u8,
+        (color[2] * 255.0).round().clamp(0.0, 255.0) as u8,
         (alpha * 255.0).round().clamp(0.0, 255.0) as u8,
     ]
 }
@@ -875,14 +892,16 @@ mod tests {
     }
 
     #[test]
-    fn temperature_ramp_runs_black_to_yellow() {
-        assert_eq!(fire_rgba(0.0), [0, 0, 0, 0]);
+    fn temperature_ramp_uses_theme_palette() {
+        assert_eq!(fire_rgba(0.0)[3], 0);
         let smoke = fire_rgba(0.15);
-        assert!(smoke[0] == smoke[1] && smoke[1] == smoke[2]);
-        let red = fire_rgba(0.4);
-        assert!(red[0] > red[1]);
-        let yellow = fire_rgba(1.0);
-        assert_eq!(yellow, [255, 255, 0, 255]);
+        assert!(smoke[0] > smoke[1] && smoke[1] > smoke[2]);
+        let ember = fire_rgba(0.4);
+        assert!(ember[0] > ember[1] * 2);
+        let hot = fire_rgba(0.9);
+        assert_eq!(hot, [242, 163, 46, 255]);
+        let peak = fire_rgba(1.0);
+        assert!(peak[2] > hot[2] && peak[1] < 255);
     }
 
     #[test]
