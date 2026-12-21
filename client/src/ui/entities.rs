@@ -832,8 +832,8 @@ fn spawn_furnace_panel(
         })
         .with_children(|row| {
             spawn_coal_gauge(row, fonts);
-            spawn_pressure_gauge(row, fonts);
             spawn_heat_gauge(row, fonts);
+            spawn_pressure_gauge(row, fonts);
         });
 
         card.spawn(Node {
