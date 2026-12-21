@@ -29,6 +29,21 @@ pub const KINDLING_HEAT: f64 = 0.3;
 /// Heat at or above which the fire is considered even and fully lit.
 pub const EVEN_FIRE_HEAT: f64 = 0.95;
 
+/// Boiler pressure at which the safety valve lifts, in psi.
+pub const SAFETY_VALVE_PRESSURE: f64 = 175.0;
+
+/// Pressure vented from the boiler each time the safety valve lifts, in psi.
+pub const SAFETY_VALVE_DROP: f64 = 30.0;
+
+/// Boiler pressure produced per unit of coal burnt cleanly into steam, in psi.
+const PRESSURE_PER_COAL: f64 = 45.0;
+
+/// Fraction of the boiler pressure the engine uses each second while rolling.
+const PRESSURE_USE_RATE: f64 = 0.2;
+
+/// Below this many psi the engine stalls and pressure reads zero.
+const STALL_PRESSURE: f64 = 0.01;
+
 /// Largest simulation step accepted from a single frame. A long stall (window
 /// drag, suspended laptop) should not teleport the train down the line.
 const MAX_TICK_SECONDS: f64 = 0.25;
@@ -69,6 +84,8 @@ pub struct GameState {
     pub coal: f64,
     /// Firebox heat in `0.0..=1.0`. Zero means the fire is out.
     pub fire_heat: f64,
+    /// Steam pressure in the boiler, in psi.
+    pub steam_pressure: f64,
     /// Total metres travelled. Never resets.
     pub distance: f64,
     /// Fare collected so far.
@@ -82,6 +99,7 @@ impl Default for GameState {
         Self {
             coal: 0.0,
             fire_heat: 0.0,
+            steam_pressure: 0.0,
             distance: 0.0,
             fare: 0.0,
             shovels: 0,
@@ -98,6 +116,7 @@ pub struct TickOutcome {
     pub steam_generated: f64,
     pub distance_gained: f64,
     pub fare_gained: f64,
+    pub safety_valve_opened: bool,
 }
 
 impl GameState {
@@ -111,7 +130,8 @@ impl GameState {
         1.0
     }
 
-    /// Metres travelled per unit of coal burnt cleanly into steam.
+    /// Nominal metres per unit of coal burnt cleanly at the safety valve
+    /// pressure. Boiler pressure scales this baseline into the actual speed.
     pub fn distance_per_coal(&self) -> f64 {
         10.0
     }
@@ -176,21 +196,21 @@ impl GameState {
         }
     }
 
-    /// Cruising speed in metres per second at an even fire.
+    /// Speed in metres per second at the safety valve pressure with an even
+    /// fire.
     pub fn cruising_speed(&self) -> f64 {
         self.burn_rate() * self.distance_per_coal()
     }
 
-    /// Current speed: zero without heat or coal.
+    /// Speed the boiler pressure drives the train to, in metres per second.
+    fn speed_for_pressure(&self, pressure: f64) -> f64 {
+        (pressure.max(0.0) / SAFETY_VALVE_PRESSURE) * self.cruising_speed()
+    }
+
+    /// Current speed: steam pressure is the driving force, so a cold boiler
+    /// with no stored pressure does not move the train even if coal remains.
     pub fn current_speed(&self) -> f64 {
-        if self.is_lit() && self.coal > 0.0 {
-            self.burn_rate()
-                * self.fire_heat
-                * self.distance_per_coal()
-                * self.combustion_efficiency()
-        } else {
-            0.0
-        }
+        self.speed_for_pressure(self.steam_pressure)
     }
 
     /// Steam generated per second at the current fire.
@@ -231,6 +251,19 @@ impl GameState {
             (EVEN_FIRE_HEAT, 1.0)
         } else {
             (0.0, KINDLING_HEAT)
+        }
+    }
+
+    /// Working boiler pressure band. A lit firebox should keep the needle
+    /// between one safety-valve vent and the valve limit.
+    pub fn recommended_pressure_range(&self) -> (f64, f64) {
+        if self.is_lit() {
+            (
+                SAFETY_VALVE_PRESSURE - SAFETY_VALVE_DROP,
+                SAFETY_VALVE_PRESSURE,
+            )
+        } else {
+            (0.0, SAFETY_VALVE_PRESSURE)
         }
     }
 
@@ -292,43 +325,65 @@ impl GameState {
     }
 
     /// Advance the simulation by `dt` seconds.
+    ///
+    /// Fire heat turns boiler water into steam, raising `steam_pressure`. The
+    /// safety valve lifts above [`SAFETY_VALVE_PRESSURE`] and vents
+    /// [`SAFETY_VALVE_DROP`] psi. Pressure drives the train and bleeds off as
+    /// the engine uses steam, so the boiler can coast after the fire dies.
     pub fn tick(&mut self, dt: f64) -> TickOutcome {
         let dt = dt.clamp(0.0, MAX_TICK_SECONDS);
-        if dt <= 0.0 || !self.is_lit() {
+        if dt <= 0.0 {
             return TickOutcome::default();
         }
 
-        let target = self.fire_heat_target();
-        let rate = if target >= self.fire_heat {
-            HEAT_UP_RATE
-        } else {
-            HEAT_DOWN_RATE
-        };
-        self.fire_heat = move_toward(self.fire_heat, target, rate * dt);
-        if self.fire_heat < 1e-9 {
-            self.fire_heat = 0.0;
+        let mut outcome = TickOutcome::default();
+
+        // Old pressure is spent by the engine over the step.
+        let decay = 1.0 - PRESSURE_USE_RATE * dt;
+        self.steam_pressure = (self.steam_pressure * decay).max(0.0);
+
+        if self.is_lit() {
+            let target = self.fire_heat_target();
+            let rate = if target >= self.fire_heat {
+                HEAT_UP_RATE
+            } else {
+                HEAT_DOWN_RATE
+            };
+            self.fire_heat = move_toward(self.fire_heat, target, rate * dt);
+            if self.fire_heat < 1e-9 {
+                self.fire_heat = 0.0;
+            }
+
+            let efficiency = self.combustion_efficiency();
+            let wanted = self.burn_rate() * self.fire_heat * dt;
+            let coal_burned = self.coal.min(wanted);
+            self.coal -= coal_burned;
+            if self.coal < 1e-9 {
+                self.coal = 0.0;
+            }
+
+            let steam_generated = coal_burned * efficiency;
+            self.steam_pressure += steam_generated * PRESSURE_PER_COAL;
+            if self.steam_pressure > SAFETY_VALVE_PRESSURE {
+                self.steam_pressure -= SAFETY_VALVE_DROP;
+                outcome.safety_valve_opened = true;
+            }
+            outcome.coal_burned = coal_burned;
+            outcome.steam_generated = steam_generated;
         }
 
-        let efficiency = self.combustion_efficiency();
-        let wanted = self.burn_rate() * self.fire_heat * dt;
-        let coal_burned = self.coal.min(wanted);
-        self.coal -= coal_burned;
-        if self.coal < 1e-9 {
-            self.coal = 0.0;
+        if self.steam_pressure < STALL_PRESSURE {
+            self.steam_pressure = 0.0;
         }
 
-        let steam_generated = coal_burned * efficiency;
-        let distance_gained = steam_generated * self.distance_per_coal();
+        let distance_gained = self.current_speed() * dt;
         let fare_gained = distance_gained * self.fare_per_meter();
         self.distance += distance_gained;
         self.fare += fare_gained;
 
-        TickOutcome {
-            coal_burned,
-            steam_generated,
-            distance_gained,
-            fare_gained,
-        }
+        outcome.distance_gained = distance_gained;
+        outcome.fare_gained = fare_gained;
+        outcome
     }
 
     /// Advance by wall-clock seconds in fixed substeps, respecting the
@@ -347,6 +402,7 @@ impl GameState {
     pub fn sanitize(&mut self) {
         self.coal = sanitize_non_negative(self.coal);
         self.fire_heat = sanitize_non_negative(self.fire_heat).min(1.0);
+        self.steam_pressure = sanitize_non_negative(self.steam_pressure).min(SAFETY_VALVE_PRESSURE);
         if self.fire_heat <= 0.0 {
             self.fire_heat = 0.0;
             // Old saves and corrupted rows may hold a huge unlit pile; keep
@@ -401,6 +457,7 @@ mod tests {
             total.steam_generated += outcome.steam_generated;
             total.distance_gained += outcome.distance_gained;
             total.fare_gained += outcome.fare_gained;
+            total.safety_valve_opened |= outcome.safety_valve_opened;
             remaining -= step;
         }
         total
@@ -436,11 +493,92 @@ mod tests {
         let outcome = tick_for(&mut game, 1.0);
         assert!((outcome.coal_burned - 1.0).abs() < 1e-9);
         assert!((outcome.steam_generated - 1.0).abs() < 1e-9);
-        assert!((outcome.distance_gained - 10.0).abs() < 1e-9);
-        assert!((outcome.fare_gained - 2.5).abs() < 1e-9);
-        assert!((game.distance - 10.0).abs() < 1e-9);
-        assert!((game.fare - 2.5).abs() < 1e-9);
+        assert!(game.steam_pressure > 40.0 && game.steam_pressure < PRESSURE_PER_COAL);
+        assert!(outcome.distance_gained > 0.0);
+        assert!((outcome.fare_gained - outcome.distance_gained * 0.25).abs() < 1e-9);
+        assert!((game.distance - outcome.distance_gained).abs() < 1e-9);
+        assert!((game.fare - outcome.fare_gained).abs() < 1e-9);
         assert!((game.coal - (FIREBOX_OVERFEED - 1.0)).abs() < 1e-9);
+        assert!(game.current_speed() > 0.0);
+    }
+
+    #[test]
+    fn boiler_pressure_is_the_driving_force() {
+        let mut game = GameState::default();
+        assert_eq!(game.current_speed(), 0.0);
+
+        game.steam_pressure = SAFETY_VALVE_PRESSURE / 2.0;
+        assert!((game.current_speed() - game.cruising_speed() / 2.0).abs() < 1e-9);
+
+        game.steam_pressure = SAFETY_VALVE_PRESSURE;
+        assert!((game.current_speed() - game.cruising_speed()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn fire_heat_raises_steam_pressure() {
+        let mut game = GameState::default();
+        game.shovel().unwrap();
+        game.kindle().unwrap();
+        assert_eq!(game.steam_pressure, 0.0);
+
+        let outcome = tick_for(&mut game, 0.5);
+        assert!(outcome.steam_generated > 0.0);
+        assert!(game.steam_pressure > 0.0);
+        assert!(game.current_speed() > 0.0);
+    }
+
+    #[test]
+    fn the_safety_valve_lifts_above_175_psi_and_drops_pressure_by_30() {
+        let mut game = GameState {
+            coal: FIREBOX_OVERFEED,
+            fire_heat: 1.0,
+            steam_pressure: SAFETY_VALVE_PRESSURE - 1.0,
+            ..Default::default()
+        };
+        let outcome = game.tick(MAX_TICK_SECONDS);
+        assert!(outcome.safety_valve_opened);
+
+        let decayed = (SAFETY_VALVE_PRESSURE - 1.0) * (1.0 - PRESSURE_USE_RATE * MAX_TICK_SECONDS);
+        let raised = decayed + MAX_TICK_SECONDS * PRESSURE_PER_COAL;
+        let expected = raised - SAFETY_VALVE_DROP;
+        assert!((game.steam_pressure - expected).abs() < 1e-9);
+        assert!(game.steam_pressure < SAFETY_VALVE_PRESSURE - SAFETY_VALVE_DROP + 2.0);
+        assert!(game.steam_pressure > SAFETY_VALVE_PRESSURE - SAFETY_VALVE_DROP - 2.0);
+    }
+
+    #[test]
+    fn pressure_builds_without_lifting_the_safety_valve_below_the_limit() {
+        let mut game = GameState {
+            coal: FIREBOX_OVERFEED,
+            fire_heat: 1.0,
+            steam_pressure: 100.0,
+            ..Default::default()
+        };
+        let outcome = game.tick(MAX_TICK_SECONDS);
+        assert!(!outcome.safety_valve_opened);
+        assert!(game.steam_pressure > 100.0);
+        assert!(game.steam_pressure < SAFETY_VALVE_PRESSURE);
+    }
+
+    #[test]
+    fn an_even_fire_builds_enough_pressure_to_lift_the_safety_valve() {
+        let mut game = GameState {
+            coal: FIREBOX_EVEN_COAL,
+            fire_heat: 1.0,
+            ..Default::default()
+        };
+        let mut lifted = false;
+        for _ in 0..60 {
+            // Keep the even coal bed stoked while the boiler comes up to pressure.
+            game.coal = FIREBOX_EVEN_COAL;
+            if game.tick(MAX_TICK_SECONDS).safety_valve_opened {
+                lifted = true;
+                break;
+            }
+        }
+        assert!(lifted, "an even fire should reach the safety valve limit");
+        assert!(game.steam_pressure <= SAFETY_VALVE_PRESSURE);
+        assert!(game.steam_pressure >= SAFETY_VALVE_PRESSURE - SAFETY_VALVE_DROP - 1e-9);
     }
 
     #[test]
@@ -462,15 +600,18 @@ mod tests {
             fare: 120.0,
             ..Default::default()
         };
-        tick_for(&mut game, 10.0);
+        tick_for(&mut game, 60.0);
         assert_eq!(game.coal, 0.0);
         assert_eq!(game.fire_heat, 0.0);
-        assert!((game.distance - 482.5).abs() < 1e-9);
-
-        // A stopped train must keep the distance it already travelled.
-        tick_for(&mut game, 10.0);
-        assert!((game.distance - 482.5).abs() < 1e-9);
+        assert_eq!(game.steam_pressure, 0.0);
         assert_eq!(game.current_speed(), 0.0);
+
+        // The stored boiler pressure let the train coast before it stopped,
+        // but a stopped train must keep the distance it already travelled.
+        let stopped_at = game.distance;
+        assert!(stopped_at > 480.0);
+        tick_for(&mut game, 10.0);
+        assert_eq!(game.distance, stopped_at);
     }
 
     #[test]
@@ -484,7 +625,8 @@ mod tests {
         assert!((outcome.coal_burned - 0.25).abs() < 1e-9);
         assert_eq!(game.coal, 0.0);
         assert!((outcome.steam_generated - 0.25).abs() < 1e-9);
-        assert!((game.distance - 2.5).abs() < 1e-9);
+        assert!(outcome.distance_gained > 0.0);
+        assert!(game.distance > 0.0);
     }
 
     #[test]
@@ -494,9 +636,11 @@ mod tests {
             fire_heat: 1.0,
             ..Default::default()
         };
+        let mut expected = game.clone();
         game.tick(60.0);
+        expected.tick(MAX_TICK_SECONDS);
+        assert_eq!(game, expected);
         assert!((game.coal - (FIREBOX_OVERFEED - 0.25)).abs() < 1e-9);
-        assert!((game.distance - 2.5).abs() < 1e-9);
     }
 
     #[test]
@@ -506,9 +650,12 @@ mod tests {
             fire_heat: 1.0,
             ..Default::default()
         };
+        let mut stepped = advanced.clone();
+        for _ in 0..4 {
+            stepped.tick(MAX_TICK_SECONDS);
+        }
         advanced.advance(1.0);
-        assert!((advanced.coal - (FIREBOX_OVERFEED - 1.0)).abs() < 1e-9);
-        assert!((advanced.distance - 10.0).abs() < 1e-9);
+        assert_eq!(advanced, stepped);
 
         // A very long absence is capped, so extra time has no effect.
         let mut capped = GameState {
@@ -576,6 +723,10 @@ mod tests {
         let mut game = GameState::default();
         assert_eq!(game.recommended_coal_range(), (1.0, KINDLE_COAL_MAX));
         assert_eq!(game.recommended_heat_range(), (0.0, KINDLING_HEAT));
+        assert_eq!(
+            game.recommended_pressure_range(),
+            (0.0, SAFETY_VALVE_PRESSURE)
+        );
 
         game.coal = 5.0;
         game.fire_heat = 1.0;
@@ -584,6 +735,13 @@ mod tests {
             (FIREBOX_EVEN_COAL, FIREBOX_OVERFEED)
         );
         assert_eq!(game.recommended_heat_range(), (EVEN_FIRE_HEAT, 1.0));
+        assert_eq!(
+            game.recommended_pressure_range(),
+            (
+                SAFETY_VALVE_PRESSURE - SAFETY_VALVE_DROP,
+                SAFETY_VALVE_PRESSURE
+            )
+        );
 
         game.coal = FIREBOX_OVERFEED + 2.0;
         assert_eq!(game.recommended_coal_range(), (0.0, FIREBOX_OVERFEED));
@@ -594,6 +752,7 @@ mod tests {
         let mut game = GameState {
             coal: f64::NAN,
             fire_heat: f64::NAN,
+            steam_pressure: f64::NAN,
             distance: -4.0,
             fare: f64::INFINITY,
             ..Default::default()
@@ -601,16 +760,19 @@ mod tests {
         game.sanitize();
         assert_eq!(game.coal, 0.0);
         assert_eq!(game.fire_heat, 0.0);
+        assert_eq!(game.steam_pressure, 0.0);
         assert_eq!(game.distance, 0.0);
         assert_eq!(game.fare, 0.0);
 
         let mut high = GameState {
             coal: 99.0,
             fire_heat: 2.0,
+            steam_pressure: 999.0,
             ..Default::default()
         };
         high.sanitize();
         assert_eq!(high.fire_heat, 1.0);
         assert_eq!(high.coal, FIREBOX_COAL_CAPACITY);
+        assert_eq!(high.steam_pressure, SAFETY_VALVE_PRESSURE);
     }
 }

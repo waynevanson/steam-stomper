@@ -36,6 +36,7 @@ pub struct Lobby {
     pub distance: f64,
     pub coal: f64,
     pub fire_heat: f64,
+    pub steam_pressure: f64,
     pub fare: f64,
     pub shovels: u64,
 }
@@ -128,6 +129,7 @@ pub fn create_lobby(
         distance: game.distance,
         coal: game.coal,
         fire_heat: game.fire_heat,
+        steam_pressure: game.steam_pressure,
         fare: game.fare,
         shovels: game.shovels,
     });
@@ -233,6 +235,7 @@ fn read_game(lobby: &Lobby) -> GameState {
     let mut game = GameState {
         coal: lobby.coal,
         fire_heat: lobby.fire_heat,
+        steam_pressure: lobby.steam_pressure,
         distance: lobby.distance,
         fare: lobby.fare,
         shovels: lobby.shovels,
@@ -244,6 +247,7 @@ fn read_game(lobby: &Lobby) -> GameState {
 fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.coal = game.coal;
     lobby.fire_heat = game.fire_heat;
+    lobby.steam_pressure = game.steam_pressure;
     lobby.distance = game.distance;
     lobby.fare = game.fare;
     lobby.shovels = game.shovels;

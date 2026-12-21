@@ -62,6 +62,7 @@ pub(super) const GAUGE_NEEDLE: Color = Color::srgb(0.976, 0.945, 0.866);
 pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
 pub(super) const GAUGE_COAL: Color = Color::srgb(0.922, 0.561, 0.200);
 pub(super) const GAUGE_HEAT: Color = Color::srgb(0.890, 0.369, 0.192);
+pub(super) const GAUGE_PRESSURE: Color = Color::srgb(0.290, 0.514, 0.494);
 
 pub(super) const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
 pub(super) const FURNACE_BRICK_HOVER: Color = Color::srgb(0.502, 0.220, 0.149);

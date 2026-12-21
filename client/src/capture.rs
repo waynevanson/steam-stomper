@@ -69,6 +69,7 @@ impl CaptureScenario {
             Self::Kindling => GameState {
                 coal: 1.6,
                 fire_heat: 0.3,
+                steam_pressure: 8.0,
                 distance: 420.0,
                 fare: 64.0,
                 shovels: 12,
@@ -76,6 +77,7 @@ impl CaptureScenario {
             Self::Building => GameState {
                 coal: 3.4,
                 fire_heat: 0.72,
+                steam_pressure: 86.0,
                 distance: 860.0,
                 fare: 130.0,
                 shovels: 26,
@@ -83,6 +85,7 @@ impl CaptureScenario {
             Self::Even => GameState {
                 coal: 4.4,
                 fire_heat: 0.98,
+                steam_pressure: 148.0,
                 distance: 1234.0,
                 fare: 90.0,
                 shovels: 48,
@@ -90,6 +93,7 @@ impl CaptureScenario {
             Self::Choked => GameState {
                 coal: 8.5,
                 fire_heat: 0.8,
+                steam_pressure: 112.0,
                 distance: 2140.0,
                 fare: 320.0,
                 shovels: 71,

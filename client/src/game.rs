@@ -2,7 +2,7 @@
 
 pub use cleveland_steamer_sim::{
     FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
-    FIREBOX_OVERFEED, KINDLE_COAL_MAX,
+    FIREBOX_OVERFEED, KINDLE_COAL_MAX, SAFETY_VALVE_PRESSURE,
 };
 
 use crate::module_bindings::Lobby;
@@ -12,6 +12,7 @@ pub fn game_from_lobby(row: &Lobby) -> GameState {
     let mut game = GameState {
         coal: row.coal,
         fire_heat: row.fire_heat,
+        steam_pressure: row.steam_pressure,
         distance: row.distance,
         fare: row.fare,
         shovels: row.shovels,

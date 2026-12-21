@@ -4,9 +4,11 @@ An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 
 You are the engineer of an old steam engine with a firebox that will not stoke
 itself. The boiler is always full of water, so lay a little coal, light the wool
-and oily rags, then build an even fire and keep the coal bed burning so the
-train rolls further down an endless line. Every metre travelled earns fare.
-There is no last stop and no ending: the distance counter only goes up.
+and oily rags, then build an even fire and keep the coal bed burning. Heat from
+the fire raises steam pressure in the boiler, and that pressure is the driving
+force that rolls the train further down an endless line. Every metre travelled
+earns fare. There is no last stop and no ending: the distance counter only
+goes up.
 
 ## How it plays
 
@@ -17,12 +19,13 @@ There is no last stop and no ending: the distance counter only goes up.
   kindling flame to a full, even fire. A bed of about five coal holds an even
   fire; above six coal chokes and wastes fuel, while an empty firebox lets the
   fire die out.
-- **Read the gauges.** The engine gauges show coal and firebox heat against
-  their minimums and maximums. The green band on each gauge marks the
-  recommended range for the current firebox state.
+- **Read the gauges.** The engine gauges show coal, firebox heat and boiler
+  steam pressure against their minimums and maximums. The green band on each
+  gauge marks the recommended range for the current firebox state.
 - **Raise steam.** Heat from the firebox turns the boiler's water into steam,
-  and steam drives the train 10 metres per unit of coal burnt cleanly. The
-  boiler is always full, so only the fire and coal bed need tending.
+  raising the pressure that drives the train. The engine spends pressure as it
+  rolls, so speed rises and falls with the boiler. Above 175 psi the safety
+  valve lifts and vents 30 psi to keep the boiler within its limit.
 - **Keep the balance.** Coal burns at 1 per second at an even fire, so keep
   shovelling coal as the fire burns.
 - **Earn fare.** Every metre travelled earns fare (0.25 per metre).
@@ -125,8 +128,9 @@ cargo build --release -p cleveland-steamer
 ## Lobbies and SpacetimeDB
 
 Online play is server-authoritative and organised into lobbies. Each lobby is
-one shared train: the SpacetimeDB module owns the coal, heat, fare and distance,
-while each member row records a player's lobby and personal shovel count. When
+one shared train: the SpacetimeDB module owns the coal, heat, steam pressure,
+fare and distance, while each member row records a player's lobby and personal
+shovel count. When
 creating a game in the **depot** browser you choose whether it is **public** or
 **private**. Public games are listed for every user to browse and click to
 join; private games are unlisted and only accessible by typing their
@@ -179,8 +183,8 @@ API-compatibility fixes and keeps the upstream MIT/Apache-2.0 license.
 
 The client writes its run to disk automatically at most once per second while
 active and again on exit. The save contains the callsign, SpacetimeDB token, and
-the latest run (`coal`, `fire_heat`, `distance`, `fare`, and `shovels`). In a
-lobby the server is the source of
+the latest run (`coal`, `fire_heat`, `steam_pressure`, `distance`, `fare`, and
+`shovels`). In a lobby the server is the source of
 truth; the saved run keeps offline solo play working and caches the last
 snapshot seen.
 

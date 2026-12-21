@@ -30,6 +30,7 @@ pub(super) enum HudText {
 pub(super) enum GaugeKind {
     Coal,
     Heat,
+    Pressure,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

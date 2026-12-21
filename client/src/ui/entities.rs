@@ -1095,6 +1095,15 @@ fn spawn_center_column(
                         HudText::GaugeValue(GaugeKind::Heat),
                         GAUGE_HEAT,
                     );
+                    spawn_gauge(
+                        gauges,
+                        fonts,
+                        GaugeKind::Pressure,
+                        "PRESSURE",
+                        "0/175 psi",
+                        HudText::GaugeValue(GaugeKind::Pressure),
+                        GAUGE_PRESSURE,
+                    );
                 });
 
                 row.spawn(Node {
@@ -1455,7 +1464,7 @@ fn spawn_gauge(
         })
         .with_children(|row| {
             row.spawn(Node {
-                width: px(66.0),
+                width: px(78.0),
                 ..default()
             })
             .with_children(|name| {
@@ -1536,7 +1545,7 @@ fn spawn_gauge(
             });
 
             row.spawn(Node {
-                width: px(62.0),
+                width: px(92.0),
                 justify_content: JustifyContent::End,
                 ..default()
             })

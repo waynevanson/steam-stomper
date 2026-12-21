@@ -18,19 +18,20 @@ the client and module run the same code.
 One row per shared train, keyed by its join code. The table itself is private;
 clients read it through the `lobby_view` view.
 
-| Column       | Type        | Meaning                                     |
-| ------------ | ----------- | ------------------------------------------- |
-| `code`       | `String`    | Primary key; five-character join code       |
-| `name`       | `String`    | Sanitised display name, up to 24 characters |
-| `host`       | `Identity`  | Creator (informational; not enforced)       |
-| `is_public`  | `bool`      | Listed in the depot and open to any user    |
-| `created_at` | `Timestamp` | Creation time                               |
-| `updated_at` | `Timestamp` | Last simulation advance                     |
-| `distance`   | `f64`       | Total metres travelled (never resets)       |
-| `coal`       | `f64`       | Unburnt coal currently in the firebox       |
-| `fire_heat`  | `f64`       | Firebox heat in `0.0..=1.0`; zero is out    |
-| `fare`       | `f64`       | Fare collected                              |
-| `shovels`    | `u64`       | Total shovels thrown by all crew            |
+| Column           | Type        | Meaning                                     |
+| ---------------- | ----------- | ------------------------------------------- |
+| `code`           | `String`    | Primary key; five-character join code       |
+| `name`           | `String`    | Sanitised display name, up to 24 characters |
+| `host`           | `Identity`  | Creator (informational; not enforced)       |
+| `is_public`      | `bool`      | Listed in the depot and open to any user    |
+| `created_at`     | `Timestamp` | Creation time                               |
+| `updated_at`     | `Timestamp` | Last simulation advance                     |
+| `distance`       | `f64`       | Total metres travelled (never resets)       |
+| `coal`           | `f64`       | Unburnt coal currently in the firebox       |
+| `fire_heat`      | `f64`       | Firebox heat in `0.0..=1.0`; zero is out    |
+| `steam_pressure` | `f64`       | Boiler steam pressure in psi                |
+| `fare`           | `f64`       | Fare collected                              |
+| `shovels`        | `u64`       | Total shovels thrown by all crew            |
 
 ### `member` (private)
 
@@ -83,11 +84,13 @@ fire keeps burning without a dedicated scheduled reducer. The client calls
 `tick_lobby` about once a second while playing so other members see movement
 promptly.
 
-A lit firebox burns coal at `burn_rate * fire_heat`. The boiler is always full
-of water, so every unit of coal burnt cleanly becomes steam and drives the
-train. A kindling bed supports only a small fire; adding more coal raises it
-toward an even, full-heat fire, while coal above `FIREBOX_OVERFEED` chokes the
-fire, lowering both its heat and its steam efficiency.
+A lit firebox burns coal at `burn_rate * fire_heat` and heats the boiler's
+water into steam. Each unit of coal burnt cleanly raises boiler pressure by
+45 psi; the engine spends pressure as it rolls, and boiler pressure sets the
+train's speed. Above 175 psi the safety valve lifts and vents 30 psi. A
+kindling bed supports only a small fire; adding more coal raises it toward an
+even, full-heat fire, while coal above `FIREBOX_OVERFEED` chokes the fire,
+lowering both its heat and its steam efficiency.
 
 The module clamps amounts to finite, non-negative values, reduces callsigns and
 lobby names to ASCII letters, digits, spaces,
