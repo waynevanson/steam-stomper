@@ -19,14 +19,16 @@ const GRAVITY: f32 = 0.0;
 
 const MAX_SWIRLS: usize = 100;
 const SWIRL_TIME_SPAN: f32 = 1.0;
-const SWIRL_OMEGA: f32 = 20.0;
+const SWIRL_OMEGA: f32 = 24.0;
 const SWIRL_DAMPING_RATE: f32 = 10.0;
-const SWIRL_PROBABILITY: f32 = 5.0;
-const SWIRL_RADIUS: f32 = 0.08;
+const SWIRL_PROBABILITY: f32 = 8.0;
+const SWIRL_RADIUS: f32 = 0.045;
 
 const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
-const LIFT: f32 = 3.0;
+const LIFT: f32 = 3.4;
+/// Fraction of the firebox floor the coal bed can span when fully fed.
+const BED_COVERAGE: f32 = 0.42;
 const ACCELERATION_RATE: f32 = 6.0;
 /// Fixed draft driving turbulence and lift in the firebox.
 const FIREBOX_DRAFT: f32 = 0.5;
@@ -352,7 +354,7 @@ impl FireFluid {
         }
 
         // Keep the coal bed clear of the side walls so flames curl inward.
-        let coverage = 0.88 * input.bed.clamp(0.0, 1.0);
+        let coverage = BED_COVERAGE * input.bed.clamp(0.0, 1.0);
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
             return rows;
@@ -675,16 +677,18 @@ mod tests {
     fn burning_bed_rises_and_stays_finite() {
         let mut fluid = FireFluid::default();
         let input = hot_input();
-        for _ in 0..45 {
+        for _ in 0..60 {
             fluid.simulate(1.0 / 60.0, &input);
         }
 
         let center_col = GRID_COLS / 2;
         let bed_temp = fluid.temperature(center_col, 0);
-        let upper_temp = fluid.temperature(center_col, GRID_ROWS / 2);
+        let upper_temp = (0..GRID_COLS)
+            .map(|col| fluid.temperature(col, GRID_ROWS / 2))
+            .fold(0.0_f32, f32::max);
         assert!(bed_temp > 0.0, "coal bed should be burning");
         assert!(
-            upper_temp > 0.0,
+            upper_temp > 0.05,
             "heat should advect up into the firebox, got {upper_temp}"
         );
 
