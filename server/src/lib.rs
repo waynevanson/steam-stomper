@@ -1,7 +1,7 @@
 //! Cleveland Steamer's SpacetimeDB module.
 //!
 //! A lobby is a shared train. The server owns the simulation: clients send
-//! intents (shovel, kindle) and receive lobby snapshots. Every reducer advances
+//! shovel intents and receive lobby snapshots. Every reducer advances
 //! its lobby using wall-clock time since `updated_at`, so the train keeps
 //! running without a scheduled ticker.
 
@@ -181,24 +181,6 @@ pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
 
     member.shovels = member.shovels.saturating_add(1);
     members.identity().update(member);
-    Ok(())
-}
-
-#[reducer]
-pub fn kindle(ctx: &ReducerContext) -> Result<(), String> {
-    let members = ctx.db.member_record();
-    let Some(member) = members.identity().find(ctx.sender()) else {
-        return Err("Join a lobby before adding kindling".to_string());
-    };
-    let lobbies = ctx.db.lobby_record();
-    let Some(mut lobby) = lobbies.code().find(&member.lobby_code) else {
-        return Err("This lobby no longer exists".to_string());
-    };
-
-    let mut game = advance_lobby(ctx, &mut lobby);
-    game.kindle().map_err(|message| message.to_string())?;
-    write_game(&mut lobby, &game);
-    lobbies.code().update(lobby);
     Ok(())
 }
 

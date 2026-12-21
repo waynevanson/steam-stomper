@@ -2,7 +2,7 @@
 
 pub use cleveland_steamer_sim::{
     FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
-    FIREBOX_OVERFEED, KINDLE_COAL_MAX, SAFETY_VALVE_PRESSURE,
+    FIREBOX_OVERFEED, SAFETY_VALVE_PRESSURE,
 };
 
 use crate::module_bindings::Lobby;

@@ -9,10 +9,9 @@ use bevy::ui_widgets::{ActivateOnPress, Button};
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind,
-    GaugePart, GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow,
-    LobbyText, LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer,
-    TrainRoot, Wheel,
+    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart,
+    GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
 };
 use super::resources::{FireSimulation, Fonts};
 use super::style::*;
@@ -189,17 +188,6 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ..default()
                 })
                 .with_children(|stack| {
-                    stack.spawn((
-                        Text::new("THE ENDLESS LINE"),
-                        TextFont {
-                            font: fonts.heading.clone().into(),
-                            font_size: FontSize::Px(14.0),
-                            weight: FontWeight::BOLD,
-                            ..default()
-                        },
-                        TextColor(EMBER),
-                        LetterSpacing::Px(1.4),
-                    ));
                     stack.spawn((
                         Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
                         TextFont {
@@ -956,25 +944,6 @@ fn spawn_center_column(
             paper_style(),
         ))
         .with_children(|card| {
-            card.spawn(Node {
-                width: percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(heading_label("FIREBOX", fonts, EMBER, 15.5));
-                row.spawn((
-                    Text::new("Keep her rolling"),
-                    TextFont {
-                        font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.5),
-                        ..default()
-                    },
-                    TextColor(MUTED),
-                ));
-            });
-
             spawn_ornament_rule(card, CARD_INNER);
 
             card.spawn((
@@ -1013,7 +982,7 @@ fn spawn_center_column(
             })
             .with_children(|row| {
                 row.spawn(hud_heading(
-                    "SHOVEL A LITTLE COAL (SPACE)",
+                    "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
                     fonts,
                     14.0,
                     MUTED,
@@ -1028,7 +997,6 @@ fn spawn_center_column(
                 ..default()
             })
             .with_children(|row| {
-                // Engine gauges beside the action buttons they report on.
                 row.spawn(Node {
                     flex_grow: 1.0,
                     min_width: px(0.0),
@@ -1038,34 +1006,6 @@ fn spawn_center_column(
                 })
                 .with_children(|gauges| {
                     gauges.spawn(heading_label("ENGINE GAUGES", fonts, EMBER, 12.5));
-                    gauges
-                        .spawn(Node {
-                            align_items: AlignItems::Center,
-                            column_gap: px(4.0),
-                            ..default()
-                        })
-                        .with_children(|legend| {
-                            legend.spawn((
-                                Node {
-                                    width: px(10.0),
-                                    height: px(10.0),
-                                    border_radius: BorderRadius::all(px(1.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(GAUGE_RECOMMENDED.with_alpha(0.7)),
-                            ));
-                            legend.spawn((
-                                Text::new("RECOMMENDED"),
-                                TextFont {
-                                    font: fonts.heading.clone().into(),
-                                    font_size: FontSize::Px(11.5),
-                                    weight: FontWeight::SEMIBOLD,
-                                    ..default()
-                                },
-                                TextColor(MUTED),
-                                LetterSpacing::Px(0.4),
-                            ));
-                        });
 
                     spawn_gauge(
                         gauges,
@@ -1077,7 +1017,7 @@ fn spawn_center_column(
                         GAUGE_COAL,
                     );
                     gauges.spawn((
-                        Text::new("Dead fire - add wool & oily rags"),
+                        Text::new("Dead fire - shovel coal!"),
                         TextFont {
                             font: fonts.italic.clone().into(),
                             font_size: FontSize::Px(14.0),
@@ -1105,24 +1045,6 @@ fn spawn_center_column(
                         GAUGE_PRESSURE,
                     );
                 });
-
-                row.spawn(Node {
-                    width: px(220.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(3.0),
-                    ..default()
-                })
-                .with_children(|buttons| {
-                    spawn_action_button(
-                        buttons,
-                        fonts,
-                        ActionButton::Kindle,
-                        "WOOL & OILY RAGS  ·  K",
-                        "Light the firebox",
-                        HudText::KindleDetail,
-                        KINDLE_BUTTON,
-                    );
-                });
             });
 
             card.spawn(Node {
@@ -1134,7 +1056,7 @@ fn spawn_center_column(
             })
             .with_children(|row| {
                 row.spawn((
-                    Text::new("Keep the fire even. The line has no end."),
+                    Text::new("Keep the fire even."),
                     TextFont {
                         font: fonts.italic.clone().into(),
                         font_size: FontSize::Px(15.0),
@@ -1386,65 +1308,6 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
     }
 }
 
-fn spawn_action_button(
-    parent: &mut ChildSpawnerCommands,
-    fonts: &Fonts,
-    action: ActionButton,
-    title: &str,
-    detail: &str,
-    hud: HudText,
-    background: Color,
-) {
-    parent
-        .spawn((
-            Button,
-            ActivateOnPress,
-            Hovered::default(),
-            POINTER_CURSOR,
-            action,
-            Node {
-                width: percent(100.0),
-                flex_direction: FlexDirection::Column,
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                padding: UiRect {
-                    left: px(6.0),
-                    right: px(6.0),
-                    top: px(3.0),
-                    bottom: px(3.0),
-                },
-                row_gap: px(1.0),
-                border: UiRect::all(px(1.0)),
-                border_radius: BorderRadius::all(px(2.0)),
-                ..default()
-            },
-            BackgroundColor(background),
-            BorderColor::all(INK_DARK),
-            BoxShadow::new(
-                Color::srgba(0.02, 0.015, 0.01, 0.28),
-                px(0.0),
-                px(1.0),
-                px(0.0),
-                px(3.0),
-            ),
-            UiTransform::default(),
-        ))
-        .with_children(|button| {
-            button.spawn((
-                Text::new(title),
-                TextFont {
-                    font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(13.5),
-                    weight: FontWeight::BOLD,
-                    ..default()
-                },
-                TextColor(PANEL_LIGHT),
-                LetterSpacing::Px(0.5),
-            ));
-            button.spawn(hud_text(detail, &fonts.body, 14.0, PANEL_LIGHT, hud));
-        });
-}
-
 fn spawn_gauge(
     parent: &mut ChildSpawnerCommands,
     fonts: &Fonts,
@@ -1497,21 +1360,6 @@ fn spawn_gauge(
                     GaugePart {
                         kind,
                         role: GaugeRole::Fill,
-                    },
-                ));
-                track.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: percent(0.0),
-                        top: px(0.0),
-                        width: percent(0.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    BackgroundColor(GAUGE_RECOMMENDED.with_alpha(0.42)),
-                    GaugePart {
-                        kind,
-                        role: GaugeRole::Band,
                     },
                 ));
                 for mark in [25.0_f32, 50.0, 75.0] {
@@ -1570,7 +1418,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     })
     .with_children(|row| {
         row.spawn((
-            Text::new("SPACE shovel   ·   K kindling   ·   ESC quit"),
+            Text::new("SPACE shovel   ·   ESC quit"),
             TextFont {
                 font: fonts.heading.clone().into(),
                 font_size: FontSize::Px(13.5),
@@ -1615,17 +1463,6 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 BackgroundColor(BRASS_DEEP.with_alpha(0.6)),
             ));
         });
-        row.spawn((
-            Text::new("NO END. JUST THE LINE."),
-            TextFont {
-                font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(14.0),
-                weight: FontWeight::BOLD,
-                ..default()
-            },
-            TextColor(BRASS),
-            LetterSpacing::Px(1.2),
-        ));
     });
 }
 fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {

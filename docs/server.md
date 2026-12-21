@@ -5,8 +5,7 @@ is one shared train; the module owns its simulation and clamps all values.
 Lobbies are public or private: public lobbies are listed and joinable by any
 user, while private lobbies stay unlisted and can only be joined with their
 code. Clients subscribe to the caller-filtered `lobby_view` and `member_view`
-views, send shovel and kindling intents, and mirror the
-resulting snapshots.
+views, send shovel intents, and mirror the resulting snapshots.
 
 The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
 the client and module run the same code.
@@ -70,11 +69,7 @@ the caller's own lobby so a private crew can see its own board.
   deletes the lobby when the last member leaves.
 - `shovel() -> Result<(), String>` — advances the caller's lobby to the current
   timestamp, shovels once, updates the lobby and the member's shovel count.
-  Rejects a cold firebox that already holds its kindling limit and a lit
-  firebox that is full.
-- `kindle() -> Result<(), String>` — advances the lobby and lights a cold
-  firebox with wool and oily rags. Requires a little coal (up to
-  `KINDLE_COAL_MAX`); errors otherwise.
+  Adding coal to a cold firebox lights it; a full firebox is rejected.
 - `tick_lobby() -> Result<(), String>` — advances the caller's lobby to the
   current timestamp and broadcasts the updated row.
 
@@ -109,8 +104,8 @@ codes to uppercase ASCII alphanumerics.
    or click a listed public lobby row. While in a lobby, the crew board lists
    members ranked by personal shovels and a `LEAVE LOBBY` button returns to the
    browser.
-5. Shovel and kindling actions apply locally for prediction and invoke the
-   matching reducer; reducer errors are surfaced as a toast.
+5. Shovel actions apply locally for prediction and invoke the reducer;
+   reducer errors are surfaced as a toast.
    Each authoritative `lobby` row update replaces the displayed `GameState`.
 6. Call `tick_lobby` once a second while in a lobby.
    `CLEVELAND_STEAMER_OFFLINE=1` skips all of the above for local solo play.

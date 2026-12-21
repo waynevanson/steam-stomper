@@ -3,25 +3,22 @@
 An endless steam-train clicker built with Bevy 0.20 and SpacetimeDB 2.18.
 
 You are the engineer of an old steam engine with a firebox that will not stoke
-itself. The boiler is always full of water, so lay a little coal, light the wool
-and oily rags, then build an even fire and keep the coal bed burning. Heat from
-the fire raises steam pressure in the boiler, and that pressure is the driving
-force that rolls the train further down an endless line. Every metre travelled
-earns fare. There is no last stop and no ending: the distance counter only
-goes up.
+itself. The boiler is always full of water, so shovel coal to light the fire,
+then build an even fire and keep the coal bed burning. Heat from the fire raises
+steam pressure in the boiler, and that pressure is the driving force that rolls
+the train further down the line. Every metre travelled earns fare. There is no
+last stop and no ending: the distance counter only goes up.
 
 ## How it plays
 
-- **Start the fire.** Shovel a little coal into the firebox (`Space` or click
-  the furnace), then add wool and oily rags (`K` or the `WOOL & OILY RAGS`
-  button) to light it. Too much coal smothers the kindling.
-- **Build an even fire.** Once lit, add more coal so the firebox grows from a
-  kindling flame to a full, even fire. A bed of about five coal holds an even
-  fire; above six coal chokes and wastes fuel, while an empty firebox lets the
-  fire die out.
+- **Start the fire.** Shovel coal into the firebox (`Space` or click the
+  furnace); adding coal automatically lights a cold firebox.
+- **Build an even fire.** Keep adding coal so the firebox grows from a kindling
+  flame to a full, even fire. A bed of about five coal holds an even fire;
+  above six coal chokes and wastes fuel, while an empty firebox lets the fire
+  die out.
 - **Read the gauges.** The engine gauges show coal, firebox heat and boiler
-  steam pressure against their minimums and maximums. The green band on each
-  gauge marks the recommended range for the current firebox state.
+  steam pressure against their minimums and maximums.
 - **Raise steam.** Heat from the firebox turns the boiler's water into steam,
   raising the pressure that drives the train. The engine spends pressure as it
   rolls, so speed rises and falls with the boiler. Above 175 psi the safety
@@ -38,16 +35,15 @@ goes up.
 
 ## Controls
 
-| Input                           | Action                                                    |
-| ------------------------------- | --------------------------------------------------------- |
-| Click the furnace               | Shovel a little coal into the firebox, or feed a lit fire |
-| `Space` (tap or hold)           | Shovel coal; holding repeats automatically                |
-| Click `WOOL & OILY RAGS` or `K` | Add kindling to a cold firebox and light it               |
-| Click a field and type          | Enter a lobby name or join code in the depot browser      |
-| Click `PUBLIC` / `PRIVATE`      | List a new game in the depot or keep it unlisted          |
-| `Enter`                         | Create or join from the focused lobby field               |
-| Click `LEAVE LOBBY`             | Return to the lobby browser                               |
-| `Esc`                           | Quit (local progress is saved)                            |
+| Input                      | Action                                               |
+| -------------------------- | ---------------------------------------------------- |
+| Click the furnace          | Shovel coal into the firebox and light a cold fire   |
+| `Space` (tap or hold)      | Shovel coal; holding repeats automatically           |
+| Click a field and type     | Enter a lobby name or join code in the depot browser |
+| Click `PUBLIC` / `PRIVATE` | List a new game in the depot or keep it unlisted     |
+| `Enter`                    | Create or join from the focused lobby field          |
+| Click `LEAVE LOBBY`        | Return to the lobby browser                          |
+| `Esc`                      | Quit (local progress is saved)                       |
 
 ## Play
 

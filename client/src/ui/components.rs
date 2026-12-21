@@ -14,7 +14,6 @@ pub(super) enum HudText {
     Station,
     PerShovel,
     ShovelHint,
-    KindleDetail,
     Feedback,
     GaugeValue(GaugeKind),
     NetStatus,
@@ -36,7 +35,6 @@ pub(super) enum GaugeKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeRole {
     Fill,
-    Band,
     Needle,
 }
 
@@ -89,11 +87,6 @@ pub(super) struct LobbyVisibilityButton(pub(super) bool);
 
 #[derive(Component)]
 pub(crate) struct FurnaceButton;
-
-#[derive(Component, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ActionButton {
-    Kindle,
-}
 
 /// Marks the firebox image node fed by the Eulerian fire simulation.
 #[derive(Component)]

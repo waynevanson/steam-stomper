@@ -11,8 +11,9 @@ pub const STATION_SPACING: f64 = 1_000.0;
 /// Fare earned per metre travelled.
 pub const BASE_FARE_PER_METER: f64 = 0.25;
 
-/// Coal an unlit firebox accepts before the kindling is smothered.
-pub const KINDLE_COAL_MAX: f64 = 4.0;
+/// Coal a cold firebox can hold before it is lit; keeps a legacy unlit pile
+/// small enough to light on the next shovel.
+pub const UNLIT_COAL_MAX: f64 = 4.0;
 
 /// Coal the lit firebox can hold before it is completely full.
 pub const FIREBOX_COAL_CAPACITY: f64 = 12.0;
@@ -23,7 +24,7 @@ pub const FIREBOX_EVEN_COAL: f64 = 5.0;
 /// Coal above this level chokes the fire instead of feeding it.
 pub const FIREBOX_OVERFEED: f64 = 6.0;
 
-/// Heat right after the wool and oily rags catch.
+/// Heat right after the fire catches.
 pub const KINDLING_HEAT: f64 = 0.3;
 
 /// Heat at or above which the fire is considered even and fully lit.
@@ -232,12 +233,11 @@ impl GameState {
         }
     }
 
-    /// Coal the current firebox state wants: a small kindling bed before the
-    /// fire is lit, an even bed while burning, and a burn-down range when
-    /// choked.
+    /// Coal the current firebox state wants: a small bed before the fire is
+    /// lit, an even bed while burning, and a burn-down range when choked.
     pub fn recommended_coal_range(&self) -> (f64, f64) {
         if !self.is_lit() {
-            (1.0, KINDLE_COAL_MAX)
+            (1.0, UNLIT_COAL_MAX)
         } else if self.coal > FIREBOX_OVERFEED {
             (0.0, FIREBOX_OVERFEED)
         } else {
@@ -267,10 +267,6 @@ impl GameState {
         }
     }
 
-    pub fn can_kindle(&self) -> bool {
-        !self.is_lit() && self.coal > 0.0 && self.coal <= KINDLE_COAL_MAX + 1e-9
-    }
-
     /// Whole stations passed so far.
     pub fn stations_passed(&self) -> u64 {
         (self.distance / STATION_SPACING).floor() as u64
@@ -286,42 +282,20 @@ impl GameState {
         STATION_SPACING - (self.distance % STATION_SPACING)
     }
 
-    /// Shovel coal into the firebox. An unlit firebox only takes a little coal
-    /// so the kindling is not smothered; a lit firebox takes coal up to full.
+    /// Shovel coal into the firebox. Adding coal to a cold firebox lights it;
+    /// a lit firebox takes coal up to full.
     pub fn shovel(&mut self) -> Result<f64, &'static str> {
-        let limit = if self.is_lit() {
-            FIREBOX_COAL_CAPACITY
-        } else {
-            KINDLE_COAL_MAX
-        };
-        let room = (limit - self.coal).max(0.0);
+        let room = (FIREBOX_COAL_CAPACITY - self.coal).max(0.0);
         if room <= 1e-9 {
-            return Err(if self.is_lit() {
-                "The firebox is full - let it burn down"
-            } else {
-                "Too much coal for kindling - light the firebox"
-            });
+            return Err("The firebox is full - let it burn down");
         }
         let added = self.shovel_amount().min(room);
         self.coal += added;
         self.shovels = self.shovels.saturating_add(1);
+        if !self.is_lit() {
+            self.fire_heat = KINDLING_HEAT;
+        }
         Ok(added)
-    }
-
-    /// Add wool and oily rags to a cold firebox and light it. The coal must be
-    /// just a little so it does not smother the kindling.
-    pub fn kindle(&mut self) -> Result<(), &'static str> {
-        if self.is_lit() {
-            return Err("The firebox is already lit");
-        }
-        if self.coal <= 0.0 {
-            return Err("Add a little coal to the firebox first");
-        }
-        if self.coal > KINDLE_COAL_MAX + 1e-9 {
-            return Err("Too much coal smothers the kindling");
-        }
-        self.fire_heat = KINDLING_HEAT;
-        Ok(())
     }
 
     /// Advance the simulation by `dt` seconds.
@@ -406,8 +380,8 @@ impl GameState {
         if self.fire_heat <= 0.0 {
             self.fire_heat = 0.0;
             // Old saves and corrupted rows may hold a huge unlit pile; keep
-            // only what kindling can use so the firebox cannot soft-lock.
-            self.coal = self.coal.min(KINDLE_COAL_MAX);
+            // room to shovel so adding coal can light the firebox.
+            self.coal = self.coal.min(UNLIT_COAL_MAX);
         } else {
             self.coal = self.coal.min(FIREBOX_COAL_CAPACITY);
         }
@@ -464,23 +438,29 @@ mod tests {
     }
 
     #[test]
-    fn startup_needs_little_coal_and_kindling() {
+    fn shovelling_coal_lights_the_fire_and_fills_the_firebox() {
         let mut game = GameState::default();
-        assert_eq!(game.kindle(), Err("Add a little coal to the firebox first"));
+        assert!(!game.is_lit());
 
         assert_eq!(game.shovel().unwrap(), 2.0);
-        assert!(game.can_kindle());
-        assert_eq!(game.kindle(), Ok(()));
         assert!(game.is_lit());
         assert!((game.fire_heat - KINDLING_HEAT).abs() < 1e-9);
-        assert_eq!(game.kindle(), Err("The firebox is already lit"));
 
-        // A cold firebox only takes a little coal so kindling is not smothered.
-        let mut cold = GameState::default();
-        assert_eq!(cold.shovel().unwrap(), 2.0);
-        assert_eq!(cold.shovel().unwrap(), 2.0);
-        assert!(cold.shovel().is_err());
-        assert_eq!(cold.coal, KINDLE_COAL_MAX);
+        // Once lit, the firebox takes coal up to capacity.
+        while game.coal < FIREBOX_COAL_CAPACITY {
+            game.shovel().unwrap();
+        }
+        assert_eq!(game.coal, FIREBOX_COAL_CAPACITY);
+        assert!(game.shovel().is_err());
+
+        // Feeding a warm fire does not reset it back to kindling heat.
+        let mut warm = GameState {
+            coal: 4.0,
+            fire_heat: 0.8,
+            ..Default::default()
+        };
+        assert_eq!(warm.shovel().unwrap(), 2.0);
+        assert_eq!(warm.fire_heat, 0.8);
     }
 
     #[test]
@@ -518,7 +498,6 @@ mod tests {
     fn fire_heat_raises_steam_pressure() {
         let mut game = GameState::default();
         game.shovel().unwrap();
-        game.kindle().unwrap();
         assert_eq!(game.steam_pressure, 0.0);
 
         let outcome = tick_for(&mut game, 0.5);
@@ -677,7 +656,6 @@ mod tests {
     fn adding_coal_builds_an_even_fire_and_overfeeding_chokes_it() {
         let mut game = GameState::default();
         game.shovel().unwrap();
-        game.kindle().unwrap();
         assert_eq!(game.fire_status(), FireStatus::Kindling);
 
         tick_for(&mut game, 1.0);
@@ -721,7 +699,7 @@ mod tests {
     #[test]
     fn recommended_ranges_follow_the_firebox_state() {
         let mut game = GameState::default();
-        assert_eq!(game.recommended_coal_range(), (1.0, KINDLE_COAL_MAX));
+        assert_eq!(game.recommended_coal_range(), (1.0, UNLIT_COAL_MAX));
         assert_eq!(game.recommended_heat_range(), (0.0, KINDLING_HEAT));
         assert_eq!(
             game.recommended_pressure_range(),

@@ -446,7 +446,7 @@ fn spawn_reset_button(panel: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 border_radius: BorderRadius::all(px(2.0)),
                 ..default()
             },
-            BackgroundColor(KINDLE_BUTTON),
+            BackgroundColor(RESET_BUTTON),
             BorderColor::all(INK_DARK),
         ))
         .with_children(|button| {

@@ -31,7 +31,7 @@ fn main() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
-            title: "Cleveland Steamer - Endless Line".to_string(),
+            title: "Cleveland Steamer".to_string(),
             resolution: WindowResolution::new(1280, 720),
             resize_constraints: WindowResizeConstraints {
                 min_width: 1280.0,

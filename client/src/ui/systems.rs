@@ -8,15 +8,15 @@ use bevy::ui_widgets::Activate;
 use crate::fire::FireInput;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, KINDLE_COAL_MAX,
+    EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED,
     SAFETY_VALVE_PRESSURE,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart,
-    GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole,
+    HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
 };
 use super::resources::{DevUi, FireSimulation, LobbyUi, ShovelFx, Toast};
@@ -34,7 +34,6 @@ const COAL_TOSS_FLIGHT: f32 = 0.36;
 pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
-    action_buttons: Query<&ActionButton>,
     state: Res<NetState>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
@@ -54,12 +53,6 @@ pub(super) fn on_activate(
             conn.as_deref(),
             &feedback,
         );
-    } else if let Ok(action) = action_buttons.get(activate.entity) {
-        match *action {
-            ActionButton::Kindle => {
-                kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback)
-            }
-        }
     }
 }
 
@@ -84,26 +77,6 @@ fn shovel_once(
     }
 }
 
-fn kindle_once(
-    game: &mut GameState,
-    toast: &mut Toast,
-    state: &NetState,
-    conn: Option<&StdbConn>,
-    feedback: &ReducerFeedback,
-) {
-    match game.kindle() {
-        Ok(()) => {
-            toast.show("Wool and oily rags lit the firebox", true);
-            if state.in_lobby() {
-                if let Some(conn) = conn {
-                    crate::net::kindle(conn, feedback);
-                }
-            }
-        }
-        Err(message) => toast.show(message, false),
-    }
-}
-
 #[allow(clippy::too_many_arguments)]
 pub(super) fn keyboard_input(
     keys: Res<ButtonInput<KeyCode>>,
@@ -120,9 +93,6 @@ pub(super) fn keyboard_input(
     if !state.can_play() || dev.open {
         *hold = 0.0;
         return;
-    }
-    if keys.just_pressed(KeyCode::KeyK) {
-        kindle_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
     }
 
     let mut shovels = 0u32;
@@ -727,55 +697,6 @@ pub(super) fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButto
     }
 }
 
-type ActionButtonQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static ActionButton,
-        &'static Hovered,
-        Has<Pressed>,
-        &'static mut BackgroundColor,
-        &'static mut BorderColor,
-        &'static mut UiTransform,
-    ),
->;
-
-pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionButtonQuery) {
-    for (action, hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
-        let available = match action {
-            ActionButton::Kindle => game.can_kindle(),
-        };
-        let (base, hover, down) = match action {
-            ActionButton::Kindle => (KINDLE_BUTTON, KINDLE_BUTTON_HOVER, KINDLE_BUTTON_PRESSED),
-        };
-        let color = if !available {
-            ACTION_BUTTON_DISABLED
-        } else if pressed {
-            down
-        } else if hovered.get() {
-            hover
-        } else {
-            base
-        };
-        set_bg(&mut bg, color);
-        border.set_all(if pressed && available {
-            BRASS
-        } else if hovered.get() && available {
-            BRASS.with_alpha(0.82)
-        } else {
-            INK_DARK
-        });
-        let scale = if pressed && available {
-            Vec2::splat(0.985)
-        } else {
-            Vec2::ONE
-        };
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
-    }
-}
-
 type FurnaceGlowQuery<'w, 's> =
     Query<'w, 's, &'static mut BackgroundColor, (With<FurnaceGlow>, Without<CoalToss>)>;
 
@@ -992,9 +913,6 @@ pub(super) fn update_hud(
             }
             HudText::Burn => {
                 let (message, tone) = match game.fire_status() {
-                    FireStatus::Out if game.coal > 0.0 => {
-                        ("Fire out - add wool & oily rags".to_string(), RED)
-                    }
                     FireStatus::Out => ("Dead fire - shovel coal!".to_string(), RED),
                     FireStatus::Dying => ("Dying - shovel coal!".to_string(), RED),
                     FireStatus::Choked => ("Choked - too much coal".to_string(), RED),
@@ -1039,24 +957,6 @@ pub(super) fn update_hud(
                 );
                 set_color(&mut color, BRASS);
             }
-            HudText::KindleDetail => {
-                let (message, tone) = if game.is_lit() {
-                    ("Firebox lit".to_string(), FOOTER_DIM)
-                } else if game.can_kindle() {
-                    (
-                        "Wool & oily rags light the firebox".to_string(),
-                        PANEL_LIGHT,
-                    )
-                } else if game.coal <= 0.0 {
-                    ("Shovel a little coal first".to_string(), BRASS)
-                } else if game.coal > KINDLE_COAL_MAX {
-                    ("Too much coal - light the firebox".to_string(), FIRE_HOT)
-                } else {
-                    ("Light the firebox".to_string(), PANEL_LIGHT)
-                };
-                set_text(&mut text, message);
-                set_color(&mut color, tone);
-            }
             HudText::Feedback => {
                 if fx.timer > 0.0 {
                     let alpha = (fx.timer / fx.duration).clamp(0.0, 1.0);
@@ -1064,13 +964,7 @@ pub(super) fn update_hud(
                     set_color(&mut color, GOLD.with_alpha(alpha));
                 } else {
                     let (hint, tone) = if !game.is_lit() {
-                        if game.coal <= 0.0 {
-                            ("SHOVEL A LITTLE COAL (SPACE)", MUTED)
-                        } else if game.coal > KINDLE_COAL_MAX {
-                            ("TOO MUCH COAL - LIGHT THE FIREBOX (K)", RED)
-                        } else {
-                            ("ADD WOOL & OILY RAGS TO LIGHT THE FIRE (K)", MUTED)
-                        }
+                        ("SHOVEL COAL TO LIGHT THE FIRE (SPACE)", MUTED)
                     } else if game.coal <= 0.0 {
                         ("DYING FIRE - SHOVEL COAL (SPACE)", RED)
                     } else if game.coal > FIREBOX_OVERFEED {
@@ -1175,7 +1069,7 @@ pub(super) fn update_hud(
                     set_text(&mut text, toast.message.clone());
                     set_color(&mut color, if toast.ok { GREEN } else { RED });
                 } else {
-                    set_text(&mut text, "Keep the fire even. The line has no end.");
+                    set_text(&mut text, "Keep the fire even.");
                     set_color(&mut color, MUTED);
                 }
             }
@@ -1205,24 +1099,6 @@ pub(super) fn update_hud(
                     node.width = width;
                 }
                 set_bg(&mut bg, info.accent);
-            }
-            GaugeRole::Band => {
-                let start = (info.recommended.0 / denom).clamp(0.0, 1.0) as f32;
-                let end = (info.recommended.1 / denom).clamp(0.0, 1.0) as f32;
-                let left = percent(start * 100.0);
-                let width = percent((end - start).max(0.0) * 100.0);
-                if node.left != left {
-                    node.left = left;
-                }
-                if node.width != width {
-                    node.width = width;
-                }
-                let tone = if end > start {
-                    GAUGE_RECOMMENDED.with_alpha(0.42)
-                } else {
-                    Color::NONE
-                };
-                set_bg(&mut bg, tone);
             }
             GaugeRole::Needle => {
                 let left = percent(fraction * 100.0);

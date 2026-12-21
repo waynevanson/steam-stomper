@@ -8,7 +8,6 @@ use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
 pub mod create_lobby_reducer;
 pub mod join_lobby_reducer;
-pub mod kindle_reducer;
 pub mod leave_lobby_reducer;
 pub mod lobby_type;
 pub mod lobby_view_table;
@@ -19,7 +18,6 @@ pub mod tick_lobby_reducer;
 
 pub use create_lobby_reducer::create_lobby;
 pub use join_lobby_reducer::join_lobby;
-pub use kindle_reducer::kindle;
 pub use leave_lobby_reducer::leave_lobby;
 pub use lobby_type::Lobby;
 pub use lobby_view_table::*;
@@ -45,7 +43,6 @@ pub enum Reducer {
         code: String,
         callsign: String,
     },
-    Kindle,
     LeaveLobby,
     Shovel,
     TickLobby,
@@ -60,7 +57,6 @@ impl __sdk::Reducer for Reducer {
         match self {
             Reducer::CreateLobby { .. } => "create_lobby",
             Reducer::JoinLobby { .. } => "join_lobby",
-            Reducer::Kindle => "kindle",
             Reducer::LeaveLobby => "leave_lobby",
             Reducer::Shovel => "shovel",
             Reducer::TickLobby => "tick_lobby",
@@ -85,7 +81,6 @@ impl __sdk::Reducer for Reducer {
                     callsign: callsign.clone(),
                 })
             }
-            Reducer::Kindle => __sats::bsatn::to_vec(&kindle_reducer::KindleArgs {}),
             Reducer::LeaveLobby => __sats::bsatn::to_vec(&leave_lobby_reducer::LeaveLobbyArgs {}),
             Reducer::Shovel => __sats::bsatn::to_vec(&shovel_reducer::ShovelArgs {}),
             Reducer::TickLobby => __sats::bsatn::to_vec(&tick_lobby_reducer::TickLobbyArgs {}),

@@ -1,7 +1,7 @@
 //! Helpers for invoking lobby reducers and reporting reducer errors.
 
 use crate::module_bindings::{
-    create_lobby as CreateLobbyReducer, join_lobby as JoinLobbyReducer, kindle as KindleReducer,
+    create_lobby as CreateLobbyReducer, join_lobby as JoinLobbyReducer,
     leave_lobby as LeaveLobbyReducer, shovel as ShovelReducer, tick_lobby as TickLobbyReducer,
 };
 
@@ -57,16 +57,6 @@ pub fn leave_lobby(conn: &StdbConn, feedback: &ReducerFeedback) {
 pub fn shovel(conn: &StdbConn, feedback: &ReducerFeedback) {
     if let Err(err) = conn.reducers().shovel() {
         feedback.push_error(format!("shovel: {err}"));
-    }
-}
-
-pub fn kindle(conn: &StdbConn, feedback: &ReducerFeedback) {
-    let out = feedback.clone();
-    if let Err(err) = conn
-        .reducers()
-        .kindle_then(move |_, result| report(&out, result))
-    {
-        feedback.push_error(format!("kindle: {err}"));
     }
 }
 

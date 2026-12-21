@@ -50,7 +50,6 @@ pub fn add_ui(app: &mut App) {
                 systems::animate_scene,
                 systems::animate_furnace,
                 systems::update_furnace_button,
-                systems::update_action_buttons,
                 systems::show_feedback,
                 systems::update_lobby_ui,
                 systems::update_hud,

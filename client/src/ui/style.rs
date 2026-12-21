@@ -50,14 +50,10 @@ pub(super) const TRAIN_RED: Color = Color::srgb(0.494, 0.145, 0.098);
 pub(super) const TRAIN_METAL: Color = Color::srgb(0.718, 0.573, 0.294);
 pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 
-pub(super) const KINDLE_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
-pub(super) const KINDLE_BUTTON_HOVER: Color = Color::srgb(0.541, 0.184, 0.122);
-pub(super) const KINDLE_BUTTON_PRESSED: Color = Color::srgb(0.349, 0.110, 0.075);
-pub(super) const ACTION_BUTTON_DISABLED: Color = Color::srgb(0.302, 0.282, 0.231);
+pub(super) const RESET_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
 
 // Brass-bezelled instruments on the parchment gauge card.
 pub(super) const GAUGE_TRACK: Color = Color::srgb(0.122, 0.098, 0.082);
-pub(super) const GAUGE_RECOMMENDED: Color = Color::srgb(0.345, 0.678, 0.427);
 pub(super) const GAUGE_NEEDLE: Color = Color::srgb(0.976, 0.945, 0.866);
 pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
 pub(super) const GAUGE_COAL: Color = Color::srgb(0.922, 0.561, 0.200);
@@ -71,7 +67,6 @@ pub(super) const FURNACE_MORTAR: Color = Color::srgb(0.235, 0.122, 0.086);
 pub(super) const FURNACE_IRON: Color = Color::srgb(0.165, 0.141, 0.125);
 pub(super) const FIREBOX_DARK: Color = Color::srgb(0.063, 0.043, 0.035);
 pub(super) const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
-pub(super) const FIRE_HOT: Color = Color::srgb(0.949, 0.639, 0.180);
 pub(super) const COAL_LUMP: Color = Color::srgb(0.090, 0.075, 0.078);
 pub(super) const COAL_EDGE: Color = Color::srgb(0.290, 0.251, 0.235);
 
