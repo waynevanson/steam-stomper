@@ -76,7 +76,7 @@ pub(super) const PRESSURE_START_DEG: f32 = -120.0;
 pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
 
 // Mobile-portrait page rhythm. The furnace panel takes the leftover height.
-pub(super) const PAGE_PADDING: f32 = 8.0;
+pub(super) const PAGE_PADDING: f32 = 0.0;
 pub(super) const PAGE_GAP: f32 = 5.0;
 pub(super) const SCENE_HEIGHT: f32 = 72.0;
 pub(super) const SLEEPER_SPACING: f32 = 38.0;
