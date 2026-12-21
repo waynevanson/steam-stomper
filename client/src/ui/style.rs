@@ -79,7 +79,6 @@ pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
 pub(super) const PAGE_PADDING: f32 = 8.0;
 pub(super) const PAGE_GAP: f32 = 5.0;
 pub(super) const SCENE_HEIGHT: f32 = 72.0;
-pub(super) const SCENE_BORDER: f32 = 2.0;
 pub(super) const SLEEPER_SPACING: f32 = 38.0;
 pub(super) const SLEEPERS_PER_STRIP: usize = 48;
 pub(super) const STRIP_WIDTH: f32 = SLEEPER_SPACING * SLEEPERS_PER_STRIP as f32;
@@ -98,24 +97,14 @@ pub(super) fn card_node() -> Node {
             bottom: px(5.0),
         },
         row_gap: px(3.0),
-        border: UiRect::all(px(2.0)),
+        border: UiRect::all(px(1.0)),
         border_radius: BorderRadius::all(px(4.0)),
         ..default()
     }
 }
 
 pub(super) fn paper_style() -> impl Bundle {
-    (
-        BackgroundColor(PANEL),
-        BorderColor::all(CARD_BORDER),
-        BoxShadow::new(
-            Color::srgba(0.01, 0.015, 0.01, 0.45),
-            px(0.0),
-            px(3.0),
-            px(0.0),
-            px(8.0),
-        ),
-    )
+    (BackgroundColor(PANEL), BorderColor::all(CARD_INNER))
 }
 
 pub(super) fn hud_text(

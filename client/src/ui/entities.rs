@@ -144,7 +144,7 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 top: px(4.0),
                 bottom: px(4.0),
             },
-            border: UiRect::all(px(2.0)),
+            border: UiRect::all(px(1.0)),
             border_radius: BorderRadius::all(px(3.0)),
             ..default()
         },
@@ -249,19 +249,12 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             width: percent(100.0),
             height: px(SCENE_HEIGHT),
             overflow: Overflow::clip(),
-            border: UiRect::all(px(SCENE_BORDER)),
+            border: UiRect::all(px(1.0)),
             border_radius: BorderRadius::all(px(2.0)),
             ..default()
         },
         BackgroundColor(SKY),
-        BorderColor::all(CARD_BORDER),
-        BoxShadow::new(
-            Color::srgba(0.0, 0.0, 0.0, 0.40),
-            px(0.0),
-            px(3.0),
-            px(0.0),
-            px(6.0),
-        ),
+        BorderColor::all(CARD_INNER),
     ))
     .with_children(|scene| {
         scene.spawn((
@@ -770,7 +763,7 @@ fn spawn_furnace_panel(
             flex_direction: FlexDirection::Column,
             padding: UiRect::all(px(8.0)),
             row_gap: px(3.0),
-            border: UiRect::all(px(2.0)),
+            border: UiRect::all(px(1.0)),
             border_radius: BorderRadius::all(px(5.0)),
             ..default()
         },
@@ -1297,7 +1290,7 @@ fn spawn_crew_card(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 bottom: px(5.0),
             },
             row_gap: px(2.0),
-            border: UiRect::all(px(2.0)),
+            border: UiRect::all(px(1.0)),
             border_radius: BorderRadius::all(px(4.0)),
             ..default()
         },
@@ -1811,7 +1804,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     flex_direction: FlexDirection::Column,
                     padding: UiRect::all(px(9.0)),
                     row_gap: px(4.0),
-                    border: UiRect::all(px(2.0)),
+                    border: UiRect::all(px(1.0)),
                     border_radius: BorderRadius::all(px(4.0)),
                     ..default()
                 },
