@@ -803,18 +803,21 @@ fn spawn_furnace_panel(
 
         card.spawn(Node {
             width: percent(100.0),
-            height: px(15.0),
+            min_height: px(30.0),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
         })
         .with_children(|row| {
-            row.spawn(hud_heading(
-                "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
-                fonts,
-                10.0,
-                MUTED,
-                HudText::Feedback,
+            row.spawn((
+                hud_heading(
+                    "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
+                    fonts,
+                    20.0,
+                    MUTED,
+                    HudText::Feedback,
+                ),
+                TextLayout::new(Justify::Center, LineBreak::WordBoundary),
             ));
         });
 
@@ -838,7 +841,7 @@ fn spawn_furnace_panel(
 
         card.spawn(Node {
             width: percent(100.0),
-            min_height: px(12.0),
+            min_height: px(24.0),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
@@ -848,7 +851,7 @@ fn spawn_furnace_panel(
                 Text::new("Dead fire - shovel coal!"),
                 TextFont {
                     font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(10.5),
+                    font_size: FontSize::Px(21.0),
                     ..default()
                 },
                 TextColor(RED),
@@ -858,7 +861,7 @@ fn spawn_furnace_panel(
 
         card.spawn(Node {
             width: percent(100.0),
-            min_height: px(12.0),
+            min_height: px(24.0),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
@@ -868,7 +871,7 @@ fn spawn_furnace_panel(
                 Text::new("Keep the fire even."),
                 TextFont {
                     font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(10.5),
+                    font_size: FontSize::Px(21.0),
                     ..default()
                 },
                 TextColor(MUTED),
@@ -881,14 +884,14 @@ fn spawn_furnace_panel(
 fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(66.0),
+            width: px(90.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             row_gap: px(2.0),
             ..default()
         })
         .with_children(|col| {
-            col.spawn(heading_label("HEAT", fonts, MUTED, 9.0));
+            col.spawn(heading_label("HEAT", fonts, MUTED, 18.0));
             col.spawn(Node {
                 width: px(30.0),
                 height: px(92.0),
@@ -981,7 +984,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             col.spawn(hud_text(
                 "0.00/1.00",
                 &fonts.bold,
-                9.5,
+                19.0,
                 INK,
                 HudText::GaugeValue(GaugeKind::Heat),
             ));
@@ -991,14 +994,14 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(102.0),
+            width: px(114.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             row_gap: px(2.0),
             ..default()
         })
         .with_children(|col| {
-            col.spawn(heading_label("PRESSURE", fonts, MUTED, 9.0));
+            col.spawn(heading_label("PRESSURE", fonts, MUTED, 18.0));
             col.spawn((
                 Node {
                     width: px(92.0),
@@ -1136,7 +1139,7 @@ fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             col.spawn(hud_text(
                 "0/175 psi",
                 &fonts.bold,
-                9.5,
+                19.0,
                 INK,
                 HudText::GaugeValue(GaugeKind::Pressure),
             ));
@@ -1146,7 +1149,7 @@ fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(82.0),
+            width: px(148.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Stretch,
             row_gap: px(2.0),
@@ -1161,11 +1164,11 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ..default()
             })
             .with_children(|row| {
-                row.spawn(heading_label("COAL", fonts, MUTED, 9.0));
+                row.spawn(heading_label("COAL", fonts, MUTED, 18.0));
                 row.spawn(hud_text(
                     "+2.0 coal",
                     &fonts.bold,
-                    9.0,
+                    18.0,
                     INK,
                     HudText::PerShovel,
                 ));
@@ -1272,7 +1275,7 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 row.spawn(hud_text(
                     "0.0/12",
                     &fonts.bold,
-                    10.0,
+                    20.0,
                     INK,
                     HudText::GaugeValue(GaugeKind::Coal),
                 ));
@@ -1698,7 +1701,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                 plate.spawn(hud_heading(
                     "+2.0 COAL - CLICK / SPACE",
                     fonts,
-                    11.0,
+                    22.0,
                     BRASS,
                     HudText::ShovelHint,
                 ));
