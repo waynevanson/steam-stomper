@@ -174,6 +174,11 @@ impl DevUi {
     }
 }
 
+#[derive(Resource, Default)]
+pub(super) struct OptionsUi {
+    pub(super) open: bool,
+}
+
 #[derive(Resource)]
 pub(super) struct Toast {
     pub(super) message: String,

@@ -11,7 +11,8 @@ use crate::net::LEADERBOARD_ROWS;
 use super::components::{
     Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart,
     GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
+    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
+    TrackLayer, TrainRoot, Wheel,
 };
 use super::resources::{FireSimulation, Fonts};
 use super::style::*;
@@ -123,11 +124,11 @@ pub(super) fn setup(
                 spawn_scene(page, &fonts);
                 spawn_stats(page, &fonts);
                 spawn_furnace_panel(page, &fonts, &fire_texture);
-                spawn_crew_card(page, &fonts);
                 spawn_footer(page, &fonts);
             });
 
             spawn_lobby_page(root, &fonts);
+            spawn_options_overlay(root, &fonts);
         });
 
     #[cfg(debug_assertions)]
@@ -1278,155 +1279,218 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             });
         });
 }
-fn spawn_crew_card(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+fn spawn_menu_button(
+    parent: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    label: &str,
+    action: OptionsAction,
+) {
+    parent
+        .spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            POINTER_CURSOR,
+            action,
+            Node {
+                height: px(22.0),
+                padding: UiRect {
+                    left: px(8.0),
+                    right: px(8.0),
+                    top: px(0.0),
+                    bottom: px(0.0),
+                },
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                border: UiRect::all(px(1.0)),
+                border_radius: BorderRadius::all(px(2.0)),
+                ..default()
+            },
+            BackgroundColor(PANEL_DIM),
+            BorderColor::all(CARD_BORDER),
+        ))
+        .with_children(|button| {
+            button.spawn((
+                Text::new(label),
+                TextFont {
+                    font: fonts.heading.clone().into(),
+                    font_size: FontSize::Px(9.0),
+                    weight: FontWeight::BOLD,
+                    ..default()
+                },
+                TextColor(EMBER),
+                LetterSpacing::Px(0.6),
+            ));
+        });
+}
+
+fn spawn_options_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn((
         Node {
+            display: Display::None,
+            position_type: PositionType::Absolute,
+            left: px(0.0),
+            top: px(0.0),
             width: percent(100.0),
-            flex_direction: FlexDirection::Column,
-            padding: UiRect {
-                left: px(8.0),
-                right: px(8.0),
-                top: px(5.0),
-                bottom: px(5.0),
-            },
-            row_gap: px(2.0),
-            border: UiRect::all(px(1.0)),
-            border_radius: BorderRadius::all(px(4.0)),
+            height: percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            padding: UiRect::all(px(12.0)),
             ..default()
         },
-        paper_style(),
+        BackgroundColor(Color::srgba(0.02, 0.035, 0.025, 0.72)),
+        GlobalZIndex(50),
+        OptionsOverlay,
     ))
-    .with_children(|card| {
-        card.spawn(Node {
-            width: percent(100.0),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            column_gap: px(6.0),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn(heading_label("CREW BOARD", fonts, EMBER, 11.0));
-            row.spawn((
-                Button,
-                ActivateOnPress,
-                Hovered::default(),
-                POINTER_CURSOR,
-                LobbyButton::Leave,
-                LeaveLobbyButton,
+    .with_children(|overlay| {
+        overlay
+            .spawn((
                 Node {
-                    display: Display::None,
-                    height: px(20.0),
-                    padding: UiRect {
-                        left: px(7.0),
-                        right: px(7.0),
-                        top: px(0.0),
-                        bottom: px(0.0),
-                    },
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::Center,
+                    width: percent(100.0),
+                    max_width: px(420.0),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::all(px(10.0)),
+                    row_gap: px(5.0),
                     border: UiRect::all(px(1.0)),
-                    border_radius: BorderRadius::all(px(2.0)),
+                    border_radius: BorderRadius::all(px(4.0)),
                     ..default()
                 },
-                BackgroundColor(PANEL_DIM),
-                BorderColor::all(CARD_BORDER),
+                paper_style(),
             ))
-            .with_children(|button| {
-                button.spawn((
-                    Text::new("LEAVE LOBBY"),
+            .with_children(|card| {
+                card.spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(6.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn(heading_label("OPTIONS", fonts, EMBER, 15.0));
+                    spawn_menu_button(row, fonts, "CLOSE", OptionsAction::Close);
+                });
+
+                spawn_ornament_rule(card, CARD_INNER);
+
+                card.spawn(heading_label("LOBBY", fonts, MUTED, 9.5));
+                card.spawn((
+                    Text::new("Connecting to the depot..."),
                     TextFont {
-                        font: fonts.heading.clone().into(),
-                        font_size: FontSize::Px(9.0),
-                        weight: FontWeight::BOLD,
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(11.0),
                         ..default()
                     },
-                    TextColor(EMBER),
-                    LetterSpacing::Px(0.5),
+                    TextColor(MUTED),
+                    HudText::BoardSummary,
                 ));
-            });
-        });
-
-        card.spawn(Node {
-            width: percent(100.0),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            column_gap: px(6.0),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn((
-                Text::new("Connecting to the depot..."),
-                TextFont {
-                    font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(9.0),
-                    ..default()
-                },
-                TextColor(MUTED),
-                HudText::BoardSummary,
-            ));
-            row.spawn((
-                Text::new("You: 0 m (local)"),
-                TextFont {
-                    font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(9.0),
-                    ..default()
-                },
-                TextColor(GOLD),
-                HudText::LeaderSelf,
-            ));
-        });
-
-        // Eight crew slots in two columns, four rows.
-        card.spawn(Node {
-            width: percent(100.0),
-            flex_direction: FlexDirection::Row,
-            flex_wrap: FlexWrap::Wrap,
-            row_gap: px(1.0),
-            ..default()
-        })
-        .with_children(|grid| {
-            for index in 0..LEADERBOARD_ROWS {
-                grid.spawn((
-                    Node {
-                        width: percent(50.0),
-                        min_height: px(12.0),
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::SpaceBetween,
-                        column_gap: px(4.0),
-                        padding: UiRect {
-                            left: px(0.0),
-                            right: px(6.0),
-                            top: px(0.0),
-                            bottom: px(0.0),
-                        },
-                        border: UiRect {
-                            left: px(0.0),
-                            right: px(0.0),
-                            top: px(0.0),
-                            bottom: px(1.0),
-                        },
+                card.spawn((
+                    Text::new("You: 0 m (local)"),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(11.0),
                         ..default()
                     },
-                    BorderColor::all(PAPER_EDGE.with_alpha(0.55)),
+                    TextColor(GOLD),
+                    HudText::LeaderSelf,
+                ));
+                card.spawn((
+                    Button,
+                    ActivateOnPress,
+                    Hovered::default(),
+                    POINTER_CURSOR,
+                    LobbyButton::Leave,
+                    LeaveLobbyButton,
+                    Node {
+                        display: Display::None,
+                        width: percent(100.0),
+                        height: px(32.0),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::Center,
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(2.0)),
+                        ..default()
+                    },
+                    BackgroundColor(PANEL_DIM),
+                    BorderColor::all(CARD_BORDER),
                 ))
-                .with_children(|cell| {
-                    cell.spawn(hud_text(
-                        format!("{}. -", index + 1),
-                        &fonts.bold,
-                        8.5,
-                        DIM,
-                        HudText::LeaderName(index),
-                    ));
-                    cell.spawn(hud_text(
-                        "",
-                        &fonts.body,
-                        8.0,
-                        DIM,
-                        HudText::LeaderDistance(index),
+                .with_children(|button| {
+                    button.spawn((
+                        Text::new("LEAVE LOBBY"),
+                        TextFont {
+                            font: fonts.heading.clone().into(),
+                            font_size: FontSize::Px(10.0),
+                            weight: FontWeight::BOLD,
+                            ..default()
+                        },
+                        TextColor(EMBER),
+                        LetterSpacing::Px(0.7),
                     ));
                 });
-            }
-        });
+
+                spawn_ornament_rule(card, CARD_INNER);
+
+                card.spawn(heading_label("CREW BOARD", fonts, EMBER, 11.0));
+                card.spawn(Node {
+                    width: percent(100.0),
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
+                    row_gap: px(2.0),
+                    ..default()
+                })
+                .with_children(|grid| {
+                    for index in 0..LEADERBOARD_ROWS {
+                        grid.spawn((
+                            Node {
+                                width: percent(50.0),
+                                min_height: px(16.0),
+                                align_items: AlignItems::Center,
+                                justify_content: JustifyContent::SpaceBetween,
+                                column_gap: px(5.0),
+                                padding: UiRect {
+                                    left: px(0.0),
+                                    right: px(8.0),
+                                    top: px(0.0),
+                                    bottom: px(0.0),
+                                },
+                                border: UiRect {
+                                    left: px(0.0),
+                                    right: px(0.0),
+                                    top: px(0.0),
+                                    bottom: px(1.0),
+                                },
+                                ..default()
+                            },
+                            BorderColor::all(PAPER_EDGE.with_alpha(0.55)),
+                        ))
+                        .with_children(|cell| {
+                            cell.spawn(hud_text(
+                                format!("{}. -", index + 1),
+                                &fonts.bold,
+                                10.0,
+                                DIM,
+                                HudText::LeaderName(index),
+                            ));
+                            cell.spawn(hud_text(
+                                "",
+                                &fonts.body,
+                                9.5,
+                                DIM,
+                                HudText::LeaderDistance(index),
+                            ));
+                        });
+                    }
+                });
+
+                card.spawn((
+                    Text::new("Press ESC or CLOSE to return to the engine."),
+                    TextFont {
+                        font: fonts.italic.clone().into(),
+                        font_size: FontSize::Px(9.0),
+                        ..default()
+                    },
+                    TextColor(DIM),
+                ));
+            });
     });
 }
 fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture: &Handle<Image>) {
@@ -1695,41 +1759,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             TextColor(FOOTER_DIM),
             LetterSpacing::Px(0.4),
         ));
-        row.spawn(Node {
-            align_items: AlignItems::Center,
-            column_gap: px(5.0),
-            ..default()
-        })
-        .with_children(|ornament| {
-            ornament.spawn((
-                Node {
-                    width: px(22.0),
-                    height: px(1.0),
-                    ..default()
-                },
-                BackgroundColor(BRASS_DEEP.with_alpha(0.6)),
-            ));
-            ornament.spawn((
-                Node {
-                    width: px(4.0),
-                    height: px(4.0),
-                    ..default()
-                },
-                BackgroundColor(BRASS_DEEP),
-                UiTransform {
-                    rotation: Rot2::radians(std::f32::consts::FRAC_PI_4),
-                    ..default()
-                },
-            ));
-            ornament.spawn((
-                Node {
-                    width: px(22.0),
-                    height: px(1.0),
-                    ..default()
-                },
-                BackgroundColor(BRASS_DEEP.with_alpha(0.6)),
-            ));
-        });
+        spawn_menu_button(row, fonts, "OPTIONS", OptionsAction::Open);
     });
 }
 fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
@@ -2138,16 +2168,6 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             TextColor(FOOTER_DIM),
             LetterSpacing::Px(0.3),
         ));
-        row.spawn((
-            Text::new("PICK A LINE. START A CREW."),
-            TextFont {
-                font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(9.0),
-                weight: FontWeight::BOLD,
-                ..default()
-            },
-            TextColor(BRASS),
-            LetterSpacing::Px(0.8),
-        ));
+        spawn_menu_button(row, fonts, "OPTIONS", OptionsAction::Open);
     });
 }

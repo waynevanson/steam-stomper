@@ -98,6 +98,15 @@ pub(super) struct LobbyVisibilityButton(pub(super) bool);
 #[derive(Component)]
 pub(crate) struct FurnaceButton;
 
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum OptionsAction {
+    Open,
+    Close,
+}
+
+#[derive(Component)]
+pub(super) struct OptionsOverlay;
+
 /// Marks the firebox image node fed by the Eulerian fire simulation.
 #[derive(Component)]
 pub(super) struct FurnaceFlame;

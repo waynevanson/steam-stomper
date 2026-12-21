@@ -24,7 +24,7 @@ use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
-use resources::{DevUi, LobbyUi, Toast};
+use resources::{DevUi, LobbyUi, OptionsUi, Toast};
 pub(crate) use resources::{FireSimulation, ShovelFx};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
@@ -35,9 +35,11 @@ pub fn add_ui(app: &mut App) {
         .init_resource::<ShovelFx>()
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()
+        .init_resource::<OptionsUi>()
         .insert_resource(DevUi::from_env())
         .add_observer(systems::on_activate)
         .add_observer(systems::on_lobby_activate)
+        .add_observer(systems::on_options_activate)
         .add_systems(Startup, entities::setup)
         .add_systems(
             Update,
@@ -51,6 +53,7 @@ pub fn add_ui(app: &mut App) {
                 systems::animate_furnace,
                 systems::update_furnace_button,
                 systems::show_feedback,
+                systems::update_options_ui,
                 systems::update_lobby_ui,
                 systems::update_hud,
                 systems::quit_on_escape,

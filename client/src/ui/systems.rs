@@ -17,9 +17,10 @@ use crate::save::SaveState;
 use super::components::{
     Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole,
     HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot, Wheel,
+    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
+    TrackLayer, TrainRoot, Wheel,
 };
-use super::resources::{DevUi, FireSimulation, LobbyUi, ShovelFx, Toast};
+use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, ShovelFx, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -84,13 +85,14 @@ pub(super) fn keyboard_input(
     mut hold: Local<f32>,
     state: Res<NetState>,
     dev: Res<DevUi>,
+    options: Res<OptionsUi>,
     mut game: ResMut<GameState>,
     mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
-    if !state.can_play() || dev.open {
+    if !state.can_play() || dev.open || options.open {
         *hold = 0.0;
         return;
     }
@@ -136,10 +138,43 @@ pub(super) fn keyboard_input(
     }
 }
 
-pub(super) fn quit_on_escape(keys: Res<ButtonInput<KeyCode>>, mut exit: MessageWriter<AppExit>) {
+pub(super) fn quit_on_escape(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut options: ResMut<OptionsUi>,
+    mut exit: MessageWriter<AppExit>,
+) {
     if keys.just_pressed(KeyCode::Escape) {
-        exit.write(AppExit::Success);
+        if options.open {
+            options.open = false;
+        } else {
+            exit.write(AppExit::Success);
+        }
     }
+}
+
+pub(super) fn update_options_ui(
+    options: Res<OptionsUi>,
+    mut overlays: Query<&mut Node, With<OptionsOverlay>>,
+) {
+    let display = if options.open {
+        Display::Flex
+    } else {
+        Display::None
+    };
+    for mut node in &mut overlays {
+        set_display(&mut node, display);
+    }
+}
+
+pub(super) fn on_options_activate(
+    activate: On<Activate>,
+    buttons: Query<&OptionsAction>,
+    mut options: ResMut<OptionsUi>,
+) {
+    let Ok(action) = buttons.get(activate.entity) else {
+        return;
+    };
+    options.open = matches!(*action, OptionsAction::Open);
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -270,12 +305,13 @@ const TEXT_KEYS: &[(KeyCode, char)] = &[
 pub(super) fn lobby_keyboard(
     keys: Res<ButtonInput<KeyCode>>,
     state: Res<NetState>,
+    options: Res<OptionsUi>,
     mut ui: ResMut<LobbyUi>,
     save: Res<SaveState>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
-    if !state.show_lobby_browser() {
+    if !state.show_lobby_browser() || options.open {
         return;
     }
     let Some(field) = ui.focus else {
