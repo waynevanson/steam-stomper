@@ -104,14 +104,9 @@ pub(super) enum ActionButton {
     Kindle,
 }
 
+/// Marks the firebox image node fed by the Eulerian fire simulation.
 #[derive(Component)]
-pub(super) struct FurnaceFlame {
-    pub(super) phase: f32,
-    pub(super) speed: f32,
-    pub(super) height: f32,
-    pub(super) color: Color,
-    pub(super) alpha: f32,
-}
+pub(super) struct FurnaceFlame;
 
 #[derive(Component)]
 pub(super) struct FurnaceGlow;

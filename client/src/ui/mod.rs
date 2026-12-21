@@ -22,7 +22,7 @@ use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
-pub(crate) use resources::{FlameTextures, ShovelFx};
+pub(crate) use resources::{FireSimulation, ShovelFx};
 use resources::{LobbyUi, Toast};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
@@ -42,6 +42,7 @@ pub fn add_ui(app: &mut App) {
                 systems::lobby_keyboard,
                 systems::keyboard_input,
                 systems::simulate,
+                systems::simulate_fire,
                 systems::tick_ui_fx,
                 systems::animate_scene,
                 systems::animate_furnace,

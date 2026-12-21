@@ -6,6 +6,7 @@
 //! (`CLEVELAND_STEAMER_OFFLINE=1`) the game falls back to a local solo run.
 
 mod capture;
+mod fire;
 mod game;
 mod module_bindings;
 mod net;

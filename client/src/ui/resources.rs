@@ -1,6 +1,10 @@
 //! Resources owned by the UI layer.
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+
+use crate::fire::{FireFluid, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_WIDTH};
 
 use super::components::LobbyField;
 
@@ -48,10 +52,77 @@ impl ShovelFx {
     }
 }
 
-/// Handles to the four procedurally generated flame textures, kept so the
-/// capture loop can export the source images.
+/// The live Eulerian fire simulation and the texture it renders into.
 #[derive(Resource)]
-pub(crate) struct FlameTextures(pub(crate) [Handle<Image>; 4]);
+pub(crate) struct FireSimulation {
+    pub(crate) fluid: FireFluid,
+    pub(crate) texture: Handle<Image>,
+    pixels: Vec<u8>,
+    accumulator: f32,
+    warmed: bool,
+}
+
+impl FireSimulation {
+    pub(crate) fn new(images: &mut Assets<Image>) -> Self {
+        let image = Image::new(
+            Extent3d {
+                width: TEXTURE_WIDTH,
+                height: TEXTURE_HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            vec![0u8; TEXTURE_BYTES],
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::default(),
+        );
+        Self {
+            fluid: FireFluid::default(),
+            texture: images.add(image),
+            pixels: vec![0u8; TEXTURE_BYTES],
+            accumulator: 0.0,
+            warmed: false,
+        }
+    }
+
+    /// Advance the simulation in fixed substeps and upload the rendered field.
+    pub(crate) fn step(&mut self, dt: f32, input: FireInput, images: &mut Assets<Image>) {
+        const FIXED_DT: f32 = 1.0 / 60.0;
+        const MAX_STEPS: usize = 4;
+        const WARMUP_STEPS: usize = 60;
+        let mut stepped = false;
+        if !self.warmed {
+            self.warmed = true;
+            if input.burning {
+                for _ in 0..WARMUP_STEPS {
+                    self.fluid.simulate(FIXED_DT, &input);
+                }
+                stepped = true;
+            }
+        }
+        self.accumulator = (self.accumulator + dt.max(0.0)).min(FIXED_DT * MAX_STEPS as f32);
+        let mut steps = 0;
+        while self.accumulator >= FIXED_DT && steps < MAX_STEPS {
+            self.fluid.simulate(FIXED_DT, &input);
+            self.accumulator -= FIXED_DT;
+            steps += 1;
+            stepped = true;
+        }
+        if !stepped {
+            return;
+        }
+        self.fluid.render_into(&mut self.pixels);
+        if let Some(mut image) = images.get_mut(&self.texture) {
+            if let Some(data) = image.data.as_mut() {
+                data.copy_from_slice(&self.pixels);
+            }
+        }
+    }
+
+    /// A raw copy of the last rendered temperature texture, for capture.
+    pub(crate) fn snapshot(&self) -> Option<image::RgbaImage> {
+        image::RgbaImage::from_raw(TEXTURE_WIDTH, TEXTURE_HEIGHT, self.pixels.clone())
+    }
+}
 
 #[derive(Resource)]
 pub(super) struct LobbyUi {

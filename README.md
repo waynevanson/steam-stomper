@@ -232,7 +232,7 @@ PNGs, GIFs, and contact sheets:
 ```
 
 Outputs land in `captures/<scenario>/` (for example
-`firebox-contact-sheet.png` and `textures/flame-contact-sheet.png`). Capture
+`firebox-contact-sheet.png` and `textures/fire-contact-sheet.png`). Capture
 mode runs offline and never touches the player's save. See [`AGENTS.md`](AGENTS.md)
 for the full feedback-loop guide.
 

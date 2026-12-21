@@ -1,7 +1,7 @@
 //! Deterministic visual capture for inspecting the game's images and animation.
 //!
 //! Setting `CLEVELAND_STEAMER_CAPTURE` to an output directory runs the client
-//! offline in a scripted [`CaptureScenario`], exports the procedural flame
+//! offline in a scripted [`CaptureScenario`], exports the raw fire simulation
 //! textures, screenshots a sequence of frames, and writes animated GIFs plus
 //! contact sheets. Everything lands under the chosen directory so an agent or
 //! developer can inspect the result with an image viewer or `read_file`.
@@ -15,7 +15,7 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
 use crate::game::GameState;
-use crate::ui::{FlameTextures, FurnaceButton, ShovelFx};
+use crate::ui::{FireSimulation, FurnaceButton, ShovelFx};
 
 const DEFAULT_FRAMES: usize = 24;
 const DEFAULT_FPS: u32 = 12;
@@ -26,8 +26,8 @@ const CONTACT_COLUMNS: usize = 4;
 const CONTACT_GAP: u32 = 4;
 const CONTACT_MAX_TILES: usize = 12;
 const FURNACE_PADDING: f32 = 24.0;
-const FLAME_SCALE: u32 = 2;
-const FLAME_GAP: u32 = 8;
+const FIRE_SCALE: u32 = 2;
+const FIRE_GAP: u32 = 8;
 const SHEET_BG: Rgba<u8> = Rgba([12, 18, 15, 255]);
 const FIREBOX_BG: Rgba<u8> = Rgba([16, 11, 9, 255]);
 
@@ -172,6 +172,7 @@ fn env_parse<T: std::str::FromStr>(key: &str) -> Option<T> {
 struct FrameRecord {
     small: RgbaImage,
     furnace: Option<RgbaImage>,
+    fire: Option<RgbaImage>,
 }
 
 #[derive(Resource)]
@@ -203,7 +204,13 @@ impl CaptureState {
         }
     }
 
-    fn receive_frame(&mut self, index: usize, image: &Image, furnace_rect: Option<Rect>) {
+    fn receive_frame(
+        &mut self,
+        index: usize,
+        image: &Image,
+        furnace_rect: Option<Rect>,
+        fire_snapshot: Option<RgbaImage>,
+    ) {
         self.pending = self.pending.saturating_sub(1);
         let rgba = match image.clone().try_into_dynamic() {
             Ok(dynamic) => dynamic.to_rgba8(),
@@ -248,8 +255,23 @@ impl CaptureState {
             }
         }
 
+        if let Some(fire) = &fire_snapshot {
+            let fire_path = self
+                .config
+                .dir
+                .join("textures")
+                .join(format!("fire-{index:03}.png"));
+            if let Err(err) = save_rgba(&fire_path, fire) {
+                error!("could not write {}: {err}", fire_path.display());
+            }
+        }
+
         if let Some(slot) = self.frames.get_mut(index) {
-            *slot = Some(FrameRecord { small, furnace });
+            *slot = Some(FrameRecord {
+                small,
+                furnace,
+                fire: fire_snapshot,
+            });
         }
     }
 
@@ -295,6 +317,21 @@ impl CaptureState {
             )?;
         }
 
+        let fire_frames: Vec<&RgbaImage> = records
+            .iter()
+            .filter_map(|record| record.fire.as_ref())
+            .collect();
+        if !fire_frames.is_empty() {
+            let fire_tiles: Vec<&RgbaImage> = sample_indices(fire_frames.len(), CONTACT_MAX_TILES)
+                .into_iter()
+                .map(|index| fire_frames[index])
+                .collect();
+            let textures_dir = self.config.dir.join("textures");
+            if let Err(err) = write_fire_contact_sheet(&textures_dir, &fire_tiles) {
+                error!("could not write fire contact sheet: {err}");
+            }
+        }
+
         Ok(())
     }
 }
@@ -311,7 +348,6 @@ pub fn add_capture(app: &mut App, config: CaptureConfig) {
     let state = CaptureState::new(config.clone());
     app.insert_resource(config)
         .insert_resource(state)
-        .add_systems(PostStartup, export_textures)
         .add_systems(Last, drive_capture);
 }
 
@@ -328,7 +364,7 @@ fn prepare_output_dir(dir: &Path) -> std::io::Result<()> {
             let name = name.to_string_lossy();
             let stale = name.ends_with(".png")
                 && (if sub == "textures" {
-                    name.starts_with("flame-")
+                    name.starts_with("fire-") || name.starts_with("flame-")
                 } else {
                     name.starts_with("frame-")
                 });
@@ -349,47 +385,6 @@ fn prepare_output_dir(dir: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
-}
-
-fn export_textures(
-    config: Res<CaptureConfig>,
-    textures: Res<FlameTextures>,
-    images: Res<Assets<Image>>,
-) {
-    let textures_dir = config.dir.join("textures");
-    let mut exported = Vec::new();
-    for (index, handle) in textures.0.iter().enumerate() {
-        let Some(image) = images.get(handle) else {
-            warn!("flame texture {index} is not available yet");
-            continue;
-        };
-        let Some(data) = image.data.as_deref() else {
-            continue;
-        };
-        let path = textures_dir.join(format!("flame-{index}.png"));
-        match image::save_buffer_with_format(
-            &path,
-            data,
-            image.width(),
-            image.height(),
-            image::ColorType::Rgba8,
-            image::ImageFormat::Png,
-        ) {
-            Ok(()) => exported.push(path),
-            Err(err) => error!("could not write {}: {err}", path.display()),
-        }
-    }
-
-    if !exported.is_empty() {
-        if let Err(err) = write_flame_contact_sheet(&textures_dir, &exported) {
-            error!("could not write flame contact sheet: {err}");
-        }
-    }
-    info!(
-        "captured {} procedural flame textures to {}",
-        exported.len(),
-        textures_dir.display()
-    );
 }
 
 type FurnaceLayoutQuery<'w, 's> =
@@ -451,8 +446,10 @@ fn drive_capture(
         });
 
         commands.spawn(Screenshot::primary_window()).observe(
-            move |trigger: On<ScreenshotCaptured>, mut state: ResMut<CaptureState>| {
-                state.receive_frame(index, &trigger.image, furnace_rect);
+            move |trigger: On<ScreenshotCaptured>,
+                  mut state: ResMut<CaptureState>,
+                  fire: Res<FireSimulation>| {
+                state.receive_frame(index, &trigger.image, furnace_rect, fire.snapshot());
             },
         );
     }
@@ -577,30 +574,29 @@ fn write_crop_contact_sheet(path: &Path, tiles: &[&RgbaImage]) -> std::io::Resul
     save_rgba(path, &canvas)
 }
 
-fn write_flame_contact_sheet(dir: &Path, paths: &[PathBuf]) -> std::io::Result<()> {
-    let mut textures = Vec::with_capacity(paths.len());
-    for path in paths {
-        let texture = image::open(path).map_err(std::io::Error::other)?.to_rgba8();
-        textures.push(texture);
-    }
-    let Some(first) = textures.first() else {
+fn write_fire_contact_sheet(dir: &Path, tiles: &[&RgbaImage]) -> std::io::Result<()> {
+    let Some(first) = tiles.first() else {
         return Ok(());
     };
-    let tile_w = first.width() * FLAME_SCALE;
-    let tile_h = first.height() * FLAME_SCALE;
-    let width = textures.len() as u32 * tile_w + (textures.len() as u32 - 1) * FLAME_GAP;
-    let mut canvas = RgbaImage::from_pixel(width, tile_h, FIREBOX_BG);
-    for (index, texture) in textures.iter().enumerate() {
+    let cols = CONTACT_COLUMNS.min(tiles.len());
+    let rows = tiles.len().div_ceil(cols);
+    let tile_w = first.width() * FIRE_SCALE;
+    let tile_h = first.height() * FIRE_SCALE;
+    let width = cols as u32 * tile_w + (cols as u32 - 1) * FIRE_GAP;
+    let height = rows as u32 * tile_h + (rows as u32 - 1) * FIRE_GAP;
+    let mut canvas = RgbaImage::from_pixel(width, height, FIREBOX_BG);
+    for (index, texture) in tiles.iter().enumerate() {
         let resized = image::imageops::resize(
-            texture,
+            *texture,
             tile_w,
             tile_h,
             image::imageops::FilterType::Nearest,
         );
-        let x = index as u32 * (tile_w + FLAME_GAP);
-        composite_over(&mut canvas, &resized, x, 0);
+        let x = (index % cols) as u32 * (tile_w + FIRE_GAP);
+        let y = (index / cols) as u32 * (tile_h + FIRE_GAP);
+        composite_over(&mut canvas, &resized, x, y);
     }
-    save_rgba(&dir.join("flame-contact-sheet.png"), &canvas)
+    save_rgba(&dir.join("fire-contact-sheet.png"), &canvas)
 }
 
 fn composite_over(bottom: &mut RgbaImage, top: &RgbaImage, x: u32, y: u32) {

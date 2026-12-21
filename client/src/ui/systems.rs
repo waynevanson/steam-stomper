@@ -5,21 +5,22 @@ use bevy::prelude::*;
 use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
 
+use crate::fire::FireInput;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    UpgradeKind, AIRFLOW_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED,
-    KINDLE_COAL_MAX,
+    UpgradeKind, AIRFLOW_CAPACITY, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
+    FIREBOX_OVERFEED, KINDLE_COAL_MAX,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind,
-    GaugePart, GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow,
-    LobbyText, LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer,
-    TrainRoot, UpgradeButton, Wheel,
+    ActionButton, Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart,
+    GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    LobbyVisibilityButton, NetStatusDot, SmokePuff, StationBarFill, TrackLayer, TrainRoot,
+    UpgradeButton, Wheel,
 };
-use super::resources::{LobbyUi, ShovelFx, Toast};
+use super::resources::{FireSimulation, LobbyUi, ShovelFx, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -721,6 +722,28 @@ pub(super) fn simulate(time: Res<Time>, state: Res<NetState>, mut game: ResMut<G
     }
 }
 
+pub(super) fn simulate_fire(
+    time: Res<Time>,
+    game: Res<GameState>,
+    mut fire: ResMut<FireSimulation>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let choke = if game.coal > FIREBOX_OVERFEED {
+        ((game.coal - FIREBOX_OVERFEED) / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
+            .clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    let input = FireInput {
+        burning: game.is_burning(),
+        heat: game.fire_heat.clamp(0.0, 1.0) as f32,
+        bed: (game.coal / FIREBOX_EVEN_COAL).clamp(0.0, 1.0) as f32,
+        draft: (game.air / AIRFLOW_CAPACITY).clamp(0.0, 1.0) as f32,
+        choke,
+    };
+    fire.step(time.delta_secs(), input, &mut images);
+}
+
 pub(super) fn tick_ui_fx(time: Res<Time>, mut fx: ResMut<ShovelFx>, mut toast: ResMut<Toast>) {
     let dt = time.delta_secs();
     fx.tick(dt);
@@ -899,23 +922,8 @@ pub(super) fn update_action_buttons(game: Res<GameState>, mut buttons: ActionBut
     }
 }
 
-type FurnaceFlameQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static FurnaceFlame,
-        &'static mut ImageNode,
-        &'static mut UiTransform,
-    ),
-    (With<FurnaceFlame>, Without<FurnaceGlow>, Without<CoalToss>),
->;
-
-type FurnaceGlowQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut BackgroundColor,
-    (With<FurnaceGlow>, Without<FurnaceFlame>, Without<CoalToss>),
->;
+type FurnaceGlowQuery<'w, 's> =
+    Query<'w, 's, &'static mut BackgroundColor, (With<FurnaceGlow>, Without<CoalToss>)>;
 
 type CoalTossQuery<'w, 's> = Query<
     'w,
@@ -925,14 +933,13 @@ type CoalTossQuery<'w, 's> = Query<
         &'static mut Node,
         &'static mut UiTransform,
     ),
-    (With<CoalToss>, Without<FurnaceFlame>, Without<FurnaceGlow>),
+    (With<CoalToss>, Without<FurnaceGlow>),
 >;
 
 pub(super) fn animate_furnace(
     time: Res<Time>,
     game: Res<GameState>,
     fx: Res<ShovelFx>,
-    mut flames: FurnaceFlameQuery,
     mut glows: FurnaceGlowQuery,
     mut tosses: CoalTossQuery,
 ) {
@@ -940,52 +947,6 @@ pub(super) fn animate_furnace(
     let burning = game.is_burning();
     let heat = game.fire_heat.clamp(0.0, 1.0) as f32;
     let boost = fx.pulse;
-
-    for (flame, mut image, mut transform) in &mut flames {
-        if !burning || heat <= 0.0 {
-            if transform.scale != Vec2::ZERO {
-                transform.scale = Vec2::ZERO;
-            }
-            if image.color != flame.color.with_alpha(0.0) {
-                image.color = flame.color.with_alpha(0.0);
-            }
-            continue;
-        }
-        let strength = 0.35 + 0.65 * heat;
-        let t = elapsed * flame.speed + flame.phase;
-        // Two unsynchronised oscillations per flame keep the motion from
-        // reading as a regular sine wave.
-        let sway = t.sin() * 0.62 + (t * 0.53 + 1.3).sin() * 0.38;
-        let flicker = (t * 1.9).sin() * 0.55 + (t * 3.1 + 0.7).sin() * 0.45;
-        let stretch = (t * 1.1 + 0.5).sin();
-        let scale_y =
-            ((0.92 + 0.10 * stretch + 0.07 * flicker + 0.22 * boost) * strength).max(0.06);
-        let scale_x = ((1.0 - 0.10 * stretch + 0.05 * flicker + 0.10 * boost)
-            * (0.78 + 0.22 * strength))
-            .max(0.06);
-        let rotation = Rot2::radians(sway * 0.12);
-        // Pivot around the base so the coals keep the flame rooted.
-        let half_h = flame.height * 0.5 * scale_y;
-        let anchor_x = rotation.sin * half_h + flicker * 1.2;
-        let anchor_y = flame.height * 0.5 - rotation.cos * half_h - boost * 2.0;
-        let translation = Val2::px(anchor_x, anchor_y);
-        if transform.translation != translation {
-            transform.translation = translation;
-        }
-        if transform.rotation != rotation {
-            transform.rotation = rotation;
-        }
-        let scale = Vec2::new(scale_x, scale_y);
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
-        let alpha =
-            (flame.alpha * (0.86 + 0.14 * flicker) * strength + 0.18 * boost).clamp(0.0, 1.0);
-        let color = flame.color.with_alpha(alpha);
-        if image.color != color {
-            image.color = color;
-        }
-    }
 
     for mut bg in &mut glows {
         let alpha = if burning {
