@@ -57,6 +57,14 @@ let
 
   spacetimeCli = lib.getExe config.services.spacetime.package;
 
+  # SpacetimeDB issues access tokens per node, signed by that node's key, so a
+  # token saved by the user's global CLI login (for example a maincloud token)
+  # is rejected by the local node. Keep the sync script's CLI config beside the
+  # node's own state so the two share a lifetime: when the node's keys and
+  # control database are cleared, the stale local token is cleared with them.
+  localCliConfigDir = "${toString config.devenv.dotfile}/state/spacetime-cli";
+  localCliConfig = "${localCliConfigDir}/cli.toml";
+
   # One-shot server sync: wait for the node, publish the module, then
   # regenerate the Rust client bindings. devenv re-runs this whenever watched
   # server sources change. Startup waiting lives here rather than in an
@@ -76,17 +84,41 @@ let
       sleep 0.5
     done
 
+    cli_config=${lib.escapeShellArg localCliConfig}
+    publish_log=${lib.escapeShellArg "${localCliConfigDir}/publish.log"}
+    mkdir -p ${lib.escapeShellArg localCliConfigDir}
+
+    publish_module() {
+      ${spacetimeCli} --config-path "$cli_config" publish \
+        --server ${lib.escapeShellArg spacetimeUrl} \
+        --module-path server \
+        --delete-data=always \
+        --yes ${lib.escapeShellArg publishDatabase}
+    }
+
     echo "==> Publishing SpacetimeDB module to ${spacetimeUrl}"
-    ${spacetimeCli} publish \
-      --server ${lib.escapeShellArg spacetimeUrl} \
-      --module-path server \
-      --delete-data=always \
-      --yes ${lib.escapeShellArg publishDatabase}
+    for attempt in 1 2; do
+      if publish_module 2>&1 | tee "$publish_log"; then
+        break
+      fi
+      if [ "$attempt" -eq 1 ] && grep -q -E "Invalid token|401 Unauthorized" "$publish_log"; then
+        # The node's keys changed (or the config came from another node). Drop
+        # the rejected local token so the CLI logs in to this node again.
+        echo "==> Local SpacetimeDB rejected the saved token; requesting a fresh local identity"
+        rm -f "$cli_config"
+        continue
+      fi
+      if grep -q -E "403 Forbidden|is not authorized" "$publish_log"; then
+        echo "SpacetimeDB database ${publishDatabase} belongs to a different local identity." >&2
+        echo "Clear the local node state and run again: rm -rf ${toString config.devenv.dotfile}/state/spacetimedb" >&2
+      fi
+      exit 1
+    done
 
     echo "==> Regenerating Rust client bindings"
     bindings_dir=$(mktemp -d)
     trap 'rm -rf "$bindings_dir"' EXIT
-    ${spacetimeCli} generate \
+    ${spacetimeCli} --config-path "$cli_config" generate \
       --lang rust \
       --module-path server \
       --out-dir "$bindings_dir" \

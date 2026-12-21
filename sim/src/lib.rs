@@ -454,6 +454,26 @@ mod tests {
     }
 
     #[test]
+    fn distance_stays_when_the_fire_dies() {
+        let mut game = GameState {
+            coal: 0.25,
+            fire_heat: 1.0,
+            distance: 480.0,
+            fare: 120.0,
+            ..Default::default()
+        };
+        tick_for(&mut game, 10.0);
+        assert_eq!(game.coal, 0.0);
+        assert_eq!(game.fire_heat, 0.0);
+        assert!((game.distance - 482.5).abs() < 1e-9);
+
+        // A stopped train must keep the distance it already travelled.
+        tick_for(&mut game, 10.0);
+        assert!((game.distance - 482.5).abs() < 1e-9);
+        assert_eq!(game.current_speed(), 0.0);
+    }
+
+    #[test]
     fn the_fire_only_burns_coal_that_is_in_the_firebox() {
         let mut game = GameState {
             coal: 0.25,

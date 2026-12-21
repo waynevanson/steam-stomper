@@ -124,6 +124,17 @@ spacetime publish --server http://127.0.0.1:3000 \
   --yes cleveland-steamer
 ```
 
+Local nodes issue their own access tokens, signed by that node's key. A token
+saved by the global CLI login (for example a maincloud token, or one issued by
+a previous local node) is rejected with `401 Invalid token`. The old module
+stays published, and the client is left decoding its stale `lobby_view` rows.
+`devenv up` keeps the sync script's CLI config under
+`/tmp/cleveland-steamer-devenv/state/spacetime-cli/cli.toml` and recreates it
+when the node rejects the token. For a manual publish, pass `--config-path`
+pointing at a local config. If the node reports that the database belongs to
+another identity (403), stop the node, remove
+`/tmp/cleveland-steamer-devenv/state/spacetimedb`, and start it again.
+
 Inspect lobbies and members while the client is running. The raw tables are
 private, so query the views; the rows shown depend on the caller's identity:
 
