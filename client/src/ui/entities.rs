@@ -837,9 +837,9 @@ fn spawn_furnace_panel(
             ..default()
         })
         .with_children(|row| {
-            spawn_heat_gauge(row, fonts);
-            spawn_pressure_gauge(row, fonts);
             spawn_coal_gauge(row, fonts);
+            spawn_pressure_gauge(row, fonts);
+            spawn_heat_gauge(row, fonts);
         });
 
         card.spawn(Node {
@@ -1152,8 +1152,7 @@ fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            flex_grow: 1.0,
-            min_width: px(0.0),
+            width: px(82.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Stretch,
             row_gap: px(2.0),
