@@ -1097,16 +1097,16 @@ pub(super) fn update_hud(
         let warning_tone = if in_range { info.accent } else { GAUGE_WARNING };
         match part.role {
             GaugeRole::BarFill => {
-                let width = percent(fraction * 100.0);
-                if node.width != width {
-                    node.width = width;
+                let height = percent(fraction * 100.0);
+                if node.height != height {
+                    node.height = height;
                 }
                 set_bg(&mut bg, info.accent);
             }
             GaugeRole::BarNeedle => {
-                let left = percent(fraction * 100.0);
-                if node.left != left {
-                    node.left = left;
+                let bottom = percent(fraction * 100.0);
+                if node.bottom != bottom {
+                    node.bottom = bottom;
                 }
                 let tone = if in_range {
                     GAUGE_NEEDLE

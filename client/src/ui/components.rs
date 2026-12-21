@@ -34,9 +34,9 @@ pub(super) enum GaugeKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeRole {
-    /// Horizontal fill bar, sized by width percent.
+    /// Vertical fill bar, sized by height percent.
     BarFill,
-    /// Vertical marker on the fill bar, positioned by left percent.
+    /// Horizontal marker on the vertical fill bar, positioned by bottom percent.
     BarNeedle,
     /// Mercury column inside the thermometer, sized by height percent.
     ThermometerFill,

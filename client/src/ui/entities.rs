@@ -897,7 +897,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             col.spawn(heading_label("HEAT", fonts, MUTED, 9.0));
             col.spawn(Node {
                 width: px(30.0),
-                height: px(76.0),
+                height: px(92.0),
                 ..default()
             })
             .with_children(|holder| {
@@ -908,7 +908,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         right: px(1.0),
                         top: px(6.0),
                         width: px(8.0),
-                        height: px(42.0),
+                        height: px(56.0),
                         flex_direction: FlexDirection::Column,
                         justify_content: JustifyContent::SpaceBetween,
                         align_items: AlignItems::End,
@@ -936,7 +936,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             left: px(5.0),
                             top: px(2.0),
                             width: px(14.0),
-                            height: px(64.0),
+                            height: px(80.0),
                             border: UiRect::all(px(2.0)),
                             border_radius: BorderRadius::MAX,
                             overflow: Overflow::clip(),
@@ -1156,7 +1156,7 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             min_width: px(0.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Stretch,
-            row_gap: px(3.0),
+            row_gap: px(2.0),
             ..default()
         })
         .with_children(|col| {
@@ -1178,69 +1178,101 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ));
             });
 
-            col.spawn((
-                Node {
-                    width: percent(100.0),
-                    height: px(22.0),
-                    border: UiRect::all(px(2.0)),
-                    border_radius: BorderRadius::all(px(4.0)),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                BackgroundColor(GAUGE_TRACK),
-                BorderColor::all(CARD_BORDER),
-            ))
-            .with_children(|track| {
-                track.spawn((
+            // Vertical coal sight glass, rising from the bottom.
+            col.spawn(Node {
+                width: percent(100.0),
+                height: px(92.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+                column_gap: px(6.0),
+                ..default()
+            })
+            .with_children(|body| {
+                body.spawn((
                     Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        width: percent(0.0),
+                        width: px(58.0),
                         height: percent(100.0),
+                        border: UiRect::all(px(2.0)),
+                        border_radius: BorderRadius::all(px(8.0)),
+                        overflow: Overflow::clip(),
                         ..default()
                     },
-                    BackgroundColor(GAUGE_COAL),
-                    UiTransform::default(),
-                    GaugePart {
-                        kind: GaugeKind::Coal,
-                        role: GaugeRole::BarFill,
-                    },
-                ));
-                for mark in [25.0_f32, 50.0, 75.0] {
+                    BackgroundColor(GAUGE_TRACK),
+                    BorderColor::all(CARD_BORDER),
+                ))
+                .with_children(|track| {
                     track.spawn((
                         Node {
                             position_type: PositionType::Absolute,
-                            left: percent(mark),
-                            top: px(0.0),
-                            width: px(1.0),
-                            height: percent(100.0),
+                            left: px(0.0),
+                            bottom: px(0.0),
+                            width: percent(100.0),
+                            height: percent(0.0),
                             ..default()
                         },
-                        BackgroundColor(PANEL_LIGHT.with_alpha(0.18)),
+                        BackgroundColor(GAUGE_COAL),
+                        UiTransform::default(),
+                        GaugePart {
+                            kind: GaugeKind::Coal,
+                            role: GaugeRole::BarFill,
+                        },
                     ));
-                }
-                track.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: percent(0.0),
-                        top: px(0.0),
-                        width: px(2.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    BackgroundColor(GAUGE_NEEDLE),
-                    UiTransform::default(),
-                    GaugePart {
-                        kind: GaugeKind::Coal,
-                        role: GaugeRole::BarNeedle,
-                    },
-                ));
+                    for mark in [25.0_f32, 50.0, 75.0] {
+                        track.spawn((
+                            Node {
+                                position_type: PositionType::Absolute,
+                                left: px(0.0),
+                                bottom: percent(mark),
+                                width: percent(100.0),
+                                height: px(1.0),
+                                ..default()
+                            },
+                            BackgroundColor(PANEL_LIGHT.with_alpha(0.18)),
+                        ));
+                    }
+                    track.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            bottom: percent(0.0),
+                            width: percent(100.0),
+                            height: px(2.0),
+                            ..default()
+                        },
+                        BackgroundColor(GAUGE_NEEDLE),
+                        UiTransform::default(),
+                        GaugePart {
+                            kind: GaugeKind::Coal,
+                            role: GaugeRole::BarNeedle,
+                        },
+                    ));
+                });
+
+                body.spawn(Node {
+                    height: px(68.0),
+                    flex_direction: FlexDirection::Column,
+                    justify_content: JustifyContent::SpaceBetween,
+                    align_items: AlignItems::FlexStart,
+                    ..default()
+                })
+                .with_children(|ticks| {
+                    for index in 0..5 {
+                        let major = index == 0 || index == 4;
+                        ticks.spawn((
+                            Node {
+                                width: px(if major { 9.0 } else { 5.0 }),
+                                height: px(1.0),
+                                ..default()
+                            },
+                            BackgroundColor(CARD_INNER),
+                        ));
+                    }
+                });
             });
 
             col.spawn(Node {
                 width: percent(100.0),
-                justify_content: JustifyContent::FlexEnd,
+                justify_content: JustifyContent::Center,
                 ..default()
             })
             .with_children(|row| {
@@ -1254,7 +1286,6 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             });
         });
 }
-
 fn spawn_crew_card(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn((
         Node {
