@@ -22,8 +22,8 @@ export CLEVELAND_STEAMER_CAPTURE="$out"
 export CLEVELAND_STEAMER_CAPTURE_SCENARIO="$scenario"
 export CLEVELAND_STEAMER_OFFLINE=1
 
-# The devenv shell opens the debug fire tuning panel by default. Keep scripted
-# captures clean unless the panel is explicitly requested.
+# Keep scripted captures clean unless the debug fire tuning panel is
+# explicitly requested.
 if [ "${CLEVELAND_STEAMER_CAPTURE_DEV_UI:-0}" = "1" ]; then
   export CLEVELAND_STEAMER_DEV_UI=1
 else
