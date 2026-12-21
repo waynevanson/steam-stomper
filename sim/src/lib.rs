@@ -30,6 +30,9 @@ pub const KINDLING_HEAT: f64 = 0.3;
 /// Heat at or above which the fire is considered even and fully lit.
 pub const EVEN_FIRE_HEAT: f64 = 0.95;
 
+/// Firebox temperature at full heat, in degrees Celsius.
+pub const MAX_FIRE_TEMP_C: f64 = 1_000.0;
+
 /// Boiler pressure at which the safety valve lifts, in psi.
 pub const SAFETY_VALVE_PRESSURE: f64 = 175.0;
 
@@ -84,6 +87,7 @@ pub struct GameState {
     /// Unburnt coal sitting in the firebox.
     pub coal: f64,
     /// Firebox heat in `0.0..=1.0`. Zero means the fire is out.
+    /// Use [`Self::fire_temperature_c`] to display it in degrees Celsius.
     pub fire_heat: f64,
     /// Steam pressure in the boiler, in psi.
     pub steam_pressure: f64,
@@ -123,7 +127,12 @@ pub struct TickOutcome {
 impl GameState {
     /// Coal added to the firebox by one shovel.
     pub fn shovel_amount(&self) -> f64 {
-        2.0
+        0.5
+    }
+
+    /// Firebox temperature in degrees Celsius.
+    pub fn fire_temperature_c(&self) -> f64 {
+        heat_to_celsius(self.fire_heat)
     }
 
     /// Coal consumed by the fire per second at an even fire.
@@ -390,6 +399,11 @@ impl GameState {
     }
 }
 
+/// Convert a normalised firebox heat value to degrees Celsius.
+pub fn heat_to_celsius(heat: f64) -> f64 {
+    heat.clamp(0.0, 1.0) * MAX_FIRE_TEMP_C
+}
+
 fn move_toward(current: f64, target: f64, max_delta: f64) -> f64 {
     if (target - current).abs() <= max_delta {
         target
@@ -416,8 +430,8 @@ mod tests {
     fn shovelling_adds_coal_and_counts_shovels() {
         let mut game = GameState::default();
         let added = game.shovel().unwrap();
-        assert_eq!(added, 2.0);
-        assert_eq!(game.coal, 2.0);
+        assert_eq!(added, 0.5);
+        assert_eq!(game.coal, 0.5);
         assert_eq!(game.shovels, 1);
     }
 
@@ -442,7 +456,7 @@ mod tests {
         let mut game = GameState::default();
         assert!(!game.is_lit());
 
-        assert_eq!(game.shovel().unwrap(), 2.0);
+        assert_eq!(game.shovel().unwrap(), 0.5);
         assert!(game.is_lit());
         assert!((game.fire_heat - KINDLING_HEAT).abs() < 1e-9);
 
@@ -459,7 +473,7 @@ mod tests {
             fire_heat: 0.8,
             ..Default::default()
         };
-        assert_eq!(warm.shovel().unwrap(), 2.0);
+        assert_eq!(warm.shovel().unwrap(), 0.5);
         assert_eq!(warm.fire_heat, 0.8);
     }
 
@@ -658,12 +672,15 @@ mod tests {
         game.shovel().unwrap();
         assert_eq!(game.fire_status(), FireStatus::Kindling);
 
+        for _ in 0..3 {
+            game.shovel().unwrap();
+        }
         tick_for(&mut game, 1.0);
         assert_eq!(game.fire_status(), FireStatus::Building);
 
         // The little kindling bed alone cannot reach an even fire.
         assert!(game.fire_heat < EVEN_FIRE_HEAT);
-        while game.coal < FIREBOX_EVEN_COAL {
+        while game.coal < FIREBOX_EVEN_COAL + 0.5 {
             game.shovel().unwrap();
         }
         tick_for(&mut game, 1.0);
@@ -723,6 +740,19 @@ mod tests {
 
         game.coal = FIREBOX_OVERFEED + 2.0;
         assert_eq!(game.recommended_coal_range(), (0.0, FIREBOX_OVERFEED));
+    }
+
+    #[test]
+    fn fire_heat_is_reported_in_celsius() {
+        let mut game = GameState::default();
+        assert_eq!(game.fire_temperature_c(), 0.0);
+
+        game.fire_heat = EVEN_FIRE_HEAT;
+        assert!((game.fire_temperature_c() - 950.0).abs() < 1e-9);
+
+        game.fire_heat = 1.0;
+        assert_eq!(game.fire_temperature_c(), MAX_FIRE_TEMP_C);
+        assert_eq!(heat_to_celsius(2.0), MAX_FIRE_TEMP_C);
     }
 
     #[test]

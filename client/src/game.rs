@@ -1,8 +1,8 @@
 //! Client-side view of the shared simulation rules and number formatting.
 
 pub use cleveland_steamer_sim::{
-    FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
-    FIREBOX_OVERFEED, SAFETY_VALVE_PRESSURE,
+    heat_to_celsius, FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY,
+    FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
 };
 
 use crate::module_bindings::Lobby;

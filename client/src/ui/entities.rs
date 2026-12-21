@@ -34,7 +34,7 @@ const COAL_TOSSES: [CoalTossSpec; 3] = [
         end: Vec2::new(48.0, 56.0),
         arc: 13.0,
         spin: -2.6,
-        size: 14.0,
+        size: 56.0,
     },
     CoalTossSpec {
         delay: 0.09,
@@ -42,7 +42,7 @@ const COAL_TOSSES: [CoalTossSpec; 3] = [
         end: Vec2::new(51.0, 58.0),
         arc: 16.0,
         spin: 2.2,
-        size: 13.0,
+        size: 52.0,
     },
     CoalTossSpec {
         delay: 0.18,
@@ -50,7 +50,7 @@ const COAL_TOSSES: [CoalTossSpec; 3] = [
         end: Vec2::new(47.0, 55.0),
         arc: 12.0,
         spin: -1.8,
-        size: 13.0,
+        size: 52.0,
     },
 ];
 
@@ -884,7 +884,7 @@ fn spawn_furnace_panel(
 fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(90.0),
+            width: px(106.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             row_gap: px(2.0),
@@ -982,7 +982,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ));
             });
             col.spawn(hud_text(
-                "0.00/1.00",
+                "0/1000°C",
                 &fonts.bold,
                 19.0,
                 INK,
@@ -994,7 +994,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(114.0),
+            width: px(112.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
             row_gap: px(2.0),
@@ -1149,7 +1149,7 @@ fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
 fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
     parent
         .spawn(Node {
-            width: px(148.0),
+            width: px(144.0),
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Stretch,
             row_gap: px(2.0),
@@ -1166,7 +1166,7 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             .with_children(|row| {
                 row.spawn(heading_label("COAL", fonts, MUTED, 18.0));
                 row.spawn(hud_text(
-                    "+2.0 coal",
+                    "+0.5 coal",
                     &fonts.bold,
                     18.0,
                     INK,
@@ -1699,7 +1699,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
             ))
             .with_children(|plate| {
                 plate.spawn(hud_heading(
-                    "+2.0 COAL - CLICK / SPACE",
+                    "+0.5 COAL - CLICK / SPACE",
                     fonts,
                     22.0,
                     BRASS,
@@ -1717,8 +1717,13 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                 top: percent(spec.start.y),
                 width: px(spec.size),
                 height: px(spec.size * 0.8),
-                border: UiRect::all(px(1.0)),
-                border_radius: BorderRadius::px(5.0, 3.0, 5.0, 3.0),
+                border: UiRect::all(px(2.0)),
+                border_radius: BorderRadius::px(
+                    spec.size * 0.36,
+                    spec.size * 0.22,
+                    spec.size * 0.36,
+                    spec.size * 0.22,
+                ),
                 ..default()
             },
             BackgroundColor(COAL_LUMP),

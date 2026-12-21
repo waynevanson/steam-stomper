@@ -7,9 +7,9 @@ use bevy::ui_widgets::Activate;
 
 use crate::fire::FireInput;
 use crate::game::{
-    format_count, format_decimal, format_distance, group_thousands, FireStatus, GameState,
-    EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED,
-    SAFETY_VALVE_PRESSURE,
+    format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, FireStatus,
+    GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED,
+    MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
@@ -927,20 +927,22 @@ pub(super) fn update_hud(
             }
             HudText::GaugeValue(kind) => {
                 let info = gauge_info(&game, kind);
-                let unit = if matches!(kind, GaugeKind::Pressure) {
-                    " psi"
+                let label = if matches!(kind, GaugeKind::Heat) {
+                    format!("{:.0}/{:.0}°C", info.current, info.max)
                 } else {
-                    ""
-                };
-                set_text(
-                    &mut text,
+                    let unit = if matches!(kind, GaugeKind::Pressure) {
+                        " psi"
+                    } else {
+                        ""
+                    };
                     format!(
                         "{}/{}{}",
                         format_decimal(info.current, info.value_decimals),
                         format_decimal(info.max, info.max_decimals),
                         unit
-                    ),
-                );
+                    )
+                };
+                set_text(&mut text, label);
                 let tone = if in_recommended(info.current, info.recommended) {
                     INK
                 } else {
@@ -1194,14 +1196,17 @@ fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
             value_decimals: 1,
             max_decimals: 0,
         },
-        GaugeKind::Heat => GaugeInfo {
-            current: game.fire_heat,
-            max: 1.0,
-            recommended: game.recommended_heat_range(),
-            accent: GAUGE_HEAT,
-            value_decimals: 2,
-            max_decimals: 2,
-        },
+        GaugeKind::Heat => {
+            let (min, max) = game.recommended_heat_range();
+            GaugeInfo {
+                current: game.fire_temperature_c(),
+                max: MAX_FIRE_TEMP_C,
+                recommended: (heat_to_celsius(min), heat_to_celsius(max)),
+                accent: GAUGE_HEAT,
+                value_decimals: 0,
+                max_decimals: 0,
+            }
+        }
         GaugeKind::Pressure => GaugeInfo {
             current: game.steam_pressure,
             max: SAFETY_VALVE_PRESSURE,
