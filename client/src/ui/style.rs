@@ -70,21 +70,34 @@ pub(super) const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
 pub(super) const COAL_LUMP: Color = Color::srgb(0.090, 0.075, 0.078);
 pub(super) const COAL_EDGE: Color = Color::srgb(0.290, 0.251, 0.235);
 
-pub(super) const SCENE_HEIGHT: f32 = 128.0;
-pub(super) const SCENE_BORDER: f32 = 3.0;
-pub(super) const SLEEPER_SPACING: f32 = 56.0;
+// Pressure dial geometry: the needle sweeps 240 degrees, from lower-left
+// (zero) through top-centre (half) to lower-right (full scale).
+pub(super) const PRESSURE_START_DEG: f32 = -120.0;
+pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
+
+// Mobile-portrait page rhythm. The furnace panel takes the leftover height.
+pub(super) const PAGE_PADDING: f32 = 8.0;
+pub(super) const PAGE_GAP: f32 = 5.0;
+pub(super) const SCENE_HEIGHT: f32 = 72.0;
+pub(super) const SCENE_BORDER: f32 = 2.0;
+pub(super) const SLEEPER_SPACING: f32 = 38.0;
 pub(super) const SLEEPERS_PER_STRIP: usize = 48;
 pub(super) const STRIP_WIDTH: f32 = SLEEPER_SPACING * SLEEPERS_PER_STRIP as f32;
 pub(super) const PIXELS_PER_METER: f64 = 12.0;
-pub(super) const CLOUD_SPAN: f32 = 1_600.0;
+pub(super) const CLOUD_SPAN: f32 = 430.0;
 
 pub(super) const POINTER_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Pointer);
 pub(super) const TEXT_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Text);
 pub(super) fn card_node() -> Node {
     Node {
         flex_direction: FlexDirection::Column,
-        padding: UiRect::all(px(8.0)),
-        row_gap: px(1.0),
+        padding: UiRect {
+            left: px(9.0),
+            right: px(9.0),
+            top: px(5.0),
+            bottom: px(5.0),
+        },
+        row_gap: px(3.0),
         border: UiRect::all(px(2.0)),
         border_radius: BorderRadius::all(px(4.0)),
         ..default()

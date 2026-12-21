@@ -34,8 +34,18 @@ pub(super) enum GaugeKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeRole {
-    Fill,
-    Needle,
+    /// Horizontal fill bar, sized by width percent.
+    BarFill,
+    /// Vertical marker on the fill bar, positioned by left percent.
+    BarNeedle,
+    /// Mercury column inside the thermometer, sized by height percent.
+    ThermometerFill,
+    /// Colour of the thermometer bulb.
+    ThermometerBulb,
+    /// Rotating pivot for the pressure gauge needle.
+    PressureNeedle,
+    /// Colour of the pressure gauge needle itself.
+    PressureNeedleInk,
 }
 
 #[derive(Component, Clone, Copy)]

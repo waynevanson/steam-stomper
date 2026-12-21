@@ -32,10 +32,12 @@ fn main() {
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             title: "Cleveland Steamer".to_string(),
-            resolution: WindowResolution::new(1280, 720),
+            // Mobile portrait first: the layout is designed for a phone-sized
+            // viewport, though it remains fluid if the window is resized.
+            resolution: WindowResolution::new(390, 844),
             resize_constraints: WindowResizeConstraints {
-                min_width: 1280.0,
-                min_height: 720.0,
+                min_width: 360.0,
+                min_height: 640.0,
                 ..default()
             },
             ..default()

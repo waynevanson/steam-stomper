@@ -29,27 +29,27 @@ struct CoalTossSpec {
 const COAL_TOSSES: [CoalTossSpec; 3] = [
     CoalTossSpec {
         delay: 0.0,
-        start: Vec2::new(16.0, 16.0),
-        end: Vec2::new(49.0, 62.0),
-        arc: 17.0,
+        start: Vec2::new(9.0, 58.0),
+        end: Vec2::new(48.0, 56.0),
+        arc: 13.0,
         spin: -2.6,
-        size: 16.0,
-    },
-    CoalTossSpec {
-        delay: 0.09,
-        start: Vec2::new(24.0, 9.0),
-        end: Vec2::new(52.0, 64.0),
-        arc: 20.0,
-        spin: 2.2,
         size: 14.0,
     },
     CoalTossSpec {
+        delay: 0.09,
+        start: Vec2::new(12.0, 51.0),
+        end: Vec2::new(51.0, 58.0),
+        arc: 16.0,
+        spin: 2.2,
+        size: 13.0,
+    },
+    CoalTossSpec {
         delay: 0.18,
-        start: Vec2::new(11.0, 25.0),
-        end: Vec2::new(50.0, 61.0),
-        arc: 15.0,
+        start: Vec2::new(6.0, 63.0),
+        end: Vec2::new(47.0, 55.0),
+        arc: 12.0,
         spin: -1.8,
-        size: 15.0,
+        size: 13.0,
     },
 ];
 
@@ -112,8 +112,8 @@ pub(super) fn setup(
                     width: percent(100.0),
                     height: percent(100.0),
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(px(10.0)),
-                    row_gap: px(6.0),
+                    padding: UiRect::all(px(PAGE_PADDING)),
+                    row_gap: px(PAGE_GAP),
                     ..default()
                 },
                 GamePage,
@@ -121,18 +121,9 @@ pub(super) fn setup(
             .with_children(|page| {
                 spawn_header(page, &fonts);
                 spawn_scene(page, &fonts);
-                page.spawn(Node {
-                    width: percent(100.0),
-                    flex_grow: 1.0,
-                    min_height: px(0.0),
-                    flex_direction: FlexDirection::Row,
-                    column_gap: px(10.0),
-                    ..default()
-                })
-                .with_children(|main| {
-                    spawn_left_column(main, &fonts);
-                    spawn_center_column(main, &fonts, &fire_texture);
-                });
+                spawn_stats(page, &fonts);
+                spawn_furnace_panel(page, &fonts, &fire_texture);
+                spawn_crew_card(page, &fonts);
                 spawn_footer(page, &fonts);
             });
 
@@ -148,10 +139,10 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         Node {
             width: percent(100.0),
             padding: UiRect {
-                left: px(16.0),
-                right: px(16.0),
-                top: px(5.0),
-                bottom: px(5.0),
+                left: px(9.0),
+                right: px(9.0),
+                top: px(4.0),
+                bottom: px(4.0),
             },
             border: UiRect::all(px(2.0)),
             border_radius: BorderRadius::all(px(3.0)),
@@ -162,87 +153,75 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     .with_children(|bar| {
         bar.spawn(Node {
             width: percent(100.0),
-            align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
+            flex_direction: FlexDirection::Column,
+            row_gap: px(1.0),
             ..default()
         })
-        .with_children(|row| {
-            row.spawn(Node {
-                align_items: AlignItems::Center,
-                column_gap: px(14.0),
-                ..default()
-            })
-            .with_children(|left| {
-                left.spawn((
-                    Text::new("CLEVELAND STEAMER"),
-                    TextFont {
-                        font: fonts.display.clone().into(),
-                        font_size: FontSize::Px(34.0),
-                        ..default()
-                    },
-                    TextColor(INK),
-                ));
-                left.spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(1.0),
+        .with_children(|stack| {
+            stack
+                .spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(6.0),
                     ..default()
                 })
-                .with_children(|stack| {
-                    stack.spawn((
+                .with_children(|row| {
+                    row.spawn((
+                        Text::new("CLEVELAND STEAMER"),
+                        TextFont {
+                            font: fonts.display.clone().into(),
+                            font_size: FontSize::Px(17.0),
+                            ..default()
+                        },
+                        TextColor(INK),
+                    ));
+                    row.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(4.0),
+                        ..default()
+                    })
+                    .with_children(|line| {
+                        line.spawn(heading_label("CALLSIGN", fonts, MUTED, 7.5));
+                        line.spawn(hud_text(
+                            "ENGINEER",
+                            &fonts.bold,
+                            10.0,
+                            GOLD,
+                            HudText::Callsign,
+                        ));
+                    });
+                });
+
+            stack
+                .spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(6.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
                         Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
                         TextFont {
                             font: fonts.body.clone().into(),
-                            font_size: FontSize::Px(14.5),
+                            font_size: FontSize::Px(8.0),
                             ..default()
                         },
                         TextColor(MUTED),
                         LetterSpacing::Px(0.2),
                     ));
-                });
-            });
-
-            row.spawn(Node {
-                align_items: AlignItems::Center,
-                column_gap: px(10.0),
-                ..default()
-            })
-            .with_children(|right| {
-                right
-                    .spawn(Node {
-                        flex_direction: FlexDirection::Column,
-                        align_items: AlignItems::End,
-                        row_gap: px(1.0),
-                        ..default()
-                    })
-                    .with_children(|stack| {
-                        stack.spawn(heading_label("CALLSIGN", fonts, MUTED, 12.5));
-                        stack.spawn(hud_text(
-                            "ENGINEER",
-                            &fonts.bold,
-                            17.0,
-                            GOLD,
-                            HudText::Callsign,
-                        ));
-                    });
-                right.spawn((
-                    Node {
-                        width: px(1.0),
-                        height: px(24.0),
-                        ..default()
-                    },
-                    BackgroundColor(CARD_INNER),
-                ));
-                right
-                    .spawn(Node {
+                    row.spawn(Node {
                         align_items: AlignItems::Center,
-                        column_gap: px(6.0),
+                        column_gap: px(4.0),
                         ..default()
                     })
                     .with_children(|status| {
                         status.spawn((
                             Node {
-                                width: px(7.0),
-                                height: px(7.0),
+                                width: px(6.0),
+                                height: px(6.0),
                                 border: UiRect::all(px(1.0)),
                                 border_radius: BorderRadius::MAX,
                                 ..default()
@@ -254,12 +233,12 @@ fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         status.spawn(hud_heading(
                             "CONNECTING...",
                             fonts,
-                            14.0,
+                            8.5,
                             GOLD,
                             HudText::NetStatus,
                         ));
                     });
-            });
+                });
         });
     });
 }
@@ -289,9 +268,9 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0.0),
-                bottom: px(28.0),
+                bottom: px(22.0),
                 width: percent(100.0),
-                height: px(30.0),
+                height: px(22.0),
                 ..default()
             },
             BackgroundColor(SKY_HORIZON),
@@ -301,11 +280,11 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: px(430.0),
-                bottom: px(28.0),
-                width: px(620.0),
-                height: px(54.0),
-                border_radius: BorderRadius::all(px(120.0)),
+                left: percent(26.0),
+                bottom: px(22.0),
+                width: percent(64.0),
+                height: px(30.0),
+                border_radius: BorderRadius::all(px(100.0)),
                 ..default()
             },
             BackgroundColor(HILL_FAR),
@@ -313,11 +292,11 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: px(-90.0),
-                bottom: px(26.0),
-                width: px(520.0),
-                height: px(44.0),
-                border_radius: BorderRadius::all(px(100.0)),
+                left: percent(-8.0),
+                bottom: px(20.0),
+                width: percent(48.0),
+                height: px(23.0),
+                border_radius: BorderRadius::all(px(90.0)),
                 ..default()
             },
             BackgroundColor(HILL_NEAR),
@@ -325,11 +304,11 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                left: px(960.0),
-                bottom: px(26.0),
-                width: px(500.0),
-                height: px(42.0),
-                border_radius: BorderRadius::all(px(100.0)),
+                left: percent(70.0),
+                bottom: px(20.0),
+                width: percent(48.0),
+                height: px(22.0),
+                border_radius: BorderRadius::all(px(90.0)),
                 ..default()
             },
             BackgroundColor(HILL_NEAR),
@@ -339,10 +318,10 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: px(113.0),
-                top: px(7.0),
-                width: px(54.0),
-                height: px(54.0),
+                right: px(27.0),
+                top: px(5.0),
+                width: px(34.0),
+                height: px(34.0),
                 border: UiRect::all(px(1.0)),
                 border_radius: BorderRadius::MAX,
                 ..default()
@@ -353,10 +332,10 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         scene.spawn((
             Node {
                 position_type: PositionType::Absolute,
-                right: px(120.0),
-                top: px(14.0),
-                width: px(40.0),
-                height: px(40.0),
+                right: px(32.0),
+                top: px(10.0),
+                width: px(24.0),
+                height: px(24.0),
                 border_radius: BorderRadius::MAX,
                 ..default()
             },
@@ -365,9 +344,9 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
         // Slow parallax clouds.
         for (base_left, top, width, speed) in [
-            (140.0, 14.0, 72.0, 5.0),
-            (520.0, 26.0, 56.0, 3.5),
-            (860.0, 10.0, 88.0, 6.0),
+            (30.0, 8.0, 46.0, 5.0),
+            (164.0, 15.0, 34.0, 3.5),
+            (292.0, 7.0, 54.0, 6.0),
         ] {
             scene.spawn((
                 Node {
@@ -389,11 +368,11 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             .spawn((
                 Node {
                     position_type: PositionType::Absolute,
-                    left: px(12.0),
-                    top: px(10.0),
+                    left: px(7.0),
+                    top: px(6.0),
                     padding: UiRect {
-                        left: px(9.0),
-                        right: px(9.0),
+                        left: px(6.0),
+                        right: px(6.0),
                         top: px(2.0),
                         bottom: px(2.0),
                     },
@@ -406,15 +385,15 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             ))
             .with_children(|plate| {
                 plate.spawn((
-                    Text::new("CLEVELAND & STEAMER RLY. CO."),
+                    Text::new("CLEVELAND & STEAMER"),
                     TextFont {
                         font: fonts.heading.clone().into(),
-                        font_size: FontSize::Px(12.5),
+                        font_size: FontSize::Px(8.0),
                         weight: FontWeight::BOLD,
                         ..default()
                     },
                     TextColor(BRASS),
-                    LetterSpacing::Px(0.6),
+                    LetterSpacing::Px(0.4),
                 ));
             });
 
@@ -429,7 +408,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     left: px(0.0),
                     bottom: px(0.0),
                     width: px(track_width),
-                    height: px(38.0),
+                    height: px(30.0),
                     ..default()
                 },
                 UiTransform::default(),
@@ -442,7 +421,7 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         left: px(0.0),
                         bottom: px(0.0),
                         width: px(track_width),
-                        height: px(38.0),
+                        height: px(30.0),
                         ..default()
                     },
                     BackgroundColor(TRACK_BASE),
@@ -451,9 +430,9 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Node {
                         position_type: PositionType::Absolute,
                         left: px(0.0),
-                        top: px(11.0),
+                        top: px(8.0),
                         width: px(track_width),
-                        height: px(4.0),
+                        height: px(3.0),
                         ..default()
                     },
                     BackgroundColor(TRACK_RAIL),
@@ -463,9 +442,9 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Node {
                             position_type: PositionType::Absolute,
                             left: px(index as f32 * SLEEPER_SPACING),
-                            top: px(16.0),
-                            width: px(26.0),
-                            height: px(10.0),
+                            top: px(12.0),
+                            width: px(20.0),
+                            height: px(8.0),
                             border_radius: BorderRadius::all(px(2.0)),
                             ..default()
                         },
@@ -475,17 +454,21 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             });
 
         // The engine itself. Children are placed relative to the train root.
+        // The root is scaled down to suit the compact mobile scene strip.
         scene
             .spawn((
                 Node {
                     position_type: PositionType::Absolute,
-                    left: px(200.0),
-                    bottom: px(24.0),
+                    left: percent(17.0),
+                    bottom: px(-3.9),
                     width: px(300.0),
                     height: px(96.0),
                     ..default()
                 },
-                UiTransform::default(),
+                UiTransform {
+                    scale: Vec2::splat(0.46),
+                    ..default()
+                },
                 TrainRoot,
             ))
             .with_children(|train| {
@@ -680,404 +663,759 @@ fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     });
 }
 
-fn spawn_left_column(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    parent
-        .spawn(Node {
-            width: px(296.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(8.0),
-            ..default()
-        })
-        .with_children(|column| {
-            // Engine gauges.
-            column
-                .spawn((card_node(), paper_style()))
-                .with_children(|card| {
-                    card.spawn(Node {
-                        width: percent(100.0),
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::SpaceBetween,
-                        column_gap: px(10.0),
-                        ..default()
-                    })
-                    .with_children(|row| {
-                        row.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            row_gap: px(0.0),
-                            ..default()
-                        })
-                        .with_children(|col| {
-                            col.spawn(heading_label("DISTANCE", fonts, MUTED, 12.5));
-                            col.spawn(hud_text("0 m", &fonts.bold, 30.0, INK, HudText::Distance));
-                        });
-
-                        row.spawn(Node {
-                            flex_direction: FlexDirection::Column,
-                            align_items: AlignItems::End,
-                            row_gap: px(2.0),
-                            ..default()
-                        })
-                        .with_children(|col| {
-                            col.spawn(Node {
-                                align_items: AlignItems::Center,
-                                column_gap: px(6.0),
-                                ..default()
-                            })
-                            .with_children(|line| {
-                                line.spawn(heading_label("SPEED", fonts, MUTED, 11.5));
-                                line.spawn(hud_text(
-                                    "0.0 m/s",
-                                    &fonts.bold,
-                                    16.0,
-                                    INK,
-                                    HudText::Speed,
-                                ));
-                            });
-                            col.spawn(Node {
-                                align_items: AlignItems::Center,
-                                column_gap: px(6.0),
-                                ..default()
-                            })
-                            .with_children(|line| {
-                                line.spawn(heading_label("FARE", fonts, MUTED, 11.5));
-                                line.spawn(hud_text("0", &fonts.bold, 16.0, GOLD, HudText::Fare));
-                            });
-                        });
-                    });
-
-                    spawn_ornament_rule(card, CARD_INNER);
-
-                    card.spawn(Node {
-                        width: percent(100.0),
-                        flex_direction: FlexDirection::Column,
-                        row_gap: px(2.0),
-                        ..default()
-                    })
-                    .with_children(|stats| {
-                        stats
-                            .spawn(Node {
-                                width: percent(100.0),
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                ..default()
-                            })
-                            .with_children(|row| {
-                                row.spawn(heading_label("PER SHOVEL", fonts, MUTED, 11.5));
-                                row.spawn(hud_text(
-                                    "+2.0 coal",
-                                    &fonts.bold,
-                                    15.0,
-                                    INK,
-                                    HudText::PerShovel,
-                                ));
-                            });
-                    });
-
-                    spawn_ornament_rule(card, CARD_INNER);
-
-                    card.spawn(hud_heading(
-                        "NEXT - STATION 1 IN 1,000 m",
-                        fonts,
-                        12.5,
-                        MUTED,
-                        HudText::Station,
-                    ));
-                    card.spawn((
-                        Node {
-                            width: percent(100.0),
-                            height: px(9.0),
-                            border: UiRect::all(px(1.0)),
-                            border_radius: BorderRadius::all(px(1.0)),
-                            overflow: Overflow::clip(),
-                            ..default()
-                        },
-                        BackgroundColor(PANEL_DIM),
-                        BorderColor::all(CARD_INNER),
-                    ))
-                    .with_children(|bar| {
-                        bar.spawn((
-                            Node {
-                                width: percent(0.0),
-                                height: percent(100.0),
-                                ..default()
-                            },
-                            BackgroundColor(GOLD),
-                            StationBarFill,
-                        ));
-                    });
-                });
-
-            // Rail board, set like a ruled ledger page.
-            column
-                .spawn((
-                    Node {
-                        flex_direction: FlexDirection::Column,
-                        flex_grow: 1.0,
-                        padding: UiRect::all(px(8.0)),
-                        row_gap: px(1.0),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        ..default()
-                    },
-                    paper_style(),
-                ))
-                .with_children(|card| {
-                    card.spawn(heading_label("CREW BOARD", fonts, EMBER, 15.5));
-                    spawn_ornament_rule(card, CARD_INNER);
-                    card.spawn((
-                        Text::new("Connecting to the depot..."),
-                        TextFont {
-                            font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(15.0),
-                            ..default()
-                        },
-                        TextColor(MUTED),
-                        HudText::BoardSummary,
-                    ));
-
-                    for index in 0..LEADERBOARD_ROWS {
-                        card.spawn((
-                            Node {
-                                width: percent(100.0),
-                                min_height: px(22.0),
-                                flex_grow: 1.0,
-                                align_items: AlignItems::Center,
-                                justify_content: JustifyContent::SpaceBetween,
-                                column_gap: px(6.0),
-                                border: UiRect {
-                                    left: px(0.0),
-                                    right: px(0.0),
-                                    top: px(0.0),
-                                    bottom: px(1.0),
-                                },
-                                ..default()
-                            },
-                            BorderColor::all(PAPER_EDGE.with_alpha(0.55)),
-                        ))
-                        .with_children(|row| {
-                            row.spawn(hud_text(
-                                format!("{}. -", index + 1),
-                                &fonts.bold,
-                                16.5,
-                                DIM,
-                                HudText::LeaderName(index),
-                            ));
-                            row.spawn(hud_text(
-                                "",
-                                &fonts.body,
-                                15.5,
-                                DIM,
-                                HudText::LeaderDistance(index),
-                            ));
-                        });
-                    }
-
-                    card.spawn((
-                        Text::new("You: 0 m (local)"),
-                        TextFont {
-                            font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(15.5),
-                            ..default()
-                        },
-                        TextColor(GOLD),
-                        HudText::LeaderSelf,
-                    ));
-
-                    card.spawn((
-                        Button,
-                        ActivateOnPress,
-                        Hovered::default(),
-                        POINTER_CURSOR,
-                        LobbyButton::Leave,
-                        LeaveLobbyButton,
-                        Node {
-                            display: Display::None,
-                            width: percent(100.0),
-                            height: px(28.0),
-                            margin: UiRect {
-                                top: px(4.0),
-                                ..default()
-                            },
-                            align_items: AlignItems::Center,
-                            justify_content: JustifyContent::Center,
-                            border: UiRect::all(px(1.0)),
-                            border_radius: BorderRadius::all(px(2.0)),
-                            ..default()
-                        },
-                        BackgroundColor(PANEL_DIM),
-                        BorderColor::all(CARD_BORDER),
-                    ))
-                    .with_children(|button| {
-                        button.spawn((
-                            Text::new("LEAVE LOBBY"),
-                            TextFont {
-                                font: fonts.heading.clone().into(),
-                                font_size: FontSize::Px(14.0),
-                                weight: FontWeight::BOLD,
-                                ..default()
-                            },
-                            TextColor(EMBER),
-                            LetterSpacing::Px(0.8),
-                        ));
-                    });
-                });
-        });
-}
-
-fn spawn_center_column(
-    parent: &mut ChildSpawnerCommands,
-    fonts: &Fonts,
-    fire_texture: &Handle<Image>,
-) {
-    parent
-        .spawn((
-            Node {
-                flex_grow: 1.0,
-                min_width: px(300.0),
-                flex_direction: FlexDirection::Column,
-                padding: UiRect::all(px(12.0)),
-                row_gap: px(3.0),
-                border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(4.0)),
-                ..default()
-            },
-            paper_style(),
-        ))
+fn spawn_stats(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    root.spawn((card_node(), paper_style()))
         .with_children(|card| {
-            spawn_ornament_rule(card, CARD_INNER);
-
-            card.spawn((
-                Button,
-                ActivateOnPress,
-                Hovered::default(),
-                POINTER_CURSOR,
-                FurnaceButton,
-                Node {
-                    width: percent(100.0),
-                    height: px(214.0),
-                    border: UiRect::all(px(3.0)),
-                    border_radius: BorderRadius::px(16.0, 16.0, 4.0, 4.0),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                BackgroundColor(FURNACE_BRICK),
-                BorderColor::all(INK_DARK),
-                BoxShadow::new(
-                    Color::srgba(0.0, 0.0, 0.0, 0.35),
-                    px(0.0),
-                    px(2.0),
-                    px(0.0),
-                    px(5.0),
-                ),
-                UiTransform::default(),
-            ))
-            .with_children(|button| spawn_furnace(button, fonts, fire_texture));
-
             card.spawn(Node {
                 width: percent(100.0),
-                height: px(20.0),
-                justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(hud_heading(
-                    "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
-                    fonts,
-                    14.0,
-                    MUTED,
-                    HudText::Feedback,
-                ));
-            });
-
-            card.spawn(Node {
-                width: percent(100.0),
+                justify_content: JustifyContent::SpaceBetween,
                 column_gap: px(8.0),
-                align_items: AlignItems::FlexStart,
                 ..default()
             })
             .with_children(|row| {
                 row.spawn(Node {
-                    flex_grow: 1.0,
-                    min_width: px(0.0),
                     flex_direction: FlexDirection::Column,
-                    row_gap: px(2.0),
+                    row_gap: px(0.0),
                     ..default()
                 })
-                .with_children(|gauges| {
-                    gauges.spawn(heading_label("ENGINE GAUGES", fonts, EMBER, 12.5));
+                .with_children(|col| {
+                    col.spawn(heading_label("DISTANCE", fonts, MUTED, 8.5));
+                    col.spawn(hud_text("0 m", &fonts.bold, 20.0, INK, HudText::Distance));
+                });
 
-                    spawn_gauge(
-                        gauges,
-                        fonts,
-                        GaugeKind::Coal,
-                        "COAL",
-                        "0.0/12",
-                        HudText::GaugeValue(GaugeKind::Coal),
-                        GAUGE_COAL,
-                    );
-                    gauges.spawn((
-                        Text::new("Dead fire - shovel coal!"),
-                        TextFont {
-                            font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(14.0),
+                row.spawn(Node {
+                    align_items: AlignItems::Center,
+                    column_gap: px(12.0),
+                    ..default()
+                })
+                .with_children(|stats| {
+                    stats
+                        .spawn(Node {
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::End,
+                            row_gap: px(0.0),
                             ..default()
-                        },
-                        TextColor(RED),
-                        HudText::Burn,
-                    ));
-                    spawn_gauge(
-                        gauges,
-                        fonts,
-                        GaugeKind::Heat,
-                        "HEAT",
-                        "0.00/1.00",
-                        HudText::GaugeValue(GaugeKind::Heat),
-                        GAUGE_HEAT,
-                    );
-                    spawn_gauge(
-                        gauges,
-                        fonts,
-                        GaugeKind::Pressure,
-                        "PRESSURE",
-                        "0/175 psi",
-                        HudText::GaugeValue(GaugeKind::Pressure),
-                        GAUGE_PRESSURE,
-                    );
+                        })
+                        .with_children(|col| {
+                            col.spawn(heading_label("SPEED", fonts, MUTED, 8.5));
+                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 12.5, INK, HudText::Speed));
+                        });
+                    stats
+                        .spawn(Node {
+                            flex_direction: FlexDirection::Column,
+                            align_items: AlignItems::End,
+                            row_gap: px(0.0),
+                            ..default()
+                        })
+                        .with_children(|col| {
+                            col.spawn(heading_label("FARE", fonts, MUTED, 8.5));
+                            col.spawn(hud_text("0", &fonts.bold, 12.5, GOLD, HudText::Fare));
+                        });
                 });
             });
 
             card.spawn(Node {
                 width: percent(100.0),
-                min_height: px(20.0),
-                justify_content: JustifyContent::Center,
                 align_items: AlignItems::Center,
+                column_gap: px(6.0),
                 ..default()
             })
             .with_children(|row| {
+                row.spawn(hud_heading(
+                    "NEXT - STATION 1 IN 1,000 m",
+                    fonts,
+                    8.0,
+                    MUTED,
+                    HudText::Station,
+                ));
                 row.spawn((
-                    Text::new("Keep the fire even."),
-                    TextFont {
-                        font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.0),
+                    Node {
+                        flex_grow: 1.0,
+                        min_width: px(30.0),
+                        height: px(6.0),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::all(px(1.0)),
+                        overflow: Overflow::clip(),
                         ..default()
                     },
-                    TextColor(MUTED),
-                    HudText::Toast,
+                    BackgroundColor(PANEL_DIM),
+                    BorderColor::all(CARD_INNER),
+                ))
+                .with_children(|bar| {
+                    bar.spawn((
+                        Node {
+                            width: percent(0.0),
+                            height: percent(100.0),
+                            ..default()
+                        },
+                        BackgroundColor(GOLD),
+                        StationBarFill,
+                    ));
+                });
+            });
+        });
+}
+
+fn spawn_furnace_panel(
+    root: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    fire_texture: &Handle<Image>,
+) {
+    root.spawn((
+        Node {
+            width: percent(100.0),
+            flex_grow: 1.0,
+            min_height: px(0.0),
+            flex_direction: FlexDirection::Column,
+            padding: UiRect::all(px(8.0)),
+            row_gap: px(3.0),
+            border: UiRect::all(px(2.0)),
+            border_radius: BorderRadius::all(px(5.0)),
+            ..default()
+        },
+        paper_style(),
+    ))
+    .with_children(|card| {
+        spawn_ornament_rule(card, CARD_INNER);
+
+        card.spawn((
+            Button,
+            ActivateOnPress,
+            Hovered::default(),
+            POINTER_CURSOR,
+            FurnaceButton,
+            Node {
+                width: percent(100.0),
+                flex_grow: 1.0,
+                min_height: px(96.0),
+                border: UiRect::all(px(3.0)),
+                border_radius: BorderRadius::px(14.0, 14.0, 4.0, 4.0),
+                overflow: Overflow::clip(),
+                ..default()
+            },
+            BackgroundColor(FURNACE_BRICK),
+            BorderColor::all(INK_DARK),
+            BoxShadow::new(
+                Color::srgba(0.0, 0.0, 0.0, 0.35),
+                px(0.0),
+                px(2.0),
+                px(0.0),
+                px(5.0),
+            ),
+            UiTransform::default(),
+        ))
+        .with_children(|button| spawn_furnace(button, fonts, fire_texture));
+
+        card.spawn(Node {
+            width: percent(100.0),
+            height: px(15.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn(hud_heading(
+                "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
+                fonts,
+                10.0,
+                MUTED,
+                HudText::Feedback,
+            ));
+        });
+
+        card.spawn(Node {
+            width: percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: px(4.0),
+            padding: UiRect {
+                top: px(4.0),
+                bottom: px(1.0),
+                ..default()
+            },
+            ..default()
+        })
+        .with_children(|row| {
+            spawn_heat_gauge(row, fonts);
+            spawn_pressure_gauge(row, fonts);
+            spawn_coal_gauge(row, fonts);
+        });
+
+        card.spawn(Node {
+            width: percent(100.0),
+            min_height: px(12.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Text::new("Dead fire - shovel coal!"),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(10.5),
+                    ..default()
+                },
+                TextColor(RED),
+                HudText::Burn,
+            ));
+        });
+
+        card.spawn(Node {
+            width: percent(100.0),
+            min_height: px(12.0),
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Text::new("Keep the fire even."),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(10.5),
+                    ..default()
+                },
+                TextColor(MUTED),
+                HudText::Toast,
+            ));
+        });
+    });
+}
+
+fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    parent
+        .spawn(Node {
+            width: px(66.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: px(2.0),
+            ..default()
+        })
+        .with_children(|col| {
+            col.spawn(heading_label("HEAT", fonts, MUTED, 9.0));
+            col.spawn(Node {
+                width: px(30.0),
+                height: px(76.0),
+                ..default()
+            })
+            .with_children(|holder| {
+                // Scale ticks beside the tube.
+                holder
+                    .spawn(Node {
+                        position_type: PositionType::Absolute,
+                        right: px(1.0),
+                        top: px(6.0),
+                        width: px(8.0),
+                        height: px(42.0),
+                        flex_direction: FlexDirection::Column,
+                        justify_content: JustifyContent::SpaceBetween,
+                        align_items: AlignItems::End,
+                        ..default()
+                    })
+                    .with_children(|ticks| {
+                        for index in 0..5 {
+                            let major = index == 0 || index == 4;
+                            ticks.spawn((
+                                Node {
+                                    width: px(if major { 7.0 } else { 4.0 }),
+                                    height: px(1.0),
+                                    ..default()
+                                },
+                                BackgroundColor(CARD_INNER),
+                            ));
+                        }
+                    });
+
+                // Glass tube with a mercury column rising from the bulb.
+                holder
+                    .spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(5.0),
+                            top: px(2.0),
+                            width: px(14.0),
+                            height: px(64.0),
+                            border: UiRect::all(px(2.0)),
+                            border_radius: BorderRadius::MAX,
+                            overflow: Overflow::clip(),
+                            flex_direction: FlexDirection::Column,
+                            justify_content: JustifyContent::FlexEnd,
+                            align_items: AlignItems::Center,
+                            ..default()
+                        },
+                        BackgroundColor(GAUGE_TRACK),
+                        BorderColor::all(CARD_BORDER),
+                    ))
+                    .with_children(|tube| {
+                        tube.spawn((
+                            Node {
+                                width: percent(100.0),
+                                height: percent(0.0),
+                                ..default()
+                            },
+                            BackgroundColor(GAUGE_HEAT),
+                            UiTransform::default(),
+                            GaugePart {
+                                kind: GaugeKind::Heat,
+                                role: GaugeRole::ThermometerFill,
+                            },
+                        ));
+                    });
+
+                holder.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(1.0),
+                        bottom: px(0.0),
+                        width: px(22.0),
+                        height: px(22.0),
+                        border: UiRect::all(px(2.0)),
+                        border_radius: BorderRadius::MAX,
+                        ..default()
+                    },
+                    BackgroundColor(GAUGE_HEAT),
+                    BorderColor::all(CARD_BORDER),
+                    UiTransform::default(),
+                    GaugePart {
+                        kind: GaugeKind::Heat,
+                        role: GaugeRole::ThermometerBulb,
+                    },
+                ));
+            });
+            col.spawn(hud_text(
+                "0.00/1.00",
+                &fonts.bold,
+                9.5,
+                INK,
+                HudText::GaugeValue(GaugeKind::Heat),
+            ));
+        });
+}
+
+fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    parent
+        .spawn(Node {
+            width: px(102.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: px(2.0),
+            ..default()
+        })
+        .with_children(|col| {
+            col.spawn(heading_label("PRESSURE", fonts, MUTED, 9.0));
+            col.spawn((
+                Node {
+                    width: px(92.0),
+                    height: px(92.0),
+                    border: UiRect::all(px(5.0)),
+                    border_radius: BorderRadius::MAX,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                },
+                BackgroundColor(PANEL_LIGHT),
+                BorderColor::all(BRASS_DEEP),
+                BoxShadow::new(
+                    Color::srgba(0.02, 0.015, 0.01, 0.35),
+                    px(0.0),
+                    px(2.0),
+                    px(0.0),
+                    px(4.0),
+                ),
+            ))
+            .with_children(|dial| {
+                dial.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(3.0),
+                        top: px(3.0),
+                        right: px(3.0),
+                        bottom: px(3.0),
+                        border: UiRect::all(px(1.0)),
+                        border_radius: BorderRadius::MAX,
+                        ..default()
+                    },
+                    BorderColor::all(CARD_INNER.with_alpha(0.5)),
+                ));
+
+                // Radial ticks around the upper arc.
+                for index in 0..=10 {
+                    let fraction = index as f32 / 10.0;
+                    let angle_deg = PRESSURE_START_DEG + PRESSURE_SWEEP_DEG * fraction;
+                    let major = index % 2 == 0;
+                    dial.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: px(0.0),
+                            top: px(0.0),
+                            width: percent(100.0),
+                            height: percent(100.0),
+                            justify_content: JustifyContent::Center,
+                            align_items: AlignItems::FlexStart,
+                            ..default()
+                        },
+                        UiTransform::from_rotation(Rot2::radians(angle_deg.to_radians())),
+                    ))
+                    .with_children(|tick| {
+                        tick.spawn((
+                            Node {
+                                width: px(if major { 2.0 } else { 1.0 }),
+                                height: px(if major { 8.0 } else { 5.0 }),
+                                margin: UiRect {
+                                    top: px(7.0),
+                                    ..default()
+                                },
+                                ..default()
+                            },
+                            BackgroundColor(if major { INK } else { MUTED.with_alpha(0.65) }),
+                        ));
+                    });
+                }
+
+                // Needle pivot: the full-size wrapper rotates about the dial centre.
+                dial.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(6.0),
+                        top: px(6.0),
+                        right: px(6.0),
+                        bottom: px(6.0),
+                        justify_content: JustifyContent::Center,
+                        align_items: AlignItems::FlexStart,
+                        ..default()
+                    },
+                    BackgroundColor(Color::NONE),
+                    UiTransform::default(),
+                    GaugePart {
+                        kind: GaugeKind::Pressure,
+                        role: GaugeRole::PressureNeedle,
+                    },
+                ))
+                .with_children(|pivot| {
+                    pivot.spawn((
+                        Node {
+                            width: px(3.0),
+                            height: percent(54.0),
+                            margin: UiRect {
+                                top: px(2.0),
+                                ..default()
+                            },
+                            border_radius: BorderRadius::all(px(2.0)),
+                            ..default()
+                        },
+                        BackgroundColor(GAUGE_PRESSURE),
+                        UiTransform::default(),
+                        GaugePart {
+                            kind: GaugeKind::Pressure,
+                            role: GaugeRole::PressureNeedleInk,
+                        },
+                    ));
+                });
+
+                // Brass centre hub over the needle.
+                dial.spawn(Node {
+                    position_type: PositionType::Absolute,
+                    left: px(0.0),
+                    top: px(0.0),
+                    width: percent(100.0),
+                    height: percent(100.0),
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    ..default()
+                })
+                .with_children(|hub| {
+                    hub.spawn((
+                        Node {
+                            width: px(13.0),
+                            height: px(13.0),
+                            border: UiRect::all(px(2.0)),
+                            border_radius: BorderRadius::MAX,
+                            ..default()
+                        },
+                        BackgroundColor(BRASS),
+                        BorderColor::all(INK_DARK),
+                    ));
+                });
+            });
+            col.spawn(hud_text(
+                "0/175 psi",
+                &fonts.bold,
+                9.5,
+                INK,
+                HudText::GaugeValue(GaugeKind::Pressure),
+            ));
+        });
+}
+
+fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    parent
+        .spawn(Node {
+            flex_grow: 1.0,
+            min_width: px(0.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Stretch,
+            row_gap: px(3.0),
+            ..default()
+        })
+        .with_children(|col| {
+            col.spawn(Node {
+                width: percent(100.0),
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::SpaceBetween,
+                column_gap: px(4.0),
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(heading_label("COAL", fonts, MUTED, 9.0));
+                row.spawn(hud_text(
+                    "+2.0 coal",
+                    &fonts.bold,
+                    9.0,
+                    INK,
+                    HudText::PerShovel,
+                ));
+            });
+
+            col.spawn((
+                Node {
+                    width: percent(100.0),
+                    height: px(22.0),
+                    border: UiRect::all(px(2.0)),
+                    border_radius: BorderRadius::all(px(4.0)),
+                    overflow: Overflow::clip(),
+                    ..default()
+                },
+                BackgroundColor(GAUGE_TRACK),
+                BorderColor::all(CARD_BORDER),
+            ))
+            .with_children(|track| {
+                track.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: px(0.0),
+                        top: px(0.0),
+                        width: percent(0.0),
+                        height: percent(100.0),
+                        ..default()
+                    },
+                    BackgroundColor(GAUGE_COAL),
+                    UiTransform::default(),
+                    GaugePart {
+                        kind: GaugeKind::Coal,
+                        role: GaugeRole::BarFill,
+                    },
+                ));
+                for mark in [25.0_f32, 50.0, 75.0] {
+                    track.spawn((
+                        Node {
+                            position_type: PositionType::Absolute,
+                            left: percent(mark),
+                            top: px(0.0),
+                            width: px(1.0),
+                            height: percent(100.0),
+                            ..default()
+                        },
+                        BackgroundColor(PANEL_LIGHT.with_alpha(0.18)),
+                    ));
+                }
+                track.spawn((
+                    Node {
+                        position_type: PositionType::Absolute,
+                        left: percent(0.0),
+                        top: px(0.0),
+                        width: px(2.0),
+                        height: percent(100.0),
+                        ..default()
+                    },
+                    BackgroundColor(GAUGE_NEEDLE),
+                    UiTransform::default(),
+                    GaugePart {
+                        kind: GaugeKind::Coal,
+                        role: GaugeRole::BarNeedle,
+                    },
+                ));
+            });
+
+            col.spawn(Node {
+                width: percent(100.0),
+                justify_content: JustifyContent::FlexEnd,
+                ..default()
+            })
+            .with_children(|row| {
+                row.spawn(hud_text(
+                    "0.0/12",
+                    &fonts.bold,
+                    10.0,
+                    INK,
+                    HudText::GaugeValue(GaugeKind::Coal),
                 ));
             });
         });
 }
 
+fn spawn_crew_card(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
+    root.spawn((
+        Node {
+            width: percent(100.0),
+            flex_direction: FlexDirection::Column,
+            padding: UiRect {
+                left: px(8.0),
+                right: px(8.0),
+                top: px(5.0),
+                bottom: px(5.0),
+            },
+            row_gap: px(2.0),
+            border: UiRect::all(px(2.0)),
+            border_radius: BorderRadius::all(px(4.0)),
+            ..default()
+        },
+        paper_style(),
+    ))
+    .with_children(|card| {
+        card.spawn(Node {
+            width: percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: px(6.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn(heading_label("CREW BOARD", fonts, EMBER, 11.0));
+            row.spawn((
+                Button,
+                ActivateOnPress,
+                Hovered::default(),
+                POINTER_CURSOR,
+                LobbyButton::Leave,
+                LeaveLobbyButton,
+                Node {
+                    display: Display::None,
+                    height: px(20.0),
+                    padding: UiRect {
+                        left: px(7.0),
+                        right: px(7.0),
+                        top: px(0.0),
+                        bottom: px(0.0),
+                    },
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+                    border: UiRect::all(px(1.0)),
+                    border_radius: BorderRadius::all(px(2.0)),
+                    ..default()
+                },
+                BackgroundColor(PANEL_DIM),
+                BorderColor::all(CARD_BORDER),
+            ))
+            .with_children(|button| {
+                button.spawn((
+                    Text::new("LEAVE LOBBY"),
+                    TextFont {
+                        font: fonts.heading.clone().into(),
+                        font_size: FontSize::Px(9.0),
+                        weight: FontWeight::BOLD,
+                        ..default()
+                    },
+                    TextColor(EMBER),
+                    LetterSpacing::Px(0.5),
+                ));
+            });
+        });
+
+        card.spawn(Node {
+            width: percent(100.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::SpaceBetween,
+            column_gap: px(6.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Text::new("Connecting to the depot..."),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(9.0),
+                    ..default()
+                },
+                TextColor(MUTED),
+                HudText::BoardSummary,
+            ));
+            row.spawn((
+                Text::new("You: 0 m (local)"),
+                TextFont {
+                    font: fonts.italic.clone().into(),
+                    font_size: FontSize::Px(9.0),
+                    ..default()
+                },
+                TextColor(GOLD),
+                HudText::LeaderSelf,
+            ));
+        });
+
+        // Eight crew slots in two columns, four rows.
+        card.spawn(Node {
+            width: percent(100.0),
+            flex_direction: FlexDirection::Row,
+            flex_wrap: FlexWrap::Wrap,
+            row_gap: px(1.0),
+            ..default()
+        })
+        .with_children(|grid| {
+            for index in 0..LEADERBOARD_ROWS {
+                grid.spawn((
+                    Node {
+                        width: percent(50.0),
+                        min_height: px(12.0),
+                        align_items: AlignItems::Center,
+                        justify_content: JustifyContent::SpaceBetween,
+                        column_gap: px(4.0),
+                        padding: UiRect {
+                            left: px(0.0),
+                            right: px(6.0),
+                            top: px(0.0),
+                            bottom: px(0.0),
+                        },
+                        border: UiRect {
+                            left: px(0.0),
+                            right: px(0.0),
+                            top: px(0.0),
+                            bottom: px(1.0),
+                        },
+                        ..default()
+                    },
+                    BorderColor::all(PAPER_EDGE.with_alpha(0.55)),
+                ))
+                .with_children(|cell| {
+                    cell.spawn(hud_text(
+                        format!("{}. -", index + 1),
+                        &fonts.bold,
+                        8.5,
+                        DIM,
+                        HudText::LeaderName(index),
+                    ));
+                    cell.spawn(hud_text(
+                        "",
+                        &fonts.body,
+                        8.0,
+                        DIM,
+                        HudText::LeaderDistance(index),
+                    ));
+                });
+            }
+        });
+    });
+}
 fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture: &Handle<Image>) {
-    // Brick courses and staggered joints across the furnace body.
-    for row in 0..6 {
-        let top = 18.0 + row as f32 * 31.0;
+    // Brick courses and staggered joints across the furnace body. Percent
+    // positions let the brickwork stretch with the tall mobile furnace.
+    for row in 0..9 {
+        let top = 9.0 + row as f32 * 10.0;
         button.spawn((
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0.0),
-                top: px(top),
+                top: percent(top),
                 width: percent(100.0),
                 height: px(2.0),
                 ..default()
@@ -1095,9 +1433,9 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                 Node {
                     position_type: PositionType::Absolute,
                     left: percent(x),
-                    top: px(top + 4.0),
+                    top: percent(top + 1.2),
                     width: px(2.0),
-                    height: px(23.0),
+                    height: percent(7.5),
                     ..default()
                 },
                 BackgroundColor(FURNACE_MORTAR),
@@ -1143,14 +1481,14 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
         BackgroundColor(FURNACE_IRON),
     ));
 
-    // Arched firebox opening with glowing coals and flickering flames.
+    // Arched firebox opening fills the space between lintel and nameplate.
     button
         .spawn(Node {
             position_type: PositionType::Absolute,
             left: px(0.0),
-            top: px(44.0),
-            width: percent(100.0),
-            height: px(132.0),
+            right: px(0.0),
+            top: px(36.0),
+            bottom: px(34.0),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
@@ -1158,10 +1496,10 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
         .with_children(|wrap| {
             wrap.spawn((
                 Node {
-                    width: px(236.0),
-                    height: px(132.0),
-                    border: UiRect::all(px(5.0)),
-                    border_radius: BorderRadius::px(110.0, 110.0, 12.0, 12.0),
+                    width: percent(78.0),
+                    height: percent(100.0),
+                    border: UiRect::all(px(4.0)),
+                    border_radius: BorderRadius::px(120.0, 120.0, 12.0, 12.0),
                     overflow: Overflow::clip(),
                     ..default()
                 },
@@ -1202,23 +1540,25 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                     FurnaceFlame,
                 ));
 
-                const LUMPS: [(f32, f32, f32, f32); 7] = [
-                    (14.0, 30.0, 14.0, 8.0),
-                    (40.0, 26.0, 18.0, 7.0),
-                    (62.0, 34.0, 13.0, 8.0),
-                    (92.0, 28.0, 17.0, 7.0),
-                    (118.0, 32.0, 14.0, 8.0),
-                    (146.0, 28.0, 18.0, 7.0),
-                    (172.0, 34.0, 13.0, 8.0),
+                // (left %, width %, height %, bottom %)
+                const LUMPS: [(f32, f32, f32, f32); 8] = [
+                    (4.0, 8.0, 6.0, 12.0),
+                    (14.0, 9.0, 5.5, 13.5),
+                    (25.0, 7.0, 6.0, 11.5),
+                    (34.0, 9.0, 5.5, 14.0),
+                    (45.0, 8.0, 6.0, 12.0),
+                    (56.0, 9.0, 5.5, 13.0),
+                    (67.0, 7.0, 6.0, 12.5),
+                    (78.0, 8.0, 5.5, 13.5),
                 ];
                 for (left, width, height, bottom) in LUMPS {
                     firebox.spawn((
                         Node {
                             position_type: PositionType::Absolute,
-                            left: px(left),
-                            bottom: px(bottom),
-                            width: px(width),
-                            height: px(height),
+                            left: percent(left),
+                            bottom: percent(bottom),
+                            width: percent(width),
+                            height: percent(height),
                             border_radius: BorderRadius::px(9.0, 7.0, 9.0, 7.0),
                             ..default()
                         },
@@ -1246,7 +1586,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
         .spawn(Node {
             position_type: PositionType::Absolute,
             left: px(0.0),
-            bottom: px(10.0),
+            bottom: px(11.0),
             width: percent(100.0),
             justify_content: JustifyContent::Center,
             ..default()
@@ -1255,10 +1595,10 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
             row.spawn((
                 Node {
                     padding: UiRect {
-                        left: px(11.0),
-                        right: px(11.0),
-                        top: px(3.0),
-                        bottom: px(3.0),
+                        left: px(9.0),
+                        right: px(9.0),
+                        top: px(2.0),
+                        bottom: px(2.0),
                     },
                     border: UiRect::all(px(1.0)),
                     border_radius: BorderRadius::all(px(2.0)),
@@ -1271,7 +1611,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                 plate.spawn(hud_heading(
                     "+2.0 COAL - CLICK / SPACE",
                     fonts,
-                    14.0,
+                    11.0,
                     BRASS,
                     HudText::ShovelHint,
                 ));
@@ -1307,102 +1647,6 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
         ));
     }
 }
-
-fn spawn_gauge(
-    parent: &mut ChildSpawnerCommands,
-    fonts: &Fonts,
-    kind: GaugeKind,
-    label: &str,
-    value: &str,
-    hud: HudText,
-    accent: Color,
-) {
-    parent
-        .spawn(Node {
-            width: percent(100.0),
-            height: px(20.0),
-            align_items: AlignItems::Center,
-            column_gap: px(5.0),
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn(Node {
-                width: px(78.0),
-                ..default()
-            })
-            .with_children(|name| {
-                name.spawn(heading_label(label, fonts, MUTED, 12.5));
-            });
-
-            row.spawn((
-                Node {
-                    flex_grow: 1.0,
-                    height: px(13.0),
-                    border: UiRect::all(px(1.0)),
-                    border_radius: BorderRadius::all(px(2.0)),
-                    overflow: Overflow::clip(),
-                    ..default()
-                },
-                BackgroundColor(GAUGE_TRACK),
-                BorderColor::all(CARD_BORDER),
-            ))
-            .with_children(|track| {
-                track.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(0.0),
-                        width: percent(0.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    BackgroundColor(accent),
-                    GaugePart {
-                        kind,
-                        role: GaugeRole::Fill,
-                    },
-                ));
-                for mark in [25.0_f32, 50.0, 75.0] {
-                    track.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: percent(mark),
-                            top: px(0.0),
-                            width: px(1.0),
-                            height: percent(100.0),
-                            ..default()
-                        },
-                        BackgroundColor(PANEL_LIGHT.with_alpha(0.16)),
-                    ));
-                }
-                track.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: percent(0.0),
-                        top: px(0.0),
-                        width: px(2.0),
-                        height: percent(100.0),
-                        ..default()
-                    },
-                    BackgroundColor(GAUGE_NEEDLE),
-                    GaugePart {
-                        kind,
-                        role: GaugeRole::Needle,
-                    },
-                ));
-            });
-
-            row.spawn(Node {
-                width: px(92.0),
-                justify_content: JustifyContent::End,
-                ..default()
-            })
-            .with_children(|readout| {
-                readout.spawn(hud_text(value, &fonts.bold, 13.0, INK, hud));
-            });
-        });
-}
-
 fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn(Node {
         width: percent(100.0),
@@ -1421,22 +1665,22 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             Text::new("SPACE shovel   ·   ESC quit"),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(13.5),
+                font_size: FontSize::Px(9.5),
                 weight: FontWeight::SEMIBOLD,
                 ..default()
             },
             TextColor(FOOTER_DIM),
-            LetterSpacing::Px(0.5),
+            LetterSpacing::Px(0.4),
         ));
         row.spawn(Node {
             align_items: AlignItems::Center,
-            column_gap: px(8.0),
+            column_gap: px(5.0),
             ..default()
         })
         .with_children(|ornament| {
             ornament.spawn((
                 Node {
-                    width: px(36.0),
+                    width: px(22.0),
                     height: px(1.0),
                     ..default()
                 },
@@ -1456,7 +1700,7 @@ fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             ));
             ornament.spawn((
                 Node {
-                    width: px(36.0),
+                    width: px(22.0),
                     height: px(1.0),
                     ..default()
                 },
@@ -1513,8 +1757,8 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
             width: percent(100.0),
             height: percent(100.0),
             flex_direction: FlexDirection::Column,
-            padding: UiRect::all(px(10.0)),
-            row_gap: px(6.0),
+            padding: UiRect::all(px(PAGE_PADDING)),
+            row_gap: px(PAGE_GAP),
             ..default()
         },
         LobbyPage,
@@ -1532,10 +1776,10 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         .with_children(|body| {
             body.spawn((
                 Node {
-                    width: px(760.0),
-                    max_width: percent(100.0),
+                    width: percent(100.0),
+                    max_width: px(430.0),
                     flex_direction: FlexDirection::Column,
-                    padding: UiRect::all(px(12.0)),
+                    padding: UiRect::all(px(9.0)),
                     row_gap: px(4.0),
                     border: UiRect::all(px(2.0)),
                     border_radius: BorderRadius::all(px(4.0)),
@@ -1548,15 +1792,16 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     width: percent(100.0),
                     align_items: AlignItems::Center,
                     justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(6.0),
                     ..default()
                 })
                 .with_children(|row| {
-                    row.spawn(heading_label("THE DEPOT", fonts, EMBER, 17.0));
+                    row.spawn(heading_label("THE DEPOT", fonts, EMBER, 14.5));
                     row.spawn((
-                        Text::new("All aboard - pick a train or start your own"),
+                        Text::new("Pick a train or start your own"),
                         TextFont {
                             font: fonts.italic.clone().into(),
-                            font_size: FontSize::Px(15.5),
+                            font_size: FontSize::Px(10.0),
                             ..default()
                         },
                         TextColor(MUTED),
@@ -1567,7 +1812,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("Choose a public game or create your own."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.5),
+                        font_size: FontSize::Px(10.5),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -1576,16 +1821,31 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
 
                 spawn_ornament_rule(card, CARD_INNER);
 
-                card.spawn(heading_label("NEW GAME", fonts, MUTED, 13.5));
+                card.spawn(heading_label("NEW GAME", fonts, MUTED, 10.0));
                 card.spawn(Node {
                     width: percent(100.0),
-                    column_gap: px(8.0),
                     ..default()
                 })
                 .with_children(|row| {
                     spawn_lobby_field(row, fonts, LobbyField::Name, "LOBBY NAME (OPTIONAL)");
-                    spawn_visibility_button(row, fonts, "PUBLIC", true);
-                    spawn_visibility_button(row, fonts, "PRIVATE", false);
+                });
+                card.spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(5.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(4.0),
+                        ..default()
+                    })
+                    .with_children(|toggles| {
+                        spawn_visibility_button(toggles, fonts, "PUBLIC", true);
+                        spawn_visibility_button(toggles, fonts, "PRIVATE", false);
+                    });
                     spawn_lobby_button(row, fonts, "CREATE NEW GAME", LobbyButton::Create);
                 });
                 card.spawn((
@@ -1594,16 +1854,16 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     ),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.0),
+                        font_size: FontSize::Px(9.5),
                         ..default()
                     },
                     TextColor(DIM),
                 ));
 
-                card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 13.5));
+                card.spawn(heading_label("JOIN EXISTING", fonts, MUTED, 10.0));
                 card.spawn(Node {
                     width: percent(100.0),
-                    column_gap: px(8.0),
+                    column_gap: px(5.0),
                     ..default()
                 })
                 .with_children(|row| {
@@ -1617,13 +1877,13 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     "PUBLIC GAMES - CLICK TO JOIN",
                     fonts,
                     MUTED,
-                    13.5,
+                    10.0,
                 ));
                 card.spawn((
                     Text::new("No public trains are boarding yet - start the first game."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.0),
+                        font_size: FontSize::Px(10.0),
                         ..default()
                     },
                     TextColor(MUTED),
@@ -1640,16 +1900,16 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                         Node {
                             display: Display::None,
                             width: percent(100.0),
-                            height: px(40.0),
+                            height: px(34.0),
                             padding: UiRect {
-                                left: px(10.0),
-                                right: px(10.0),
+                                left: px(8.0),
+                                right: px(8.0),
                                 top: px(0.0),
                                 bottom: px(0.0),
                             },
                             align_items: AlignItems::Center,
                             justify_content: JustifyContent::SpaceBetween,
-                            column_gap: px(8.0),
+                            column_gap: px(6.0),
                             border: UiRect::all(px(1.0)),
                             border_radius: BorderRadius::all(px(2.0)),
                             ..default()
@@ -1662,7 +1922,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             Text::new(""),
                             TextFont {
                                 font: fonts.bold.clone().into(),
-                                font_size: FontSize::Px(16.0),
+                                font_size: FontSize::Px(11.5),
                                 ..default()
                             },
                             TextColor(INK),
@@ -1672,7 +1932,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                             Text::new(""),
                             TextFont {
                                 font: fonts.body.clone().into(),
-                                font_size: FontSize::Px(15.5),
+                                font_size: FontSize::Px(10.0),
                                 ..default()
                             },
                             TextColor(MUTED),
@@ -1685,7 +1945,7 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                     Text::new("Click a field and type to enter a name or code."),
                     TextFont {
                         font: fonts.italic.clone().into(),
-                        font_size: FontSize::Px(15.0),
+                        font_size: FontSize::Px(9.5),
                         ..default()
                     },
                     TextColor(DIM),
@@ -1711,10 +1971,10 @@ fn spawn_lobby_field(
             LobbyButton::Focus(field),
             Node {
                 flex_grow: 1.0,
-                height: px(40.0),
+                height: px(36.0),
                 padding: UiRect {
-                    left: px(10.0),
-                    right: px(10.0),
+                    left: px(8.0),
+                    right: px(8.0),
                     ..default()
                 },
                 align_items: AlignItems::Center,
@@ -1730,7 +1990,7 @@ fn spawn_lobby_field(
                 Text::new(placeholder),
                 TextFont {
                     font: fonts.bold.clone().into(),
-                    font_size: FontSize::Px(15.5),
+                    font_size: FontSize::Px(11.5),
                     ..default()
                 },
                 TextColor(DIM),
@@ -1755,10 +2015,10 @@ fn spawn_visibility_button(
             LobbyButton::Visibility(is_public),
             LobbyVisibilityButton(is_public),
             Node {
-                height: px(40.0),
+                height: px(36.0),
                 padding: UiRect {
-                    left: px(10.0),
-                    right: px(10.0),
+                    left: px(8.0),
+                    right: px(8.0),
                     ..default()
                 },
                 align_items: AlignItems::Center,
@@ -1775,12 +2035,12 @@ fn spawn_visibility_button(
                 Text::new(label),
                 TextFont {
                     font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(14.0),
+                    font_size: FontSize::Px(10.5),
                     weight: FontWeight::BOLD,
                     ..default()
                 },
                 TextColor(if is_public { EMBER } else { MUTED }),
-                LetterSpacing::Px(0.7),
+                LetterSpacing::Px(0.5),
                 LobbyText::Visibility(is_public),
             ));
         });
@@ -1800,10 +2060,10 @@ fn spawn_lobby_button(
             POINTER_CURSOR,
             action,
             Node {
-                height: px(40.0),
+                height: px(36.0),
                 padding: UiRect {
-                    left: px(14.0),
-                    right: px(14.0),
+                    left: px(10.0),
+                    right: px(10.0),
                     ..default()
                 },
                 align_items: AlignItems::Center,
@@ -1820,12 +2080,12 @@ fn spawn_lobby_button(
                 Text::new(label),
                 TextFont {
                     font: fonts.heading.clone().into(),
-                    font_size: FontSize::Px(14.0),
+                    font_size: FontSize::Px(10.5),
                     weight: FontWeight::BOLD,
                     ..default()
                 },
                 TextColor(EMBER),
-                LetterSpacing::Px(0.8),
+                LetterSpacing::Px(0.6),
             ));
         });
 }
@@ -1845,26 +2105,26 @@ fn spawn_lobby_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     })
     .with_children(|row| {
         row.spawn((
-            Text::new("CLICK A FIELD AND TYPE   ·   ENTER - create or join   ·   ESC - quit"),
+            Text::new("TYPE   ·   ENTER - create or join   ·   ESC - quit"),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(13.5),
+                font_size: FontSize::Px(9.0),
                 weight: FontWeight::SEMIBOLD,
                 ..default()
             },
             TextColor(FOOTER_DIM),
-            LetterSpacing::Px(0.5),
+            LetterSpacing::Px(0.3),
         ));
         row.spawn((
             Text::new("PICK A LINE. START A CREW."),
             TextFont {
                 font: fonts.heading.clone().into(),
-                font_size: FontSize::Px(14.0),
+                font_size: FontSize::Px(9.0),
                 weight: FontWeight::BOLD,
                 ..default()
             },
             TextColor(BRASS),
-            LetterSpacing::Px(1.2),
+            LetterSpacing::Px(0.8),
         ));
     });
 }

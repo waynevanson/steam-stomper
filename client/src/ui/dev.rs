@@ -237,9 +237,10 @@ pub(super) fn spawn_panel(commands: &mut Commands, fonts: &Fonts) {
             DevPanelRoot,
             Node {
                 position_type: PositionType::Absolute,
-                top: px(12.0),
-                right: px(12.0),
-                width: px(400.0),
+                top: px(6.0),
+                right: px(6.0),
+                width: px(356.0),
+                max_width: percent(100.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(3.0),
                 padding: UiRect::all(px(10.0)),
