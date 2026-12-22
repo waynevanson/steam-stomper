@@ -14,7 +14,7 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
-use crate::game::GameState;
+use crate::game::{coal_temperature_c, GameState, MAX_FIRE_TEMP_C};
 use crate::ui::{FireSimulation, FurnaceButton};
 
 const DEFAULT_FRAMES: usize = 24;
@@ -68,7 +68,8 @@ impl CaptureScenario {
             Self::Cold => GameState::default(),
             Self::Kindling => GameState {
                 coal: 1.6,
-                fire_heat: 0.3,
+                fire_heat: coal_temperature_c(0.5) / MAX_FIRE_TEMP_C,
+                burn_time: 0.5,
                 steam_pressure: 8.0,
                 distance: 420.0,
                 fare: 64.0,
@@ -76,7 +77,8 @@ impl CaptureScenario {
             },
             Self::Building => GameState {
                 coal: 3.4,
-                fire_heat: 0.72,
+                fire_heat: coal_temperature_c(2.0) / MAX_FIRE_TEMP_C,
+                burn_time: 2.0,
                 steam_pressure: 86.0,
                 distance: 860.0,
                 fare: 130.0,
@@ -84,7 +86,8 @@ impl CaptureScenario {
             },
             Self::Even => GameState {
                 coal: 4.4,
-                fire_heat: 0.98,
+                fire_heat: coal_temperature_c(9.0) / MAX_FIRE_TEMP_C,
+                burn_time: 9.0,
                 steam_pressure: 148.0,
                 distance: 1234.0,
                 fare: 90.0,
@@ -92,7 +95,8 @@ impl CaptureScenario {
             },
             Self::Choked => GameState {
                 coal: 8.5,
-                fire_heat: 0.8,
+                fire_heat: coal_temperature_c(8.0) / MAX_FIRE_TEMP_C,
+                burn_time: 8.0,
                 steam_pressure: 112.0,
                 distance: 2140.0,
                 fare: 320.0,

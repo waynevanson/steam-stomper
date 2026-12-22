@@ -1,8 +1,8 @@
 //! Client-side view of the shared simulation rules and number formatting.
 
 pub use cleveland_steamer_sim::{
-    heat_to_celsius, GameState, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED,
-    MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
+    coal_temperature_c, heat_to_celsius, GameState, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL,
+    FIREBOX_OVERFEED, MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
 };
 pub use clicker_core::format::{format_count, format_decimal, group_thousands};
 
@@ -13,6 +13,7 @@ pub fn game_from_lobby(row: &Lobby) -> GameState {
     let mut game = GameState {
         coal: row.coal,
         fire_heat: row.fire_heat,
+        burn_time: row.burn_time,
         steam_pressure: row.steam_pressure,
         distance: row.distance,
         fare: row.fare,
