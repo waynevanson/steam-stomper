@@ -29,7 +29,7 @@ const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
 const LIFT: f32 = 3.4;
 /// Fraction of the firebox floor the coal bed can span when fully fed.
-const BED_COVERAGE: f32 = 0.42;
+const BED_COVERAGE: f32 = 1.0;
 const ACCELERATION_RATE: f32 = 6.0;
 /// Fixed draft driving turbulence and lift in the firebox.
 const FIREBOX_DRAFT: f32 = 0.5;
@@ -407,7 +407,7 @@ impl FireFluid {
             return rows;
         }
 
-        // Keep the coal bed clear of the side walls so flames curl inward.
+        // A fully fed coal bed spans the firebox floor from wall to wall.
         let coverage = self.tuning.bed_coverage * input.bed.clamp(0.0, 1.0);
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
