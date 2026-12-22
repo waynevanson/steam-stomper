@@ -1,4 +1,4 @@
-//! UI entity spawning: builds the screen hierarchy and the furnace/scene entities.
+//! UI entity spawning: builds the screen hierarchy and the furnace entities.
 
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
@@ -9,10 +9,9 @@ use bevy::ui_widgets::{ActivateOnPress, Button};
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    Cloud, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole,
-    HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
-    TrackLayer, TrainRoot, Wheel,
+    FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
 use super::resources::{FireSimulation, Fonts};
 use super::style::*;
@@ -29,9 +28,6 @@ pub(super) fn setup(
     commands.insert_resource(fire);
 
     let fonts = Fonts {
-        display: fonts.add(Font::from_bytes(
-            include_bytes!("../../assets/fonts/Rye-Regular.ttf").to_vec(),
-        )),
         heading: fonts.add(Font::from_bytes(
             include_bytes!("../../assets/fonts/Cinzel.ttf").to_vec(),
         )),
@@ -83,8 +79,6 @@ pub(super) fn setup(
                 GamePage,
             ))
             .with_children(|page| {
-                spawn_header(page, &fonts);
-                spawn_scene(page, &fonts);
                 spawn_stats(page, &fonts);
                 spawn_furnace_panel(page, &fonts, &fire_texture);
                 spawn_footer(page, &fonts);
@@ -98,528 +92,6 @@ pub(super) fn setup(
     super::dev::spawn_panel(&mut commands, &fonts);
 }
 
-fn spawn_header(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    root.spawn((
-        Node {
-            width: percent(100.0),
-            padding: UiRect {
-                left: px(9.0),
-                right: px(9.0),
-                top: px(4.0),
-                bottom: px(4.0),
-            },
-            border: UiRect::all(px(1.0)),
-            border_radius: BorderRadius::all(px(3.0)),
-            ..default()
-        },
-        paper_style(),
-    ))
-    .with_children(|bar| {
-        bar.spawn(Node {
-            width: percent(100.0),
-            flex_direction: FlexDirection::Column,
-            row_gap: px(1.0),
-            ..default()
-        })
-        .with_children(|stack| {
-            stack
-                .spawn(Node {
-                    width: percent(100.0),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::SpaceBetween,
-                    column_gap: px(6.0),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        Text::new("CLEVELAND STEAMER"),
-                        TextFont {
-                            font: fonts.display.clone().into(),
-                            font_size: FontSize::Px(17.0),
-                            ..default()
-                        },
-                        TextColor(INK),
-                    ));
-                    row.spawn(Node {
-                        align_items: AlignItems::Center,
-                        column_gap: px(4.0),
-                        ..default()
-                    })
-                    .with_children(|line| {
-                        line.spawn(heading_label("CALLSIGN", fonts, MUTED, 7.5));
-                        line.spawn(hud_text(
-                            "ENGINEER",
-                            &fonts.bold,
-                            10.0,
-                            GOLD,
-                            HudText::Callsign,
-                        ));
-                    });
-                });
-
-            stack
-                .spawn(Node {
-                    width: percent(100.0),
-                    align_items: AlignItems::Center,
-                    justify_content: JustifyContent::SpaceBetween,
-                    column_gap: px(6.0),
-                    ..default()
-                })
-                .with_children(|row| {
-                    row.spawn((
-                        Text::new("EST. 1887  ·  GRAND TRUNK RAILWAY"),
-                        TextFont {
-                            font: fonts.body.clone().into(),
-                            font_size: FontSize::Px(8.0),
-                            ..default()
-                        },
-                        TextColor(MUTED),
-                        LetterSpacing::Px(0.2),
-                    ));
-                    row.spawn(Node {
-                        align_items: AlignItems::Center,
-                        column_gap: px(4.0),
-                        ..default()
-                    })
-                    .with_children(|status| {
-                        status.spawn((
-                            Node {
-                                width: px(6.0),
-                                height: px(6.0),
-                                border: UiRect::all(px(1.0)),
-                                border_radius: BorderRadius::MAX,
-                                ..default()
-                            },
-                            BackgroundColor(GOLD),
-                            BorderColor::all(INK_DARK),
-                            NetStatusDot,
-                        ));
-                        status.spawn(hud_heading(
-                            "CONNECTING...",
-                            fonts,
-                            8.5,
-                            GOLD,
-                            HudText::NetStatus,
-                        ));
-                    });
-                });
-        });
-    });
-}
-
-fn spawn_scene(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    root.spawn((
-        Node {
-            width: percent(100.0),
-            height: px(SCENE_HEIGHT),
-            overflow: Overflow::clip(),
-            border: UiRect::all(px(1.0)),
-            border_radius: BorderRadius::all(px(2.0)),
-            ..default()
-        },
-        BackgroundColor(SKY),
-        BorderColor::all(CARD_INNER),
-    ))
-    .with_children(|scene| {
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(0.0),
-                bottom: px(22.0),
-                width: percent(100.0),
-                height: px(22.0),
-                ..default()
-            },
-            BackgroundColor(SKY_HORIZON),
-        ));
-
-        // Layered hills, kept low so the sun and clouds stay visible.
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: percent(26.0),
-                bottom: px(22.0),
-                width: percent(64.0),
-                height: px(30.0),
-                border_radius: BorderRadius::all(px(100.0)),
-                ..default()
-            },
-            BackgroundColor(HILL_FAR),
-        ));
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: percent(-8.0),
-                bottom: px(20.0),
-                width: percent(48.0),
-                height: px(23.0),
-                border_radius: BorderRadius::all(px(90.0)),
-                ..default()
-            },
-            BackgroundColor(HILL_NEAR),
-        ));
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: percent(70.0),
-                bottom: px(20.0),
-                width: percent(48.0),
-                height: px(22.0),
-                border_radius: BorderRadius::all(px(90.0)),
-                ..default()
-            },
-            BackgroundColor(HILL_NEAR),
-        ));
-
-        // Sun low on the horizon, drawn over the hills with an engraved ring.
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(27.0),
-                top: px(5.0),
-                width: px(34.0),
-                height: px(34.0),
-                border: UiRect::all(px(1.0)),
-                border_radius: BorderRadius::MAX,
-                ..default()
-            },
-            BackgroundColor(Color::NONE),
-            BorderColor::all(SUN.with_alpha(0.55)),
-        ));
-        scene.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                right: px(32.0),
-                top: px(10.0),
-                width: px(24.0),
-                height: px(24.0),
-                border_radius: BorderRadius::MAX,
-                ..default()
-            },
-            BackgroundColor(SUN),
-        ));
-
-        // Slow parallax clouds.
-        for (base_left, top, width, speed) in [
-            (30.0, 8.0, 46.0, 5.0),
-            (164.0, 15.0, 34.0, 3.5),
-            (292.0, 7.0, 54.0, 6.0),
-        ] {
-            scene.spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(base_left),
-                    top: px(top),
-                    width: px(width),
-                    height: px(width * 0.36),
-                    border_radius: BorderRadius::MAX,
-                    ..default()
-                },
-                BackgroundColor(STEAM.with_alpha(0.55)),
-                Cloud { base_left, speed },
-            ));
-        }
-
-        // Poster caption, like the imprint on a railway lithograph.
-        scene
-            .spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(7.0),
-                    top: px(6.0),
-                    padding: UiRect {
-                        left: px(6.0),
-                        right: px(6.0),
-                        top: px(2.0),
-                        bottom: px(2.0),
-                    },
-                    border: UiRect::all(px(1.0)),
-                    border_radius: BorderRadius::all(px(1.0)),
-                    ..default()
-                },
-                BackgroundColor(BG.with_alpha(0.88)),
-                BorderColor::all(BRASS_DEEP),
-            ))
-            .with_children(|plate| {
-                plate.spawn((
-                    Text::new("CLEVELAND & STEAMER"),
-                    TextFont {
-                        font: fonts.heading.clone().into(),
-                        font_size: FontSize::Px(8.0),
-                        weight: FontWeight::BOLD,
-                        ..default()
-                    },
-                    TextColor(BRASS),
-                    LetterSpacing::Px(0.4),
-                ));
-            });
-
-        // Track: a repeated strip moved left by distance travelled.
-
-        // Track: a repeated strip moved left by distance travelled.
-        let track_width = STRIP_WIDTH * 2.0;
-        scene
-            .spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: px(0.0),
-                    bottom: px(0.0),
-                    width: px(track_width),
-                    height: px(30.0),
-                    ..default()
-                },
-                UiTransform::default(),
-                TrackLayer,
-            ))
-            .with_children(|layer| {
-                layer.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        bottom: px(0.0),
-                        width: px(track_width),
-                        height: px(30.0),
-                        ..default()
-                    },
-                    BackgroundColor(TRACK_BASE),
-                ));
-                layer.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        top: px(8.0),
-                        width: px(track_width),
-                        height: px(3.0),
-                        ..default()
-                    },
-                    BackgroundColor(TRACK_RAIL),
-                ));
-                for index in 0..SLEEPERS_PER_STRIP * 2 {
-                    layer.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(index as f32 * SLEEPER_SPACING),
-                            top: px(12.0),
-                            width: px(20.0),
-                            height: px(8.0),
-                            border_radius: BorderRadius::all(px(2.0)),
-                            ..default()
-                        },
-                        BackgroundColor(SLEEPER),
-                    ));
-                }
-            });
-
-        // The engine itself. Children are placed relative to the train root.
-        // The root is scaled down to suit the compact mobile scene strip.
-        scene
-            .spawn((
-                Node {
-                    position_type: PositionType::Absolute,
-                    left: percent(17.0),
-                    bottom: px(-3.9),
-                    width: px(300.0),
-                    height: px(96.0),
-                    ..default()
-                },
-                UiTransform {
-                    scale: Vec2::splat(0.46),
-                    ..default()
-                },
-                TrainRoot,
-            ))
-            .with_children(|train| {
-                for x in [40.0, 104.0, 208.0] {
-                    train
-                        .spawn((
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(x),
-                                bottom: px(0.0),
-                                width: px(32.0),
-                                height: px(32.0),
-                                justify_content: JustifyContent::Center,
-                                align_items: AlignItems::Center,
-                                border: UiRect::all(px(3.0)),
-                                border_radius: BorderRadius::MAX,
-                                ..default()
-                            },
-                            BackgroundColor(OUTLINE),
-                            BorderColor::all(TRAIN_METAL),
-                            UiTransform::default(),
-                            Wheel,
-                        ))
-                        .with_children(|wheel| {
-                            wheel.spawn((
-                                Node {
-                                    width: px(4.0),
-                                    height: px(20.0),
-                                    border_radius: BorderRadius::all(px(2.0)),
-                                    ..default()
-                                },
-                                BackgroundColor(TRAIN_METAL),
-                            ));
-                        });
-                }
-
-                // Coupling rod across the wheels.
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(50.0),
-                        bottom: px(13.0),
-                        width: px(198.0),
-                        height: px(5.0),
-                        border_radius: BorderRadius::all(px(2.0)),
-                        ..default()
-                    },
-                    BackgroundColor(TRAIN_METAL),
-                ));
-
-                // Engine body and cab.
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(34.0),
-                        bottom: px(24.0),
-                        width: px(192.0),
-                        height: px(30.0),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        ..default()
-                    },
-                    BackgroundColor(TRAIN_DARK),
-                    BorderColor::all(OUTLINE),
-                ));
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(0.0),
-                        bottom: px(24.0),
-                        width: px(66.0),
-                        height: px(64.0),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        ..default()
-                    },
-                    BackgroundColor(TRAIN_DARK),
-                    BorderColor::all(OUTLINE),
-                ));
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(14.0),
-                        bottom: px(56.0),
-                        width: px(36.0),
-                        height: px(20.0),
-                        border_radius: BorderRadius::all(px(4.0)),
-                        ..default()
-                    },
-                    BackgroundColor(BRASS),
-                ));
-
-                // Boiler and bands, drawn over the dark engine body.
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(122.0),
-                        bottom: px(30.0),
-                        width: px(118.0),
-                        height: px(38.0),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(18.0)),
-                        ..default()
-                    },
-                    BackgroundColor(TRAIN_RED),
-                    BorderColor::all(OUTLINE),
-                ));
-                for x in [146.0, 178.0, 210.0] {
-                    train.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(x),
-                            bottom: px(31.0),
-                            width: px(5.0),
-                            height: px(36.0),
-                            ..default()
-                        },
-                        BackgroundColor(BRASS.with_alpha(0.85)),
-                    ));
-                }
-
-                // Smokestack, dome, and headlight.
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(190.0),
-                        bottom: px(54.0),
-                        width: px(20.0),
-                        height: px(24.0),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        ..default()
-                    },
-                    BackgroundColor(OUTLINE),
-                ));
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(184.0),
-                        bottom: px(76.0),
-                        width: px(32.0),
-                        height: px(7.0),
-                        border_radius: BorderRadius::all(px(3.0)),
-                        ..default()
-                    },
-                    BackgroundColor(OUTLINE),
-                ));
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(162.0),
-                        bottom: px(64.0),
-                        width: px(18.0),
-                        height: px(14.0),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        ..default()
-                    },
-                    BackgroundColor(BRASS),
-                ));
-                train.spawn((
-                    Node {
-                        position_type: PositionType::Absolute,
-                        left: px(234.0),
-                        bottom: px(40.0),
-                        width: px(14.0),
-                        height: px(14.0),
-                        border_radius: BorderRadius::MAX,
-                        ..default()
-                    },
-                    BackgroundColor(BRASS),
-                ));
-
-                // Smoke puffs, hidden until the fire is burning.
-                for index in 0..7 {
-                    train.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(194.0),
-                            bottom: px(78.0),
-                            width: px(16.0),
-                            height: px(16.0),
-                            border_radius: BorderRadius::MAX,
-                            ..default()
-                        },
-                        BackgroundColor(STEAM.with_alpha(0.0)),
-                        UiTransform::default(),
-                        SmokePuff {
-                            phase: index as f32 / 7.0,
-                        },
-                    ));
-                }
-            });
-    });
-}
-
 fn spawn_stats(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn((card_node(), paper_style()))
         .with_children(|card| {
@@ -627,88 +99,99 @@ fn spawn_stats(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 width: percent(100.0),
                 align_items: AlignItems::Center,
                 justify_content: JustifyContent::SpaceBetween,
-                column_gap: px(8.0),
+                column_gap: px(6.0),
                 ..default()
             })
             .with_children(|row| {
                 row.spawn(Node {
+                    flex_shrink: 0.0,
                     flex_direction: FlexDirection::Column,
                     row_gap: px(0.0),
                     ..default()
                 })
                 .with_children(|col| {
-                    col.spawn(heading_label("DISTANCE", fonts, MUTED, 8.5));
-                    col.spawn(hud_text("0 m", &fonts.bold, 20.0, INK, HudText::Distance));
+                    col.spawn(heading_label("DISTANCE", fonts, MUTED, 17.0));
+                    col.spawn(hud_text("0 m", &fonts.bold, 40.0, INK, HudText::Distance));
                 });
 
                 row.spawn(Node {
+                    flex_shrink: 0.0,
                     align_items: AlignItems::Center,
-                    column_gap: px(12.0),
+                    column_gap: px(6.0),
                     ..default()
                 })
                 .with_children(|stats| {
                     stats
                         .spawn(Node {
+                            flex_shrink: 0.0,
                             flex_direction: FlexDirection::Column,
                             align_items: AlignItems::End,
                             row_gap: px(0.0),
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(heading_label("SPEED", fonts, MUTED, 8.5));
-                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 12.5, INK, HudText::Speed));
+                            col.spawn(heading_label("SPEED", fonts, MUTED, 17.0));
+                            col.spawn(hud_text("0.0 m/s", &fonts.bold, 25.0, INK, HudText::Speed));
                         });
                     stats
                         .spawn(Node {
+                            flex_shrink: 0.0,
                             flex_direction: FlexDirection::Column,
                             align_items: AlignItems::End,
                             row_gap: px(0.0),
                             ..default()
                         })
                         .with_children(|col| {
-                            col.spawn(heading_label("FARE", fonts, MUTED, 8.5));
-                            col.spawn(hud_text("0", &fonts.bold, 12.5, GOLD, HudText::Fare));
+                            col.spawn(heading_label("FARE", fonts, MUTED, 17.0));
+                            col.spawn(hud_text("0", &fonts.bold, 25.0, GOLD, HudText::Fare));
                         });
                 });
-            });
 
-            card.spawn(Node {
-                width: percent(100.0),
-                align_items: AlignItems::Center,
-                column_gap: px(6.0),
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(hud_heading(
-                    "NEXT - STATION 1 IN 1,000 m",
-                    fonts,
-                    8.0,
-                    MUTED,
-                    HudText::Station,
-                ));
-                row.spawn((
-                    Node {
-                        flex_grow: 1.0,
-                        min_width: px(30.0),
-                        height: px(6.0),
-                        border: UiRect::all(px(1.0)),
-                        border_radius: BorderRadius::all(px(1.0)),
-                        overflow: Overflow::clip(),
-                        ..default()
-                    },
-                    BackgroundColor(PANEL_DIM),
-                    BorderColor::all(CARD_INNER),
-                ))
-                .with_children(|bar| {
-                    bar.spawn((
-                        Node {
-                            width: percent(0.0),
-                            height: percent(100.0),
-                            ..default()
-                        },
-                        BackgroundColor(GOLD),
-                        StationBarFill,
+                row.spawn(Node {
+                    flex_grow: 1.0,
+                    flex_basis: px(0.0),
+                    min_width: px(0.0),
+                    flex_direction: FlexDirection::Column,
+                    align_items: AlignItems::End,
+                    row_gap: px(2.0),
+                    ..default()
+                })
+                .with_children(|station| {
+                    station.spawn((
+                        hud_heading(
+                            "NEXT - STATION 1 IN 1,000 m",
+                            fonts,
+                            8.0,
+                            MUTED,
+                            HudText::Station,
+                        ),
+                        TextLayout::new(Justify::End, LineBreak::WordBoundary),
                     ));
+                    station
+                        .spawn((
+                            Node {
+                                width: percent(100.0),
+                                min_width: px(30.0),
+                                height: px(6.0),
+                                border: UiRect::all(px(1.0)),
+                                border_radius: BorderRadius::all(px(1.0)),
+                                overflow: Overflow::clip(),
+                                ..default()
+                            },
+                            BackgroundColor(PANEL_DIM),
+                            BorderColor::all(CARD_INNER),
+                        ))
+                        .with_children(|bar| {
+                            bar.spawn((
+                                Node {
+                                    width: percent(0.0),
+                                    height: percent(100.0),
+                                    ..default()
+                                },
+                                BackgroundColor(GOLD),
+                                StationBarFill,
+                            ));
+                        });
                 });
             });
         });
@@ -1278,6 +761,56 @@ fn spawn_options_overlay(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 spawn_ornament_rule(card, CARD_INNER);
 
                 card.spawn(heading_label("LOBBY", fonts, MUTED, 9.5));
+                card.spawn(Node {
+                    width: percent(100.0),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: px(6.0),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(4.0),
+                        ..default()
+                    })
+                    .with_children(|status| {
+                        status.spawn((
+                            Node {
+                                width: px(6.0),
+                                height: px(6.0),
+                                border: UiRect::all(px(1.0)),
+                                border_radius: BorderRadius::MAX,
+                                ..default()
+                            },
+                            BackgroundColor(GOLD),
+                            BorderColor::all(INK_DARK),
+                            NetStatusDot,
+                        ));
+                        status.spawn(hud_heading(
+                            "CONNECTING...",
+                            fonts,
+                            8.5,
+                            GOLD,
+                            HudText::NetStatus,
+                        ));
+                    });
+                    row.spawn(Node {
+                        align_items: AlignItems::Center,
+                        column_gap: px(4.0),
+                        ..default()
+                    })
+                    .with_children(|line| {
+                        line.spawn(heading_label("CALLSIGN", fonts, MUTED, 7.5));
+                        line.spawn(hud_text(
+                            "ENGINEER",
+                            &fonts.bold,
+                            10.0,
+                            GOLD,
+                            HudText::Callsign,
+                        ));
+                    });
+                });
                 card.spawn((
                     Text::new("Connecting to the depot..."),
                     TextFont {
@@ -1667,7 +1200,6 @@ fn spawn_lobby_page(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
         LobbyPage,
     ))
     .with_children(|page| {
-        spawn_header(page, fonts);
         page.spawn(Node {
             width: percent(100.0),
             flex_grow: 1.0,

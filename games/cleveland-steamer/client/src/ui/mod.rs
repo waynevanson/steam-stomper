@@ -2,10 +2,9 @@
 //!
 //! The interface is styled as a late-Victorian railway parlour: bottle-green
 //! striped walls, aged parchment cards with brass double rules, engraved
-//! small-cap headings, and tall nineteenth-century serif figures. An animated
-//! lithograph strip of track and train runs across the top, engine gauges sit
-//! on the left, the firebox furnace in the middle, and the SpacetimeDB rail
-//! board underneath the gauges.
+//! small-cap headings, and tall nineteenth-century serif figures. The journey
+//! readout runs across the top, the firebox furnace fills the middle, and the
+//! coal, heat, and pressure gauges sit underneath it.
 //!
 //! The module is split by ECS role: [`components`] holds UI components,
 //! [`resources`] holds UI resources, [`entities`] spawns the UI hierarchy, and
@@ -48,7 +47,6 @@ pub fn add_ui(app: &mut App) {
                 systems::simulate,
                 systems::simulate_fire,
                 systems::tick_toast,
-                systems::animate_scene,
                 systems::animate_furnace,
                 systems::update_furnace_button,
                 systems::show_feedback,

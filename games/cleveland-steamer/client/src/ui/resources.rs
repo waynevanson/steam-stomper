@@ -13,7 +13,6 @@ const TOAST_SECONDS: f32 = 1.7;
 
 #[derive(Resource, Clone)]
 pub(super) struct Fonts {
-    pub(super) display: Handle<Font>,
     pub(super) heading: Handle<Font>,
     pub(super) body: Handle<Font>,
     pub(super) bold: Handle<Font>,

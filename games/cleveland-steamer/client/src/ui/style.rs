@@ -34,20 +34,6 @@ pub(super) const GOLD: Color = Color::srgb(0.420, 0.298, 0.102);
 pub(super) const GREEN: Color = Color::srgb(0.118, 0.298, 0.180);
 pub(super) const RED: Color = Color::srgb(0.549, 0.141, 0.110);
 
-// The scene is a tinted Victorian railway lithograph.
-pub(super) const SKY: Color = Color::srgb(0.788, 0.682, 0.486);
-pub(super) const SKY_HORIZON: Color = Color::srgb(0.745, 0.498, 0.294);
-pub(super) const HILL_FAR: Color = Color::srgb(0.561, 0.478, 0.322);
-pub(super) const HILL_NEAR: Color = Color::srgb(0.369, 0.361, 0.231);
-pub(super) const TRACK_BASE: Color = Color::srgb(0.247, 0.184, 0.125);
-pub(super) const TRACK_RAIL: Color = Color::srgb(0.663, 0.514, 0.243);
-pub(super) const SLEEPER: Color = Color::srgb(0.322, 0.196, 0.122);
-pub(super) const STEAM: Color = Color::srgb(0.961, 0.925, 0.847);
-pub(super) const SUN: Color = Color::srgb(0.722, 0.290, 0.141);
-
-pub(super) const TRAIN_DARK: Color = Color::srgb(0.169, 0.129, 0.102);
-pub(super) const TRAIN_RED: Color = Color::srgb(0.494, 0.145, 0.098);
-pub(super) const TRAIN_METAL: Color = Color::srgb(0.718, 0.573, 0.294);
 pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 
 pub(super) const RESET_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
@@ -76,12 +62,6 @@ pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
 // Mobile-portrait page rhythm. The furnace panel takes the leftover height.
 pub(super) const PAGE_PADDING: f32 = 0.0;
 pub(super) const PAGE_GAP: f32 = 5.0;
-pub(super) const SCENE_HEIGHT: f32 = 72.0;
-pub(super) const SLEEPER_SPACING: f32 = 38.0;
-pub(super) const SLEEPERS_PER_STRIP: usize = 48;
-pub(super) const STRIP_WIDTH: f32 = SLEEPER_SPACING * SLEEPERS_PER_STRIP as f32;
-pub(super) const PIXELS_PER_METER: f64 = 12.0;
-pub(super) const CLOUD_SPAN: f32 = 430.0;
 
 pub(super) const POINTER_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Pointer);
 pub(super) const TEXT_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Text);

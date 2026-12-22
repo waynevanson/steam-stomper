@@ -15,10 +15,9 @@ use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    Cloud, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
+    FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
-    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
-    TrackLayer, TrainRoot, Wheel,
+    LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
 use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
 use super::style::*;
@@ -614,42 +613,6 @@ type FurnaceButtonQuery<'w, 's> = Query<
     With<FurnaceButton>,
 >;
 
-type TrackQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut UiTransform,
-    (
-        With<TrackLayer>,
-        Without<TrainRoot>,
-        Without<Wheel>,
-        Without<SmokePuff>,
-    ),
->;
-
-type TrainQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut UiTransform,
-    (
-        With<TrainRoot>,
-        Without<TrackLayer>,
-        Without<Wheel>,
-        Without<SmokePuff>,
-    ),
->;
-
-type WheelQuery<'w, 's> = Query<
-    'w,
-    's,
-    &'static mut UiTransform,
-    (
-        With<Wheel>,
-        Without<TrackLayer>,
-        Without<TrainRoot>,
-        Without<SmokePuff>,
-    ),
->;
-
 type GaugePartQuery<'w, 's> = Query<
     'w,
     's,
@@ -660,22 +623,6 @@ type GaugePartQuery<'w, 's> = Query<
         &'static mut UiTransform,
     ),
     (Without<StationBarFill>, Without<NetStatusDot>),
->;
-
-type PuffQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static SmokePuff,
-        &'static mut BackgroundColor,
-        &'static mut UiTransform,
-    ),
-    (
-        With<SmokePuff>,
-        Without<TrackLayer>,
-        Without<TrainRoot>,
-        Without<Wheel>,
-    ),
 >;
 
 pub(super) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
@@ -712,76 +659,6 @@ pub(super) fn animate_furnace(time: Res<Time>, game: Res<GameState>, mut glows: 
             0.05
         };
         set_bg(&mut bg, FIRE_DEEP.with_alpha(alpha.clamp(0.0, 0.75)));
-    }
-}
-
-pub(super) fn animate_scene(
-    time: Res<Time>,
-    game: Res<GameState>,
-    mut clouds: Query<(&Cloud, &mut Node)>,
-    mut track: TrackQuery,
-    mut train: TrainQuery,
-    mut wheels: WheelQuery,
-    mut puffs: PuffQuery,
-) {
-    let distance = game.distance;
-    let moving = game.current_speed() > 0.0;
-    let elapsed = time.elapsed_secs();
-
-    // Slide the repeated track strip left as the train travels.
-    let scroll = ((distance * PIXELS_PER_METER) % STRIP_WIDTH as f64) as f32;
-    for mut transform in &mut track {
-        transform.translation = Val2::px(-scroll, 0.0);
-    }
-
-    // Slow drifting clouds.
-    for (cloud, mut node) in &mut clouds {
-        let drift =
-            cloud.base_left - elapsed * cloud.speed - (distance as f32 * cloud.speed * 0.015);
-        let left = px(drift.rem_euclid(CLOUD_SPAN) - 120.0);
-        if node.left != left {
-            node.left = left;
-        }
-    }
-
-    // Gentle bob while rolling.
-    let bob = if moving {
-        (elapsed * 13.0).sin() * 1.2
-    } else {
-        0.0
-    };
-    for mut transform in &mut train {
-        let translation = Val2::px(0.0, bob);
-        if transform.translation != translation {
-            transform.translation = translation;
-        }
-    }
-
-    // Wheels turn in proportion to distance.
-    let rotation = Rot2::radians((distance as f32 * 1.6).rem_euclid(std::f32::consts::TAU));
-    for mut transform in &mut wheels {
-        if transform.rotation != rotation {
-            transform.rotation = rotation;
-        }
-    }
-
-    // Puffs rise from the stack while there is fire.
-    for (puff, mut bg, mut transform) in &mut puffs {
-        if !moving {
-            set_bg(&mut bg, STEAM.with_alpha(0.0));
-            continue;
-        }
-        let cycle = (elapsed * 0.9 + puff.phase).fract();
-        let x = (cycle * 5.0 + puff.phase * 6.3).sin() * 5.0 - cycle * 14.0;
-        let translation = Val2::px(x, -cycle * 28.0);
-        if transform.translation != translation {
-            transform.translation = translation;
-        }
-        let scale = Vec2::splat(0.5 + cycle * 1.0);
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
-        set_bg(&mut bg, STEAM.with_alpha((1.0 - cycle) * 0.6));
     }
 }
 

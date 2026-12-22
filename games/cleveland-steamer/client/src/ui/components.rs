@@ -116,23 +116,3 @@ pub(super) struct NetStatusDot;
 
 #[derive(Component)]
 pub(super) struct StationBarFill;
-
-#[derive(Component)]
-pub(super) struct TrackLayer;
-
-#[derive(Component)]
-pub(super) struct TrainRoot;
-
-#[derive(Component)]
-pub(super) struct Wheel;
-
-#[derive(Component)]
-pub(super) struct SmokePuff {
-    pub(super) phase: f32,
-}
-
-#[derive(Component)]
-pub(super) struct Cloud {
-    pub(super) base_left: f32,
-    pub(super) speed: f32,
-}
