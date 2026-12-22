@@ -10,11 +10,9 @@ pub(super) enum HudText {
     Distance,
     Speed,
     Fare,
-    Burn,
     Station,
     PerShovel,
     ShovelHint,
-    Feedback,
     GaugeValue(GaugeKind),
     NetStatus,
     Callsign,
@@ -22,7 +20,6 @@ pub(super) enum HudText {
     LeaderName(usize),
     LeaderDistance(usize),
     LeaderSelf,
-    Toast,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,15 +110,6 @@ pub(super) struct FurnaceFlame;
 
 #[derive(Component)]
 pub(super) struct FurnaceGlow;
-
-#[derive(Component)]
-pub(super) struct CoalToss {
-    pub(super) delay: f32,
-    pub(super) start: Vec2,
-    pub(super) end: Vec2,
-    pub(super) arc: f32,
-    pub(super) spin: f32,
-}
 
 #[derive(Component)]
 pub(super) struct NetStatusDot;

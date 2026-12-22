@@ -9,7 +9,6 @@ use crate::fire::{FireFluid, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_W
 
 use super::components::LobbyField;
 
-const FEEDBACK_SECONDS: f32 = 0.55;
 const TOAST_SECONDS: f32 = 1.7;
 
 #[derive(Resource, Clone)]
@@ -19,38 +18,6 @@ pub(super) struct Fonts {
     pub(super) body: Handle<Font>,
     pub(super) bold: Handle<Font>,
     pub(super) italic: Handle<Font>,
-}
-
-#[derive(Resource)]
-pub(crate) struct ShovelFx {
-    pub(super) timer: f32,
-    pub(super) duration: f32,
-    pub(super) amount: f64,
-    pub(super) pulse: f32,
-}
-
-impl Default for ShovelFx {
-    fn default() -> Self {
-        Self {
-            timer: 0.0,
-            duration: FEEDBACK_SECONDS,
-            amount: 0.0,
-            pulse: 0.0,
-        }
-    }
-}
-
-impl ShovelFx {
-    pub(crate) fn trigger(&mut self, amount: f64) {
-        self.timer = self.duration;
-        self.amount = amount;
-        self.pulse = 1.0;
-    }
-
-    pub(super) fn tick(&mut self, dt: f32) {
-        self.timer = (self.timer - dt).max(0.0);
-        self.pulse = (self.pulse - dt * 5.0).max(0.0);
-    }
 }
 
 /// The live Eulerian fire simulation and the texture it renders into.

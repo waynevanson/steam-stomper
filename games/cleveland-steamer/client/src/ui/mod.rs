@@ -24,15 +24,14 @@ use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
+pub(crate) use resources::FireSimulation;
 use resources::{DevUi, LobbyUi, OptionsUi, Toast};
-pub(crate) use resources::{FireSimulation, ShovelFx};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
 
 /// Register the UI's resources, observers, and scheduled systems.
 pub fn add_ui(app: &mut App) {
     app.add_plugins(CursorIconPlugin)
-        .init_resource::<ShovelFx>()
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()
         .init_resource::<OptionsUi>()
@@ -48,7 +47,7 @@ pub fn add_ui(app: &mut App) {
                 systems::keyboard_input,
                 systems::simulate,
                 systems::simulate_fire,
-                systems::tick_ui_fx,
+                systems::tick_toast,
                 systems::animate_scene,
                 systems::animate_furnace,
                 systems::update_furnace_button,

@@ -7,20 +7,20 @@ use bevy::ui_widgets::Activate;
 
 use crate::fire::FireInput;
 use crate::game::{
-    format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, FireStatus,
-    GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED,
-    MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
+    format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, GameState,
+    FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C,
+    SAFETY_VALVE_PRESSURE,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole,
-    HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    Cloud, FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
+    LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
     TrackLayer, TrainRoot, Wheel,
 };
-use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, ShovelFx, Toast};
+use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -29,7 +29,6 @@ use super::MAX_LOBBY_ROWS;
 // ---------------------------------------------------------------------------
 
 const HOLD_SHOVEL_INTERVAL: f32 = 0.12;
-const COAL_TOSS_FLIGHT: f32 = 0.36;
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn on_activate(
@@ -37,7 +36,6 @@ pub(super) fn on_activate(
     furnace_buttons: Query<(), With<FurnaceButton>>,
     state: Res<NetState>,
     mut game: ResMut<GameState>,
-    mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
@@ -46,28 +44,19 @@ pub(super) fn on_activate(
         return;
     }
     if furnace_buttons.contains(activate.entity) {
-        shovel_once(
-            &mut game,
-            &mut fx,
-            &mut toast,
-            &state,
-            conn.as_deref(),
-            &feedback,
-        );
+        shovel_once(&mut game, &mut toast, &state, conn.as_deref(), &feedback);
     }
 }
 
 fn shovel_once(
     game: &mut GameState,
-    fx: &mut ShovelFx,
     toast: &mut Toast,
     state: &NetState,
     conn: Option<&StdbConn>,
     feedback: &ReducerFeedback,
 ) {
     match game.shovel() {
-        Ok(amount) => {
-            fx.trigger(amount);
+        Ok(_) => {
             if state.in_lobby() {
                 if let Some(conn) = conn {
                     crate::net::shovel(conn, feedback);
@@ -87,7 +76,6 @@ pub(super) fn keyboard_input(
     dev: Res<DevUi>,
     options: Res<OptionsUi>,
     mut game: ResMut<GameState>,
-    mut fx: ResMut<ShovelFx>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
@@ -98,13 +86,9 @@ pub(super) fn keyboard_input(
     }
 
     let mut shovels = 0u32;
-    let mut added = 0.0;
     if keys.just_pressed(KeyCode::Space) {
         match game.shovel() {
-            Ok(amount) => {
-                added += amount;
-                shovels = 1;
-            }
+            Ok(_) => shovels = 1,
             Err(message) => toast.show(message, false),
         }
         *hold = 0.0;
@@ -113,10 +97,7 @@ pub(super) fn keyboard_input(
         while *hold >= HOLD_SHOVEL_INTERVAL {
             *hold -= HOLD_SHOVEL_INTERVAL;
             match game.shovel() {
-                Ok(amount) => {
-                    added += amount;
-                    shovels += 1;
-                }
+                Ok(_) => shovels += 1,
                 Err(_) => {
                     *hold = 0.0;
                     break;
@@ -126,14 +107,9 @@ pub(super) fn keyboard_input(
     } else {
         *hold = 0.0;
     }
-    if shovels > 0 {
-        fx.trigger(added);
-        if state.in_lobby() {
-            if let Some(conn) = conn.as_deref() {
-                for _ in 0..shovels {
-                    crate::net::shovel(conn, &feedback);
-                }
-            }
+    if let Some(conn) = conn.as_deref().filter(|_| shovels > 0 && state.in_lobby()) {
+        for _ in 0..shovels {
+            crate::net::shovel(conn, &feedback);
         }
     }
 }
@@ -622,10 +598,8 @@ pub(super) fn simulate_fire(
     fire.step(time.delta_secs(), input, &mut images);
 }
 
-pub(super) fn tick_ui_fx(time: Res<Time>, mut fx: ResMut<ShovelFx>, mut toast: ResMut<Toast>) {
-    let dt = time.delta_secs();
-    fx.tick(dt);
-    toast.tick(dt);
+pub(super) fn tick_toast(time: Res<Time>, mut toast: ResMut<Toast>) {
+    toast.tick(time.delta_secs());
 }
 
 type FurnaceButtonQuery<'w, 's> = Query<
@@ -636,7 +610,6 @@ type FurnaceButtonQuery<'w, 's> = Query<
         Has<Pressed>,
         &'static mut BackgroundColor,
         &'static mut BorderColor,
-        &'static mut UiTransform,
     ),
     With<FurnaceButton>,
 >;
@@ -705,9 +678,8 @@ type PuffQuery<'w, 's> = Query<
     ),
 >;
 
-pub(super) fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButtonQuery) {
-    let pulse = 1.0 + 0.02 * fx.pulse;
-    for (hovered, pressed, mut bg, mut border, mut transform) in &mut buttons {
+pub(super) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
+    for (hovered, pressed, mut bg, mut border) in &mut buttons {
         let color = if pressed {
             FURNACE_BRICK_PRESSED
         } else if hovered.get() {
@@ -723,92 +695,23 @@ pub(super) fn update_furnace_button(fx: Res<ShovelFx>, mut buttons: FurnaceButto
         } else {
             INK_DARK
         });
-        let scale = if pressed {
-            Vec2::splat(0.985)
-        } else {
-            Vec2::splat(pulse)
-        };
-        if transform.scale != scale {
-            transform.scale = scale;
-        }
     }
 }
 
-type FurnaceGlowQuery<'w, 's> =
-    Query<'w, 's, &'static mut BackgroundColor, (With<FurnaceGlow>, Without<CoalToss>)>;
+type FurnaceGlowQuery<'w, 's> = Query<'w, 's, &'static mut BackgroundColor, With<FurnaceGlow>>;
 
-type CoalTossQuery<'w, 's> = Query<
-    'w,
-    's,
-    (
-        &'static CoalToss,
-        &'static mut Node,
-        &'static mut UiTransform,
-    ),
-    (With<CoalToss>, Without<FurnaceGlow>),
->;
-
-pub(super) fn animate_furnace(
-    time: Res<Time>,
-    game: Res<GameState>,
-    fx: Res<ShovelFx>,
-    mut glows: FurnaceGlowQuery,
-    mut tosses: CoalTossQuery,
-) {
+pub(super) fn animate_furnace(time: Res<Time>, game: Res<GameState>, mut glows: FurnaceGlowQuery) {
     let elapsed = time.elapsed_secs();
     let burning = game.is_burning();
     let heat = game.fire_heat.clamp(0.0, 1.0) as f32;
-    let boost = fx.pulse;
 
     for mut bg in &mut glows {
         let alpha = if burning {
-            (0.10 + 0.24 * heat) + 0.06 * (elapsed * 4.5).sin() * heat + 0.28 * boost
+            (0.10 + 0.24 * heat) + 0.06 * (elapsed * 4.5).sin() * heat
         } else {
             0.05
         };
         set_bg(&mut bg, FIRE_DEEP.with_alpha(alpha.clamp(0.0, 0.75)));
-    }
-
-    let progress = if fx.duration > 0.0 {
-        (1.0 - fx.timer / fx.duration).clamp(0.0, 1.0)
-    } else {
-        1.0
-    };
-    for (toss, mut node, mut transform) in &mut tosses {
-        let local_start = toss.delay;
-        let local_end = toss.delay + COAL_TOSS_FLIGHT;
-        let active = fx.timer > 0.0 && progress >= local_start && progress <= local_end;
-        if !active {
-            if transform.scale != Vec2::ZERO {
-                transform.scale = Vec2::ZERO;
-            }
-            continue;
-        }
-        let u = ((progress - local_start) / COAL_TOSS_FLIGHT).clamp(0.0, 1.0);
-        let x = toss.start.x + (toss.end.x - toss.start.x) * u;
-        let y = toss.start.y + (toss.end.y - toss.start.y) * u
-            - toss.arc * (std::f32::consts::PI * u).sin();
-        let left = percent(x);
-        let top = percent(y);
-        if node.left != left {
-            node.left = left;
-        }
-        if node.top != top {
-            node.top = top;
-        }
-        let scale = if u > 0.85 {
-            ((1.0 - u) / 0.15).max(0.0)
-        } else {
-            0.9 + 0.1 * (u * std::f32::consts::PI).sin()
-        };
-        let scale_vec = Vec2::splat(scale);
-        if transform.scale != scale_vec {
-            transform.scale = scale_vec;
-        }
-        let rotation = Rot2::radians(toss.spin * u);
-        if transform.rotation != rotation {
-            transform.rotation = rotation;
-        }
     }
 }
 
@@ -888,8 +791,6 @@ pub(super) fn update_hud(
     net: Res<NetState>,
     board: Res<LobbyBoard>,
     save: Res<SaveState>,
-    fx: Res<ShovelFx>,
-    toast: Res<Toast>,
     mut texts: Query<(&HudText, &mut Text, &mut TextColor)>,
     mut status_dots: Query<&mut BackgroundColor, (With<NetStatusDot>, Without<GaugePart>)>,
     mut station_bars: Query<&mut Node, (With<StationBarFill>, Without<GaugePart>)>,
@@ -950,24 +851,6 @@ pub(super) fn update_hud(
                 };
                 set_color(&mut color, tone);
             }
-            HudText::Burn => {
-                let (message, tone) = match game.fire_status() {
-                    FireStatus::Out => ("Dead fire - shovel coal!".to_string(), RED),
-                    FireStatus::Dying => ("Dying - shovel coal!".to_string(), RED),
-                    FireStatus::Choked => ("Choked - too much coal".to_string(), RED),
-                    FireStatus::Kindling => ("Kindling - add coal".to_string(), GOLD),
-                    FireStatus::Building => ("Fire building - add coal".to_string(), GOLD),
-                    FireStatus::Even => (
-                        format!(
-                            "Even fire - {}s coal left",
-                            format_decimal(game.coal_seconds_left(), 1)
-                        ),
-                        GOLD,
-                    ),
-                };
-                set_text(&mut text, message);
-                set_color(&mut color, tone);
-            }
             HudText::Station => {
                 set_text(
                     &mut text,
@@ -995,27 +878,6 @@ pub(super) fn update_hud(
                     ),
                 );
                 set_color(&mut color, BRASS);
-            }
-            HudText::Feedback => {
-                if fx.timer > 0.0 {
-                    let alpha = (fx.timer / fx.duration).clamp(0.0, 1.0);
-                    set_text(&mut text, format!("+{} COAL", format_decimal(fx.amount, 1)));
-                    set_color(&mut color, GOLD.with_alpha(alpha));
-                } else {
-                    let (hint, tone) = if !game.is_lit() {
-                        ("SHOVEL COAL TO LIGHT THE FIRE (SPACE)", MUTED)
-                    } else if game.coal <= 0.0 {
-                        ("DYING FIRE - SHOVEL COAL (SPACE)", RED)
-                    } else if game.coal > FIREBOX_OVERFEED {
-                        ("TOO MUCH COAL - LET THE FIRE BURN DOWN", RED)
-                    } else if game.fire_heat < EVEN_FIRE_HEAT {
-                        ("ADD MORE COAL FOR A BIGGER EVEN FIRE", MUTED)
-                    } else {
-                        ("KEEP COAL UP - CLICK OR SPACE", MUTED)
-                    };
-                    set_text(&mut text, hint);
-                    set_color(&mut color, tone);
-                }
             }
             HudText::NetStatus => {
                 set_text(&mut text, net.status_label());
@@ -1103,15 +965,6 @@ pub(super) fn update_hud(
                     set_color(&mut color, MUTED);
                 }
             },
-            HudText::Toast => {
-                if toast.timer > 0.0 {
-                    set_text(&mut text, toast.message.clone());
-                    set_color(&mut color, if toast.ok { GREEN } else { RED });
-                } else {
-                    set_text(&mut text, "Keep the fire even.");
-                    set_color(&mut color, MUTED);
-                }
-            }
         }
     }
 

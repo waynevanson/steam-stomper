@@ -9,50 +9,13 @@ use bevy::ui_widgets::{ActivateOnPress, Button};
 use crate::net::LEADERBOARD_ROWS;
 
 use super::components::{
-    Cloud, CoalToss, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart,
-    GaugeRole, HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
+    Cloud, FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole,
+    HudText, LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, SmokePuff, StationBarFill,
     TrackLayer, TrainRoot, Wheel,
 };
 use super::resources::{FireSimulation, Fonts};
 use super::style::*;
-
-#[derive(Clone, Copy)]
-struct CoalTossSpec {
-    delay: f32,
-    start: Vec2,
-    end: Vec2,
-    arc: f32,
-    spin: f32,
-    size: f32,
-}
-
-const COAL_TOSSES: [CoalTossSpec; 3] = [
-    CoalTossSpec {
-        delay: 0.0,
-        start: Vec2::new(9.0, 58.0),
-        end: Vec2::new(48.0, 56.0),
-        arc: 13.0,
-        spin: -2.6,
-        size: 56.0,
-    },
-    CoalTossSpec {
-        delay: 0.09,
-        start: Vec2::new(12.0, 51.0),
-        end: Vec2::new(51.0, 58.0),
-        arc: 16.0,
-        spin: 2.2,
-        size: 52.0,
-    },
-    CoalTossSpec {
-        delay: 0.18,
-        start: Vec2::new(6.0, 63.0),
-        end: Vec2::new(47.0, 55.0),
-        arc: 12.0,
-        spin: -1.8,
-        size: 52.0,
-    },
-];
 
 pub(super) fn setup(
     mut commands: Commands,
@@ -797,29 +760,8 @@ fn spawn_furnace_panel(
                 px(0.0),
                 px(5.0),
             ),
-            UiTransform::default(),
         ))
         .with_children(|button| spawn_furnace(button, fonts, fire_texture));
-
-        card.spawn(Node {
-            width: percent(100.0),
-            min_height: px(30.0),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn((
-                hud_heading(
-                    "SHOVEL COAL TO LIGHT THE FIRE (SPACE)",
-                    fonts,
-                    20.0,
-                    MUTED,
-                    HudText::Feedback,
-                ),
-                TextLayout::new(Justify::Center, LineBreak::WordBoundary),
-            ));
-        });
 
         card.spawn(Node {
             width: percent(100.0),
@@ -837,46 +779,6 @@ fn spawn_furnace_panel(
             spawn_coal_gauge(row, fonts);
             spawn_heat_gauge(row, fonts);
             spawn_pressure_gauge(row, fonts);
-        });
-
-        card.spawn(Node {
-            width: percent(100.0),
-            min_height: px(24.0),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn((
-                Text::new("Dead fire - shovel coal!"),
-                TextFont {
-                    font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(21.0),
-                    ..default()
-                },
-                TextColor(RED),
-                HudText::Burn,
-            ));
-        });
-
-        card.spawn(Node {
-            width: percent(100.0),
-            min_height: px(24.0),
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        })
-        .with_children(|row| {
-            row.spawn((
-                Text::new("Keep the fire even."),
-                TextFont {
-                    font: fonts.italic.clone().into(),
-                    font_size: FontSize::Px(21.0),
-                    ..default()
-                },
-                TextColor(MUTED),
-                HudText::Toast,
-            ));
         });
     });
 }
@@ -1630,32 +1532,6 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                     FurnaceFlame,
                 ));
 
-                // (left %, width %, height %, bottom %)
-                const LUMPS: [(f32, f32, f32, f32); 8] = [
-                    (4.0, 8.0, 6.0, 12.0),
-                    (14.0, 9.0, 5.5, 13.5),
-                    (25.0, 7.0, 6.0, 11.5),
-                    (34.0, 9.0, 5.5, 14.0),
-                    (45.0, 8.0, 6.0, 12.0),
-                    (56.0, 9.0, 5.5, 13.0),
-                    (67.0, 7.0, 6.0, 12.5),
-                    (78.0, 8.0, 5.5, 13.5),
-                ];
-                for (left, width, height, bottom) in LUMPS {
-                    firebox.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: percent(left),
-                            bottom: percent(bottom),
-                            width: percent(width),
-                            height: percent(height),
-                            border_radius: BorderRadius::px(9.0, 7.0, 9.0, 7.0),
-                            ..default()
-                        },
-                        BackgroundColor(COAL_LUMP),
-                    ));
-                }
-
                 firebox.spawn((
                     Node {
                         position_type: PositionType::Absolute,
@@ -1707,40 +1583,6 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
                 ));
             });
         });
-
-    // Coal chunks thrown into the firebox when the furnace is clicked.
-    for spec in COAL_TOSSES {
-        button.spawn((
-            Node {
-                position_type: PositionType::Absolute,
-                left: percent(spec.start.x),
-                top: percent(spec.start.y),
-                width: px(spec.size),
-                height: px(spec.size * 0.8),
-                border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::px(
-                    spec.size * 0.36,
-                    spec.size * 0.22,
-                    spec.size * 0.36,
-                    spec.size * 0.22,
-                ),
-                ..default()
-            },
-            BackgroundColor(COAL_LUMP),
-            BorderColor::all(COAL_EDGE),
-            UiTransform {
-                scale: Vec2::ZERO,
-                ..default()
-            },
-            CoalToss {
-                delay: spec.delay,
-                start: spec.start,
-                end: spec.end,
-                arc: spec.arc,
-                spin: spec.spin,
-            },
-        ));
-    }
 }
 fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
     root.spawn(Node {

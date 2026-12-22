@@ -15,7 +15,7 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
 use crate::game::GameState;
-use crate::ui::{FireSimulation, FurnaceButton, ShovelFx};
+use crate::ui::{FireSimulation, FurnaceButton};
 
 const DEFAULT_FRAMES: usize = 24;
 const DEFAULT_FPS: u32 = 12;
@@ -392,7 +392,6 @@ fn drive_capture(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
     mut game: ResMut<GameState>,
-    mut fx: ResMut<ShovelFx>,
     furnace: FurnaceLayoutQuery,
 ) {
     if state.done {
@@ -419,9 +418,7 @@ fn drive_capture(
         state.next_capture_time = elapsed;
         if state.config.shovel && !state.shovelled {
             state.shovelled = true;
-            if let Ok(amount) = game.shovel() {
-                fx.trigger(amount);
-            }
+            let _ = game.shovel();
         }
     }
 
