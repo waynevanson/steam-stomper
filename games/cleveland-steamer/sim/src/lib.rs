@@ -3,6 +3,7 @@
 //! Everything here is pure game logic so it can be unit-tested without a
 //! window, a renderer, or a SpacetimeDB connection.
 
+use clicker_core::StepConfig;
 use serde::{Deserialize, Serialize};
 
 /// Metres between stations. Purely a progress marker on the endless line.
@@ -373,12 +374,10 @@ impl GameState {
     /// per-step clamp in `tick`. Used by the server to catch a lobby up from
     /// its `updated_at` timestamp.
     pub fn advance(&mut self, seconds: f64) {
-        let mut remaining = seconds.clamp(0.0, MAX_CATCHUP_SECONDS);
-        while remaining > 1e-9 {
-            let step = remaining.min(MAX_TICK_SECONDS);
+        let config = StepConfig::new(MAX_TICK_SECONDS, MAX_CATCHUP_SECONDS);
+        config.advance(seconds, |step| {
             self.tick(step);
-            remaining -= step;
-        }
+        });
     }
 
     /// Clamp values that might have been corrupted in a save or sent by a peer.

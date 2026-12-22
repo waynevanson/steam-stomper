@@ -47,9 +47,11 @@ last stop and no ending: the distance counter only goes up.
 
 ## Play
 
-The repository is a Cargo workspace: `client/` is the Bevy game, `server/` is
-the SpacetimeDB module, and `sim/` holds the pure simulation rules shared by
-both. The client runs on Linux, macOS, and Windows; the dev shell and Nix
+The repository is a Cargo workspace. `crates/clicker-core/` is a shared
+data-driven incremental-game engine, `games/cleveland-steamer/` holds the Bevy
+client, SpacetimeDB module, and pure simulation rules for this game, and
+`games/cookie-clicker/` is a Cookie Clicker-style reference game built on the
+engine. The client runs on Linux, macOS, and Windows; the dev shell and Nix
 packages cover Linux and macOS.
 
 ### With Nix and devenv
@@ -81,22 +83,24 @@ cargo run -p cleveland-steamer  # run the client by itself
 - The **SpacetimeDB** process starts an ephemeral in-memory node at
   `http://127.0.0.1:3000`. Lobbies and members are lost whenever the node
   stops; `services.spacetime.inMemory` is enabled in `devenv.nix`.
-- The watched **server** process publishes `server/` and regenerates
-  `client/src/module_bindings/` whenever server sources or workspace manifests
-  change. Bindings are only written when their contents actually changed.
-  Publishing uses `--delete-data=always`, so schema changes replace the
-  in-memory database automatically.
+- The watched **server** process publishes `games/cleveland-steamer/server/`
+  and regenerates `games/cleveland-steamer/client/src/module_bindings/`
+  whenever server or shared-crate sources change. Bindings are only written
+  when their contents actually changed. Publishing uses `--delete-data=always`,
+  so schema changes replace the in-memory database automatically.
 - The watched **client** process runs `cargo run -p cleveland-steamer`. Saving
-  files under `client/src`, `client/assets`, or the Cargo manifests rebuilds and
-  restarts the game; regenerated bindings also restart it when they change.
-  Server-only edits do not restart the game unless they change the bindings.
+  files under `games/cleveland-steamer/client/src`,
+  `games/cleveland-steamer/client/assets`, `crates/clicker-core/src`, or the
+  Cargo manifests rebuilds and restarts the game; regenerated bindings also
+  restart it when they change. Server-only edits do not restart the game unless
+  they change the bindings.
 
 Run `cargo run -p cleveland-steamer` directly to run the client by itself. For
 workspace checks, use Cargo directly:
 
 - `cargo check --workspace --all-targets`
 - `cargo clippy --workspace --all-targets -- -D warnings`
-- `cargo test -p cleveland-steamer -p cleveland-steamer-sim`
+- `cargo test -p clicker-core -p cookie-clicker -p cleveland-steamer -p cleveland-steamer-sim`
 - `cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown`
 
 Failed builds leave the watcher running, so fixing the error and saving is
@@ -120,6 +124,30 @@ Build a redistributable binary with:
 cargo build --release -p cleveland-steamer
 # target/release/cleveland-steamer(.exe)
 ```
+
+## Shared clicker engine and reference game
+
+`crates/clicker-core/` is the reusable incremental-game kernel: resources,
+click actions, repeatable producers with cost curves, upgrades and scoped
+modifiers, achievements, prestige resets, timed events with weighted rewards,
+a dynamic formula hook, deterministic RNG, and fixed-step catch-up. A game
+describes its economy as a `GameSpec`; `clicker_core::Clicker` evaluates it and
+keeps a serialisable `IncrementalState`.
+
+`games/cookie-clicker/` is the reference game built on that engine: buildings
+with `1.15^n` costs, click and CpS upgrades, achievement milk feeding kitten
+upgrades, golden-cookie Frenzy / Click Frenzy / Lucky rewards, and ascension
+into Heavenly Chips. Run the headless terminal demo with:
+
+```sh
+cargo run -p cookie-clicker
+cargo test -p clicker-core -p cookie-clicker
+```
+
+Cleveland Steamer's `sim` crate uses `clicker-core`'s step clock and the client
+reuses its number formatters; its non-linear firebox rules stay bespoke in
+`games/cleveland-steamer/sim/`. A future Bevy or SpacetimeDB clicker client
+can reuse the same engine.
 
 ## Lobbies and SpacetimeDB
 
@@ -162,9 +190,10 @@ run instead.
 | `CLEVELAND_STEAMER_CALLSIGN` | unset                   | callsign for this launch                |
 | `CLEVELAND_STEAMER_SAVE`     | platform save path      | override the save file location         |
 
-Server module source lives in `server/`; the generated client bindings live in
-`client/src/module_bindings/`. See [`docs/server.md`](docs/server.md) for the
-module API and local verification commands.
+Server module source lives in `games/cleveland-steamer/server/`; the generated
+client bindings live in `games/cleveland-steamer/client/src/module_bindings/`.
+See [`docs/server.md`](docs/server.md) for the module API and local verification
+commands.
 
 ### Vendored `bevy_stdb`
 
@@ -216,7 +245,7 @@ knobs never affect the server authoritative game rules.
 
 ```sh
 cargo fmt --all --check
-cargo test -p cleveland-steamer -p cleveland-steamer-sim
+cargo test -p clicker-core -p cookie-clicker -p cleveland-steamer -p cleveland-steamer-sim
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check --workspace
 cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown
@@ -228,8 +257,8 @@ changing the server module:
 
 ```sh
 spacetime generate --lang rust \
-  --out-dir client/src/module_bindings \
-  --module-path server \
+  --out-dir games/cleveland-steamer/client/src/module_bindings \
+  --module-path games/cleveland-steamer/server \
   --yes
 ```
 
@@ -238,7 +267,7 @@ publish the new module over it with `--delete-data=always`:
 
 ```sh
 spacetime publish --server http://127.0.0.1:3000 \
-  --module-path server \
+  --module-path games/cleveland-steamer/server \
   --delete-data=always \
   --yes cleveland-steamer
 ```
@@ -253,5 +282,5 @@ Cleveland Steamer is dual-licensed under either of:
 at your option.
 
 Rye, Cinzel, and Spectral are bundled under the SIL Open Font License;
-see `client/assets/fonts/licenses/`. `vendor/bevy_stdb` retains its upstream
-MIT/Apache-2.0 licenses.
+see `games/cleveland-steamer/client/assets/fonts/licenses/`. `vendor/bevy_stdb`
+retains its upstream MIT/Apache-2.0 licenses.

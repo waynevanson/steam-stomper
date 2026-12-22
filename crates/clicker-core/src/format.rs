@@ -1,29 +1,12 @@
-//! Client-side view of the shared simulation rules and number formatting.
+//! Compact number formatting shared by clicker games.
 
-pub use cleveland_steamer_sim::{
-    heat_to_celsius, FireStatus, GameState, EVEN_FIRE_HEAT, FIREBOX_COAL_CAPACITY,
-    FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
-};
-
-use crate::module_bindings::Lobby;
-
-/// Build the locally displayed run from an authoritative lobby row.
-pub fn game_from_lobby(row: &Lobby) -> GameState {
-    let mut game = GameState {
-        coal: row.coal,
-        fire_heat: row.fire_heat,
-        steam_pressure: row.steam_pressure,
-        distance: row.distance,
-        fare: row.fare,
-        shovels: row.shovels,
-    };
-    game.sanitize();
-    game
-}
-
-const SUFFIXES: [&str; 10] = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc"];
+const SUFFIXES: [&str; 21] = [
+    "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "UDc", "DDc", "TDc", "QaDc",
+    "QiDc", "SxDc", "SpDc", "OcDc", "NoDc",
+];
 
 /// Compact number with K/M/B/... suffixes, used for costs and large scores.
+/// Falls back to scientific notation past the suffix table.
 pub fn format_count(value: f64) -> String {
     if !value.is_finite() {
         return "MAX".to_string();
@@ -47,7 +30,7 @@ pub fn format_count(value: f64) -> String {
     format!("{}{}", trim_decimal(scaled, 2), SUFFIXES[tier])
 }
 
-/// One-decimal style amounts under 1000, compact suffix above that.
+/// A fixed number of decimals under 1000, compact suffix above that.
 pub fn format_decimal(value: f64, decimals: usize) -> String {
     if !value.is_finite() {
         return "MAX".to_string();
@@ -57,19 +40,6 @@ pub fn format_decimal(value: f64, decimals: usize) -> String {
         format!("{value:.decimals$}")
     } else {
         format_count(value)
-    }
-}
-
-/// Distance with grouped metres below a million, then compact suffixes.
-pub fn format_distance(distance: f64) -> String {
-    if !distance.is_finite() {
-        return "MAX m".to_string();
-    }
-    let distance = distance.max(0.0);
-    if distance < 1_000_000.0 {
-        format!("{} m", group_thousands(distance.floor() as u64))
-    } else {
-        format!("{} m", format_count(distance))
     }
 }
 
@@ -106,13 +76,18 @@ mod tests {
         assert_eq!(format_count(2_500_000.0), "2.5M");
         assert_eq!(format_count(1.0e15), "1Qa");
         assert_eq!(format_count(1.0e18), "1Qi");
+        assert_eq!(format_count(1.0e30), "1No");
+        assert_eq!(format_count(1.0e66), "1.00e66");
+        assert_eq!(format_count(f64::INFINITY), "MAX");
+        assert_eq!(format_decimal(2.34, 1), "2.3");
+        assert_eq!(format_decimal(0.0, 1), "0.0");
+    }
+
+    #[test]
+    fn large_numbers_are_grouped() {
         assert_eq!(group_thousands(0), "0");
         assert_eq!(group_thousands(999), "999");
         assert_eq!(group_thousands(1_000), "1,000");
         assert_eq!(group_thousands(12_345_678), "12,345,678");
-        assert_eq!(format_distance(12_345.6), "12,345 m");
-        assert_eq!(format_distance(2_500_000.0), "2.5M m");
-        assert_eq!(format_decimal(2.34, 1), "2.3");
-        assert_eq!(format_decimal(0.0, 1), "0.0");
     }
 }

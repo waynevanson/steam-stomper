@@ -1891,6 +1891,7 @@ dependencies = [
  "bevy",
  "bevy_stdb",
  "cleveland-steamer-sim",
+ "clicker-core",
  "image",
  "serde",
  "serde_json",
@@ -1911,7 +1912,16 @@ name = "cleveland-steamer-sim"
 version = "0.1.0"
 dependencies = [
  "bevy_ecs",
+ "clicker-core",
  "serde",
+]
+
+[[package]]
+name = "clicker-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2026,6 +2036,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "633458d4ef8c78b72454de2d54fd6ab2e60f9e02be22f3c6104cdc8a4e0fceb9"
 dependencies = [
  "unicode-segmentation",
+]
+
+[[package]]
+name = "cookie-clicker"
+version = "0.1.0"
+dependencies = [
+ "clicker-core",
 ]
 
 [[package]]

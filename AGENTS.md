@@ -58,8 +58,10 @@ the scene keeps ticking even when the capture window is unfocused.
 ### Adding new visual output
 
 - New simulation images: export snapshots from `FireSimulation` in
-  `client/src/ui/resources.rs`, or add exporters in `client/src/capture.rs`.
+  `games/cleveland-steamer/client/src/ui/resources.rs`, or add exporters in
+  `games/cleveland-steamer/client/src/capture.rs`.
 - New camera/page states: add a variant to `CaptureScenario` in
-  `client/src/capture.rs` so it can be captured deterministically.
-- The capture code lives in `client/src/capture.rs`; the script lives in
-  `scripts/capture.sh`.
+  `games/cleveland-steamer/client/src/capture.rs` so it can be captured
+  deterministically.
+- The capture code lives in `games/cleveland-steamer/client/src/capture.rs`;
+  the script lives in `scripts/capture.sh`.

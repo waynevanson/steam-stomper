@@ -19,6 +19,7 @@ let
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
 
   publishDatabase = "cleveland-steamer";
+  gameDir = "games/cleveland-steamer";
 
   clientHost =
     if config.services.spacetime.listenAddress == "0.0.0.0" then
@@ -91,7 +92,7 @@ let
     publish_module() {
       ${spacetimeCli} --config-path "$cli_config" publish \
         --server ${lib.escapeShellArg spacetimeUrl} \
-        --module-path server \
+        --module-path ${gameDir}/server \
         --delete-data=always \
         --yes ${lib.escapeShellArg publishDatabase}
     }
@@ -120,22 +121,23 @@ let
     trap 'rm -rf "$bindings_dir"' EXIT
     ${spacetimeCli} --config-path "$cli_config" generate \
       --lang rust \
-      --module-path server \
+      --module-path ${gameDir}/server \
       --out-dir "$bindings_dir" \
       --yes
 
     # Only touch bindings that actually changed, so server-only edits do not
     # trigger a client rebuild and restart.
-    mkdir -p client/src/module_bindings
+    bindings_target=${gameDir}/client/src/module_bindings
+    mkdir -p "$bindings_target"
     for generated in "$bindings_dir"/*.rs; do
       name=$(basename "$generated")
-      target="client/src/module_bindings/$name"
+      target="$bindings_target/$name"
       if ! cmp -s "$generated" "$target" 2>/dev/null; then
         cp "$generated" "$target"
         echo "    updated $target"
       fi
     done
-    for existing in client/src/module_bindings/*.rs; do
+    for existing in "$bindings_target"/*.rs; do
       name=$(basename "$existing")
       if [ ! -f "$bindings_dir/$name" ]; then
         rm -f "$existing"
@@ -233,6 +235,7 @@ in
     echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
     echo "  cargo run -p cleveland-steamer     run the client by itself"
+    echo "  cargo run -p cookie-clicker        run the Cookie Clicker reference demo"
     echo ""
   '';
 
@@ -244,8 +247,10 @@ in
     restart.on = "never";
     watch = {
       paths = map watchPath [
-        "server"
-        "sim"
+        "${gameDir}/server"
+        "${gameDir}/sim"
+        "crates/clicker-core/src"
+        "crates/clicker-core/Cargo.toml"
         "Cargo.toml"
         "Cargo.lock"
       ];
@@ -269,11 +274,13 @@ in
     restart.on = "never";
     watch = {
       paths = map watchPath [
-        "client/src"
-        "client/assets"
-        "client/Cargo.toml"
-        "sim/src"
-        "sim/Cargo.toml"
+        "${gameDir}/client/src"
+        "${gameDir}/client/assets"
+        "${gameDir}/client/Cargo.toml"
+        "${gameDir}/sim/src"
+        "${gameDir}/sim/Cargo.toml"
+        "crates/clicker-core/src"
+        "crates/clicker-core/Cargo.toml"
         "Cargo.toml"
         "Cargo.lock"
       ];

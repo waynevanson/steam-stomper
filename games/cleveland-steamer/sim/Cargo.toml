@@ -6,7 +6,8 @@ license.workspace = true
 description = "Pure simulation rules shared by the Cleveland Steamer client and server"
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
+clicker-core.workspace = true
+serde.workspace = true
 bevy_ecs = { version = "0.20", optional = true }
 
 [features]

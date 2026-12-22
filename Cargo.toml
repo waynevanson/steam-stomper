@@ -1,12 +1,24 @@
 [workspace]
 resolver = "2"
-members = ["client", "server", "sim"]
-default-members = ["client"]
+members = [
+    "crates/clicker-core",
+    "games/cleveland-steamer/client",
+    "games/cleveland-steamer/server",
+    "games/cleveland-steamer/sim",
+    "games/cookie-clicker",
+]
+default-members = ["games/cleveland-steamer/client"]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
 license = "MIT OR Apache-2.0"
+
+[workspace.dependencies]
+clicker-core = { path = "crates/clicker-core" }
+cleveland-steamer-sim = { path = "games/cleveland-steamer/sim" }
+bevy_stdb = { path = "vendor/bevy_stdb" }
+serde = { version = "1", features = ["derive"] }
 
 # Game builds use the client by default. Server module work uses
 # `cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown`.

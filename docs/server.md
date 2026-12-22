@@ -1,14 +1,15 @@
 # SpacetimeDB module
 
-The module in `server/` implements server-authoritative co-op lobbies. A lobby
+The module in `games/cleveland-steamer/server/` implements server-authoritative
+co-op lobbies. A lobby
 is one shared train; the module owns its simulation and clamps all values.
 Lobbies are public or private: public lobbies are listed and joinable by any
 user, while private lobbies stay unlisted and can only be joined with their
 code. Clients subscribe to the caller-filtered `lobby_view` and `member_view`
 views, send shovel intents, and mirror the resulting snapshots.
 
-The pure simulation rules live in the `sim/` crate (`cleveland-steamer-sim`) so
-the client and module run the same code.
+The pure simulation rules live in the `games/cleveland-steamer/sim/` crate
+(`cleveland-steamer-sim`) so the client and module run the same code.
 
 ## Tables
 
@@ -117,7 +118,7 @@ Run a node and publish the module:
 ```sh
 spacetime start --in-memory --data-dir .spacetime/data --listen-addr 127.0.0.1:3000 --non-interactive
 spacetime publish --server http://127.0.0.1:3000 \
-  --module-path server \
+  --module-path games/cleveland-steamer/server \
   --delete-data=always \
   --yes cleveland-steamer
 ```
@@ -147,15 +148,16 @@ Regenerate the Rust client bindings after changing the module:
 
 ```sh
 spacetime generate --lang rust \
-  --out-dir client/src/module_bindings \
-  --module-path server \
+  --out-dir games/cleveland-steamer/client/src/module_bindings \
+  --module-path games/cleveland-steamer/server \
   --yes
 ```
 
 `devenv up` runs the ephemeral in-memory node, a watched `server` process that
 publishes the module and applies changed client bindings, and a watched
-`client` process running `cargo run -p cleveland-steamer`. Saving server or
-`sim/` code republishes and updates bindings (replacing the in-memory
-database); saving client or `sim/` code rebuilds and restarts the game.
-Server-only edits do not restart the client unless they change the generated
-bindings.
+`client` process running `cargo run -p cleveland-steamer`. Saving files under
+`games/cleveland-steamer/server/` or `games/cleveland-steamer/sim/` republishes
+and updates bindings (replacing the in-memory database); saving files under
+`games/cleveland-steamer/client/`, `games/cleveland-steamer/sim/`, or
+`crates/clicker-core/` rebuilds and restarts the game. Server-only edits do not
+restart the client unless they change the generated bindings.

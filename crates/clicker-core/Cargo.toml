@@ -1,0 +1,12 @@
+[package]
+name = "clicker-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Data-driven incremental-game engine shared by clicker games"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json = "1"
