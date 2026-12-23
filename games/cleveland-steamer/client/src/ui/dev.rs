@@ -17,9 +17,11 @@ use bevy::ui_widgets::{
 use bevy::window::{WindowCloseRequested, WindowRef, WindowResizeConstraints, WindowResolution};
 
 use crate::fire::FireTuning;
+use crate::game::GameState;
 
 use super::resources::{DevUi, FireSimulation, Fonts};
 use super::style::*;
+use super::systems::fire_input;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
 const DEV_HINT: Color = Color::srgb(0.792, 0.741, 0.620);
@@ -42,6 +44,18 @@ struct DevValueText(FireParam);
 
 #[derive(Component)]
 struct DevResetButton;
+
+#[derive(Component, Clone, Copy, Debug)]
+enum TransportAction {
+    Pause,
+    Continue,
+    Reverse(u32),
+    Forward(u32),
+    Reset,
+}
+
+#[derive(Component)]
+struct TransportStatus;
 
 /// The subset of [`FireTuning`] exposed as sliders, in panel order.
 const FIRE_PARAMS: [FireParam; 12] = [
@@ -228,11 +242,13 @@ pub(super) fn add_dev_ui(app: &mut App) {
             toggle_window,
             sync_window_visibility,
             sync_panel,
+            sync_transport_status,
         )
             .chain(),
     )
     .add_observer(on_slider_change)
-    .add_observer(on_reset_activate);
+    .add_observer(on_reset_activate)
+    .add_observer(on_transport_activate);
     info!("dev fire tuning window available: press F1 to toggle");
 }
 
@@ -242,11 +258,11 @@ pub(super) fn spawn_window(commands: &mut Commands, fonts: &Fonts) {
             DevWindow,
             Window {
                 title: "Cleveland Steamer - Fire Tuning".to_string(),
-                resolution: WindowResolution::new(390, 372),
+                resolution: WindowResolution::new(390, 480),
                 visible: DevUi::from_env().open,
                 resize_constraints: WindowResizeConstraints {
                     min_width: 360.0,
-                    min_height: 300.0,
+                    min_height: 360.0,
                     ..default()
                 },
                 ..default()
@@ -316,12 +332,146 @@ fn spawn_panel(commands: &mut Commands, fonts: &Fonts, camera: Entity) {
                 TextColor(DEV_HINT),
             ));
 
+            spawn_transport_row(
+                panel,
+                fonts,
+                "TRANSPORT",
+                &[
+                    ("PAUSE", TransportAction::Pause),
+                    ("CONTINUE", TransportAction::Continue),
+                    ("RESET", TransportAction::Reset),
+                ],
+            );
+            spawn_transport_row(
+                panel,
+                fonts,
+                "REVERSE",
+                &[
+                    ("-1", TransportAction::Reverse(1)),
+                    ("-10", TransportAction::Reverse(10)),
+                    ("-100", TransportAction::Reverse(100)),
+                    ("-1000", TransportAction::Reverse(1000)),
+                ],
+            );
+            spawn_transport_row(
+                panel,
+                fonts,
+                "FORWARD",
+                &[
+                    ("+1", TransportAction::Forward(1)),
+                    ("+10", TransportAction::Forward(10)),
+                    ("+100", TransportAction::Forward(100)),
+                    ("+1000", TransportAction::Forward(1000)),
+                ],
+            );
+            panel.spawn((
+                Text::new("PLAYING  ·  0 TICKS IN HISTORY"),
+                TextFont {
+                    font: fonts.bold.clone().into(),
+                    font_size: FontSize::Px(10.0),
+                    ..default()
+                },
+                TextColor(DEV_HINT),
+                TransportStatus,
+            ));
+            panel.spawn((
+                Node {
+                    width: percent(100.0),
+                    height: px(1.0),
+                    margin: UiRect::vertical(px(3.0)),
+                    ..default()
+                },
+                BackgroundColor(BRASS.with_alpha(0.35)),
+            ));
+
             for param in FIRE_PARAMS {
                 spawn_param_row(panel, fonts, param, param.get(&tuning));
             }
 
             spawn_reset_button(panel, fonts);
         });
+}
+
+fn spawn_transport_row(
+    panel: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    heading: &str,
+    buttons: &[(&str, TransportAction)],
+) {
+    panel
+        .spawn(Node {
+            width: percent(100.0),
+            min_height: px(22.0),
+            align_items: AlignItems::Center,
+            column_gap: px(4.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn(Node {
+                width: px(66.0),
+                ..default()
+            })
+            .with_children(|label| {
+                label.spawn((
+                    Text::new(heading),
+                    TextFont {
+                        font: fonts.heading.clone().into(),
+                        font_size: FontSize::Px(9.5),
+                        weight: FontWeight::SEMIBOLD,
+                        ..default()
+                    },
+                    TextColor(DEV_HINT),
+                    LetterSpacing::Px(0.5),
+                ));
+            });
+            for &(label, action) in buttons {
+                spawn_transport_button(row, fonts, label, action);
+            }
+        });
+}
+
+fn spawn_transport_button(
+    row: &mut ChildSpawnerCommands,
+    fonts: &Fonts,
+    label: &str,
+    action: TransportAction,
+) {
+    let background = if matches!(action, TransportAction::Reset) {
+        RESET_BUTTON
+    } else {
+        DEV_TRACK
+    };
+    row.spawn((
+        Button,
+        ActivateOnPress,
+        Hovered::default(),
+        POINTER_CURSOR,
+        action,
+        Node {
+            flex_grow: 1.0,
+            height: px(22.0),
+            align_items: AlignItems::Center,
+            justify_content: JustifyContent::Center,
+            border: UiRect::all(px(1.0)),
+            border_radius: BorderRadius::all(px(2.0)),
+            ..default()
+        },
+        BackgroundColor(background),
+        BorderColor::all(BRASS.with_alpha(0.7)),
+    ))
+    .with_children(|button| {
+        button.spawn((
+            Text::new(label),
+            TextFont {
+                font: fonts.heading.clone().into(),
+                font_size: FontSize::Px(10.0),
+                weight: FontWeight::BOLD,
+                ..default()
+            },
+            TextColor(PANEL_LIGHT),
+            LetterSpacing::Px(0.4),
+        ));
+    });
 }
 
 fn spawn_param_row(panel: &mut ChildSpawnerCommands, fonts: &Fonts, param: FireParam, value: f32) {
@@ -527,6 +677,48 @@ fn on_reset_activate(
 ) {
     if reset_buttons.contains(activate.entity) {
         fire.fluid.set_tuning(FireTuning::default());
+    }
+}
+
+fn on_transport_activate(
+    activate: On<Activate>,
+    actions: Query<&TransportAction>,
+    game: Res<GameState>,
+    mut fire: ResMut<FireSimulation>,
+    mut images: ResMut<Assets<Image>>,
+) {
+    let Ok(action) = actions.get(activate.entity) else {
+        return;
+    };
+    match *action {
+        TransportAction::Pause => fire.set_paused(true),
+        TransportAction::Continue => fire.set_paused(false),
+        TransportAction::Reverse(ticks) => fire.step_back(ticks as usize, &mut images),
+        TransportAction::Forward(ticks) => {
+            fire.step_forward(ticks as usize, fire_input(&game), &mut images);
+        }
+        TransportAction::Reset => fire.reset_to_baseline(&mut images),
+    }
+}
+
+fn sync_transport_status(
+    ui: Res<DevUi>,
+    fire: Res<FireSimulation>,
+    mut texts: Query<&mut Text, With<TransportStatus>>,
+) {
+    if !ui.open {
+        return;
+    }
+    let state = if fire.is_paused() {
+        "PAUSED"
+    } else {
+        "PLAYING"
+    };
+    let label = format!("{state}  ·  {} TICKS IN HISTORY", fire.history_len());
+    for mut body in &mut texts {
+        if body.0 != label {
+            body.0 = label.clone();
+        }
     }
 }
 

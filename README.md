@@ -237,7 +237,10 @@ mode runs offline and never touches the player's save. See [`AGENTS.md`](AGENTS.
 for the full feedback-loop guide.
 
 In debug builds, press `F1` to show a separate developer-only window for
-tuning the client-side fire simulation live. The window starts hidden; set
+tuning the client-side fire simulation live. The window includes a transport
+for pausing, continuing, stepping forward or rewinding the fire simulation in
+fixed ticks by 1, 10, 100, or 1000, and resetting to the baseline captured
+when the window opened. The window starts hidden; set
 `CLEVELAND_STEAMER_DEV_UI=1` to open it on startup. Release builds do not
 include the window. The fire simulation is client-only, so these knobs never
 affect the server authoritative game rules.

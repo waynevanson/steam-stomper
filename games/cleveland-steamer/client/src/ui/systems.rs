@@ -19,7 +19,7 @@ use super::components::{
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-use super::resources::{FireSimulation, LobbyUi, OptionsUi, Toast};
+use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -592,21 +592,27 @@ pub(super) fn simulate(time: Res<Time>, state: Res<NetState>, mut game: ResMut<G
 pub(super) fn simulate_fire(
     time: Res<Time>,
     game: Res<GameState>,
+    dev: Res<DevUi>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    fire.set_recording(dev.open);
+    let input = fire_input(&game);
+    fire.step(time.delta_secs(), input, &mut images);
+}
+
+pub(super) fn fire_input(game: &GameState) -> FireInput {
     let choke = if game.coal > FIREBOX_OVERFEED {
         ((game.coal - FIREBOX_OVERFEED) / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
             .clamp(0.0, 1.0) as f32
     } else {
         0.0
     };
-    let input = FireInput {
+    FireInput {
         burning: game.is_burning(),
         heat: game.fire_heat.clamp(0.0, 1.0) as f32,
         choke,
-    };
-    fire.step(time.delta_secs(), input, &mut images);
+    }
 }
 
 pub(super) fn tick_toast(time: Res<Time>, mut toast: ResMut<Toast>) {
