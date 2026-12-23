@@ -8,8 +8,7 @@ use bevy::ui_widgets::Activate;
 use crate::fire::FireInput;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, GameState,
-    FIREBOX_COAL_CAPACITY, FIREBOX_EVEN_COAL, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C,
-    SAFETY_VALVE_PRESSURE,
+    FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
@@ -591,7 +590,6 @@ pub(super) fn simulate_fire(
     let input = FireInput {
         burning: game.is_burning(),
         heat: game.fire_heat.clamp(0.0, 1.0) as f32,
-        bed: (game.coal / FIREBOX_EVEN_COAL).clamp(0.0, 1.0) as f32,
         choke,
     };
     fire.step(time.delta_secs(), input, &mut images);

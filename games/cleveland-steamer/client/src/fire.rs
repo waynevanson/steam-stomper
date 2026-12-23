@@ -28,7 +28,7 @@ const SWIRL_RADIUS: f32 = 0.045;
 const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
 const LIFT: f32 = 3.4;
-/// Fraction of the firebox floor the coal bed can span when fully fed.
+/// Fraction of the firebox floor the burning bed can span at full heat.
 const BED_COVERAGE: f32 = 1.0;
 const ACCELERATION_RATE: f32 = 6.0;
 /// Fixed draft driving turbulence and lift in the firebox.
@@ -90,10 +90,8 @@ impl Default for FireTuning {
 pub struct FireInput {
     /// False when the fire is out; existing heat still cools and rises away.
     pub burning: bool,
-    /// Normalised firebox heat in `0.0..=1.0`.
+    /// Normalised firebox heat in `0.0..=1.0`. Also scales the bed width.
     pub heat: f32,
-    /// How much of the coal bed is filled, in `0.0..=1.0`.
-    pub bed: f32,
     /// Normalised overfeed choke in `0.0..=1.0`.
     pub choke: f32,
 }
@@ -399,7 +397,8 @@ impl FireFluid {
     /// How many burning rows sit above the firebox floor in each column.
     fn source_bed_rows(&self, input: &FireInput) -> Vec<usize> {
         let mut rows = vec![0usize; self.num_x];
-        if !input.burning || input.heat <= 0.0 || input.bed <= 0.0 {
+        let heat = input.heat();
+        if !input.burning || heat <= 0.0 {
             return rows;
         }
         let cols = self.num_x.saturating_sub(2);
@@ -407,8 +406,8 @@ impl FireFluid {
             return rows;
         }
 
-        // A fully fed coal bed spans the firebox floor from wall to wall.
-        let coverage = self.tuning.bed_coverage * input.bed.clamp(0.0, 1.0);
+        // The fire bed widens with the firebox heat until it spans the floor.
+        let coverage = self.tuning.bed_coverage * heat;
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
             return rows;
@@ -711,7 +710,6 @@ mod tests {
         FireInput {
             burning: true,
             heat: 0.98,
-            bed: 0.9,
             choke: 0.0,
         }
     }
@@ -780,6 +778,30 @@ mod tests {
     }
 
     #[test]
+    fn fire_bed_width_scales_with_heat() {
+        let fluid = FireFluid::default();
+        let width = |heat: f32| {
+            let input = FireInput {
+                burning: true,
+                heat,
+                choke: 0.0,
+            };
+            fluid
+                .source_bed_rows(&input)
+                .iter()
+                .filter(|&&rows| rows > 0)
+                .count()
+        };
+        let cold = width(0.25);
+        let warm = width(0.5);
+        let hot = width(1.0);
+        assert!(cold > 0);
+        assert!(warm > cold);
+        assert!(hot > warm);
+        assert_eq!(hot, GRID_COLS);
+    }
+
+    #[test]
     fn fire_tuning_overrides_the_simulation() {
         let mut normal = FireFluid::default();
         let mut tuned = FireFluid::default();
@@ -814,7 +836,6 @@ mod tests {
         let kindling_input = FireInput {
             burning: true,
             heat: 0.3,
-            bed: 0.32,
             choke: 0.0,
         };
         for _ in 0..90 {
