@@ -68,6 +68,24 @@ pub const MAX_CATCHUP_SECONDS: f64 = 300.0;
 /// Fraction of steam lost at a completely full firebox.
 const OVERFEED_EFFICIENCY_PENALTY: f64 = 0.5;
 
+/// Logarithmic scale of stoked heat: each shovelful adds energy and the
+/// firebox heat grows as the natural logarithm of that energy, so hotter fires
+/// gain less from each additional coal.
+const STOKE_HEAT_SCALE: f64 = 0.5;
+
+/// Energy added to the logarithmic stoke curve by one shovelled unit of coal.
+/// A full even bed of coal stokes a cold fire to nearly full heat.
+const STOKE_ENERGY_PER_COAL: f64 = 0.25;
+
+/// Fraction of the firebox heat lost per second. Depletion is proportional to
+/// the heat present, so a hotter firebox depletes faster than a warm one.
+const HEAT_DEPLETION_RATE: f64 = 0.25;
+
+/// Heat at which the firebox goes out. Proportional depletion would otherwise
+/// leave an exponential ember glowing forever. Kept below the lighting
+/// temperature so a freshly lit fire does not immediately snuff out.
+const EXTINGUISH_HEAT: f64 = 0.005;
+
 /// Duration of one coal combustion cycle in the game, in seconds.
 pub const COAL_BURN_CYCLE_SECONDS: f64 = 30.0;
 
@@ -90,11 +108,6 @@ const CHAR_BURNING_TEMP_C: f64 = 1_300.0;
 const BURNING_DOWN_START_TEMP_C: f64 = 1_000.0;
 const BURNING_DOWN_TEMP_C: f64 = 600.0;
 const COOLING_TEMP_C: f64 = 0.0;
-
-/// How fast an unfuelled firebox cools, matching the cooling-down stage.
-const COOLING_RATE_HEAT_PER_SECOND: f64 = (BURNING_DOWN_TEMP_C - COOLING_TEMP_C)
-    / (COAL_BURN_CYCLE_SECONDS - BURNING_DOWN_END)
-    / MAX_FIRE_TEMP_C;
 
 /// The combustion stage of coal in the furnace during one burn cycle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,11 +220,11 @@ pub enum FireStatus {
 pub struct GameState {
     /// Unburnt coal sitting in the firebox.
     pub coal: f64,
-    /// Firebox heat in `0.0..=1.0`. Zero means the fire is out.
+    /// Firebox heat in `0.0..=1.0`. Zero means the fire is out. Shovelling
+    /// coal stokes it with logarithmic diminishing returns; the burn cycle
+    /// position is derived from it.
     /// Use [`Self::fire_temperature_c`] to display it in degrees Celsius.
     pub fire_heat: f64,
-    /// Seconds elapsed in the current compressed coal burn cycle.
-    pub burn_time: f64,
     /// Steam pressure in the boiler, in psi.
     pub steam_pressure: f64,
     /// Total metres travelled. Never resets.
@@ -227,7 +240,6 @@ impl Default for GameState {
         Self {
             coal: 0.0,
             fire_heat: 0.0,
-            burn_time: 0.0,
             steam_pressure: 0.0,
             distance: 0.0,
             fare: 0.0,
@@ -302,10 +314,16 @@ impl GameState {
     /// The current combustion stage of the coal, once the fire is lit.
     pub fn coal_stage(&self) -> Option<CoalStage> {
         if self.is_lit() && self.coal > 0.0 {
-            Some(CoalStage::at(self.burn_time))
+            Some(CoalStage::at(self.burn_time()))
         } else {
             None
         }
+    }
+
+    /// Seconds elapsed in the compressed coal burn cycle, derived from the
+    /// current firebox heat.
+    pub fn burn_time(&self) -> f64 {
+        burn_time_for_heat(self.fire_heat)
     }
 
     pub fn fire_status(&self) -> FireStatus {
@@ -410,7 +428,8 @@ impl GameState {
     }
 
     /// Shovel coal into the firebox. Adding coal to a cold firebox lights it;
-    /// a lit firebox takes coal up to full.
+    /// each further shovel stokes the fire hotter with logarithmic diminishing
+    /// returns, while a lit firebox takes coal up to full.
     pub fn shovel(&mut self) -> Result<f64, &'static str> {
         let room = (FIREBOX_COAL_CAPACITY - self.coal).max(0.0);
         if room <= 1e-9 {
@@ -420,16 +439,18 @@ impl GameState {
         self.coal += added;
         self.shovels = self.shovels.saturating_add(1);
         if !self.is_lit() {
-            self.burn_time = 0.0;
             self.fire_heat = COAL_START_TEMP_C / MAX_FIRE_TEMP_C;
+        } else {
+            self.fire_heat = stoke_heat(self.fire_heat, added);
         }
         Ok(added)
     }
 
     /// Advance the simulation by `dt` seconds.
     ///
-    /// Fire heat turns boiler water into steam, raising `steam_pressure`. The
-    /// safety valve lifts above [`SAFETY_VALVE_PRESSURE`] and vents
+    /// The firebox heat depletes at a rate proportional to its current value;
+    /// burning coal turns heat into boiler steam, raising `steam_pressure`.
+    /// The safety valve lifts above [`SAFETY_VALVE_PRESSURE`] and vents
     /// [`SAFETY_VALVE_DROP`] psi. Pressure drives the train and bleeds off as
     /// the engine uses steam, so the boiler can coast after the fire dies.
     pub fn tick(&mut self, dt: f64) -> TickOutcome {
@@ -445,21 +466,10 @@ impl GameState {
         self.steam_pressure = (self.steam_pressure * decay).max(0.0);
 
         if self.is_lit() {
-            if self.coal <= 0.0 {
-                self.fire_heat =
-                    move_toward(self.fire_heat, 0.0, COOLING_RATE_HEAT_PER_SECOND * dt);
-                if self.fire_heat < 1e-9 {
-                    self.fire_heat = 0.0;
-                    self.burn_time = 0.0;
-                }
-            } else {
-                self.burn_time += dt;
-                if self.burn_time >= COAL_BURN_CYCLE_SECONDS {
-                    self.burn_time -= COAL_BURN_CYCLE_SECONDS;
-                }
-                self.fire_heat =
-                    (coal_temperature_c(self.burn_time) / MAX_FIRE_TEMP_C).clamp(0.0, 1.0);
-
+            self.fire_heat = deplete_heat(self.fire_heat, dt);
+            if self.fire_heat < EXTINGUISH_HEAT {
+                self.fire_heat = 0.0;
+            } else if self.coal > 0.0 {
                 let efficiency = self.combustion_efficiency();
                 let wanted = self.burn_rate() * self.fire_heat * dt;
                 let coal_burned = self.coal.min(wanted);
@@ -507,11 +517,9 @@ impl GameState {
     pub fn sanitize(&mut self) {
         self.coal = sanitize_non_negative(self.coal);
         self.fire_heat = sanitize_non_negative(self.fire_heat).min(1.0);
-        self.burn_time = sanitize_non_negative(self.burn_time).min(COAL_BURN_CYCLE_SECONDS);
         self.steam_pressure = sanitize_non_negative(self.steam_pressure).min(SAFETY_VALVE_PRESSURE);
         if self.fire_heat <= 0.0 {
             self.fire_heat = 0.0;
-            self.burn_time = 0.0;
             // Old saves and corrupted rows may hold a huge unlit pile; keep
             // room to shovel so adding coal can light the firebox.
             self.coal = self.coal.min(UNLIT_COAL_MAX);
@@ -528,14 +536,39 @@ pub fn heat_to_celsius(heat: f64) -> f64 {
     heat.clamp(0.0, 1.0) * MAX_FIRE_TEMP_C
 }
 
-fn move_toward(current: f64, target: f64, max_delta: f64) -> f64 {
-    if (target - current).abs() <= max_delta {
-        target
-    } else if target > current {
-        current + max_delta
+/// Stoke a lit firebox by shovelling `coal` units. Heat grows as the natural
+/// logarithm of the accumulated stoke energy, so each coal adds less heat than
+/// the last as the firebox gets hotter.
+fn stoke_heat(heat: f64, coal: f64) -> f64 {
+    let energy = (heat / STOKE_HEAT_SCALE).exp() + STOKE_ENERGY_PER_COAL * coal;
+    (STOKE_HEAT_SCALE * energy.ln()).min(1.0)
+}
+
+/// Deplete normalised heat over `dt` seconds at a rate proportional to its
+/// current value, so higher heat is lost faster than lower heat.
+fn deplete_heat(heat: f64, dt: f64) -> f64 {
+    heat * (-HEAT_DEPLETION_RATE * dt).exp()
+}
+
+/// Compressed burn-cycle seconds corresponding to the rising fire at `heat`.
+/// The stage temperature curve is inverted on its rising branch, so burn time
+/// is derived from the firebox heat rather than stored.
+fn burn_time_for_heat(heat: f64) -> f64 {
+    let temp = (heat.clamp(0.0, 1.0) * MAX_FIRE_TEMP_C).min(CHAR_BURNING_TEMP_C - 1e-9);
+    let stage = if temp < HEATING_DRYING_TEMP_C {
+        CoalStage::HeatingAndDrying
+    } else if temp < VOLATILES_TEMP_C {
+        CoalStage::VolatilesBurning
     } else {
-        current - max_delta
-    }
+        CoalStage::CharBurning
+    };
+    let span = stage.end_temperature_c() - stage.start_temperature_c();
+    let progress = if span > 0.0 {
+        ((temp - stage.start_temperature_c()) / span).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    stage.start_seconds() + progress * (stage.end_seconds() - stage.start_seconds())
 }
 
 fn sanitize_non_negative(value: f64) -> f64 {
@@ -586,7 +619,7 @@ mod tests {
         assert_eq!(game.shovel().unwrap(), 1.0);
         assert!(game.is_lit());
         assert!((game.fire_heat - COAL_START_TEMP_C / MAX_FIRE_TEMP_C).abs() < 1e-9);
-        assert_eq!(game.burn_time, 0.0);
+        assert_eq!(game.burn_time(), 0.0);
         assert_eq!(game.coal_stage(), Some(CoalStage::HeatingAndDrying));
 
         // Once lit, the firebox takes coal up to capacity.
@@ -596,25 +629,132 @@ mod tests {
         assert_eq!(game.coal, FIREBOX_COAL_CAPACITY);
         assert!(game.shovel().is_err());
 
-        // Feeding a warm fire does not reset its burn cycle.
+        // Feeding a warm fire stokes its heat.
         let mut warm = GameState {
             coal: 40.0,
             fire_heat: 0.8,
-            burn_time: 5.0,
             ..Default::default()
         };
         assert_eq!(warm.shovel().unwrap(), 1.0);
-        assert_eq!(warm.fire_heat, 0.8);
-        assert_eq!(warm.burn_time, 5.0);
+        let stoked =
+            STOKE_HEAT_SCALE * ((0.8 / STOKE_HEAT_SCALE).exp() + STOKE_ENERGY_PER_COAL).ln();
+        assert!((warm.fire_heat - stoked).abs() < 1e-9);
+    }
+
+    #[test]
+    fn adding_coal_increases_the_heat_logarithmically() {
+        let mut game = GameState::default();
+        game.shovel().unwrap();
+        let lit_heat = game.fire_heat;
+        assert!((lit_heat - COAL_START_TEMP_C / MAX_FIRE_TEMP_C).abs() < 1e-9);
+
+        let mut previous = lit_heat;
+        let mut last_gain = f64::INFINITY;
+        for _ in 0..10 {
+            game.shovel().unwrap();
+            let gain = game.fire_heat - previous;
+            assert!(gain > 0.0, "each shovel should stoke the fire hotter");
+            assert!(
+                gain < last_gain,
+                "each shovel should add less heat than the last"
+            );
+            last_gain = gain;
+            previous = game.fire_heat;
+        }
+
+        // Stoking cannot push the firebox past full heat.
+        while game.coal < FIREBOX_COAL_CAPACITY {
+            game.shovel().unwrap();
+        }
+        assert_eq!(game.fire_heat, 1.0);
+    }
+
+    #[test]
+    fn hotter_fireboxes_deplete_faster() {
+        let mut hot = GameState {
+            fire_heat: 1.0,
+            ..Default::default()
+        };
+        let mut warm = GameState {
+            fire_heat: 0.5,
+            ..Default::default()
+        };
+        let dt = MAX_TICK_SECONDS;
+        hot.tick(dt);
+        warm.tick(dt);
+        let hot_loss = 1.0 - hot.fire_heat;
+        let warm_loss = 0.5 - warm.fire_heat;
+        assert!(hot_loss > warm_loss);
+        assert!((hot_loss - 2.0 * warm_loss).abs() < 1e-9);
+    }
+
+    #[test]
+    fn burn_time_is_derived_from_heat() {
+        for heat in [
+            0.0,
+            COAL_START_TEMP_C / MAX_FIRE_TEMP_C,
+            0.5,
+            EVEN_FIRE_HEAT,
+            1.0,
+        ] {
+            let game = GameState {
+                fire_heat: heat,
+                ..Default::default()
+            };
+            let burn_time = game.burn_time();
+            assert!(burn_time >= 0.0 && burn_time < CHAR_BURNING_END);
+            if heat >= COAL_START_TEMP_C / MAX_FIRE_TEMP_C {
+                let derived_heat = coal_temperature_c(burn_time) / MAX_FIRE_TEMP_C;
+                assert!((derived_heat - heat).abs() < 1e-6);
+            }
+        }
+
+        // The stage follows directly from the heat.
+        let stage = |heat: f64| {
+            GameState {
+                coal: FIREBOX_EVEN_COAL,
+                fire_heat: heat,
+                ..Default::default()
+            }
+            .coal_stage()
+        };
+        assert_eq!(stage(0.4), Some(CoalStage::VolatilesBurning));
+        assert_eq!(stage(0.8), Some(CoalStage::CharBurning));
+    }
+
+    #[test]
+    fn refuelling_a_cooled_fire_adds_only_a_little_heat() {
+        let previous_heat = 0.98;
+        let mut game = GameState {
+            coal: 2.0,
+            fire_heat: previous_heat,
+            ..Default::default()
+        };
+
+        // Burn the last coal and let the embers cool.
+        tick_for(&mut game, 5.0);
+        assert_eq!(game.coal, 0.0);
+        let cooled = game.fire_heat;
+        assert!(cooled < previous_heat - 0.4);
+
+        game.shovel().unwrap();
+        let gained = game.fire_heat - cooled;
+        assert!(
+            gained > 0.0 && gained < 0.2,
+            "one shovel should only add a little heat"
+        );
+
+        let stoked = game.fire_heat;
+        game.tick(MAX_TICK_SECONDS);
+        assert!(game.fire_heat < stoked);
+        assert!(game.fire_heat < previous_heat - 0.3);
     }
 
     #[test]
     fn steam_moves_the_train_and_earns_fare() {
-        let burn_time = 5.0;
         let mut game = GameState {
             coal: FIREBOX_OVERFEED,
-            burn_time,
-            fire_heat: coal_temperature_c(burn_time) / MAX_FIRE_TEMP_C,
+            fire_heat: coal_temperature_c(5.0) / MAX_FIRE_TEMP_C,
             ..Default::default()
         };
         let outcome = tick_for(&mut game, 1.0);
@@ -655,18 +795,17 @@ mod tests {
 
     #[test]
     fn the_safety_valve_lifts_above_175_psi_and_drops_pressure_by_30() {
-        let burn_time = VOLATILES_END + (CHAR_BURNING_END - VOLATILES_END) * 0.8;
+        let start_heat = 0.95;
         let mut game = GameState {
             coal: FIREBOX_OVERFEED,
-            burn_time,
-            fire_heat: coal_temperature_c(burn_time) / MAX_FIRE_TEMP_C,
+            fire_heat: start_heat,
             steam_pressure: SAFETY_VALVE_PRESSURE - 1.0,
             ..Default::default()
         };
         let outcome = game.tick(MAX_TICK_SECONDS);
         assert!(outcome.safety_valve_opened);
 
-        let heat = coal_temperature_c(burn_time + MAX_TICK_SECONDS) / MAX_FIRE_TEMP_C;
+        let heat = deplete_heat(start_heat, MAX_TICK_SECONDS);
         let decayed = (SAFETY_VALVE_PRESSURE - 1.0) * (1.0 - PRESSURE_USE_RATE * MAX_TICK_SECONDS);
         let raised = decayed + MAX_TICK_SECONDS * heat * game.burn_rate() * PRESSURE_PER_COAL;
         let expected = raised - SAFETY_VALVE_DROP;
@@ -677,11 +816,9 @@ mod tests {
 
     #[test]
     fn pressure_builds_without_lifting_the_safety_valve_below_the_limit() {
-        let burn_time = 5.0;
         let mut game = GameState {
             coal: FIREBOX_OVERFEED,
-            burn_time,
-            fire_heat: coal_temperature_c(burn_time) / MAX_FIRE_TEMP_C,
+            fire_heat: 0.75,
             steam_pressure: 100.0,
             ..Default::default()
         };
@@ -695,14 +832,15 @@ mod tests {
     fn an_even_fire_builds_enough_pressure_to_lift_the_safety_valve() {
         let mut game = GameState {
             coal: FIREBOX_EVEN_COAL,
-            burn_time: VOLATILES_END,
-            fire_heat: coal_temperature_c(VOLATILES_END) / MAX_FIRE_TEMP_C,
+            fire_heat: EVEN_FIRE_HEAT,
             ..Default::default()
         };
         let mut lifted = false;
-        for _ in 0..60 {
-            // Keep the even coal bed stoked while the boiler comes up to pressure.
+        for _ in 0..240 {
+            // Stoke the even coal bed while the boiler comes up to pressure.
             game.coal = FIREBOX_EVEN_COAL;
+            game.shovel().unwrap();
+            game.shovel().unwrap();
             if game.tick(MAX_TICK_SECONDS).safety_valve_opened {
                 lifted = true;
                 break;
@@ -748,11 +886,9 @@ mod tests {
 
     #[test]
     fn the_fire_only_burns_coal_that_is_in_the_firebox() {
-        let burn_time = 5.0;
         let mut game = GameState {
             coal: 0.25,
-            burn_time,
-            fire_heat: coal_temperature_c(burn_time) / MAX_FIRE_TEMP_C,
+            fire_heat: 0.75,
             ..Default::default()
         };
         let outcome = tick_for(&mut game, 1.0);
@@ -767,14 +903,14 @@ mod tests {
     fn long_frames_are_clamped_so_the_train_cannot_teleport() {
         let mut game = GameState {
             coal: FIREBOX_OVERFEED,
-            fire_heat: 1.0,
+            fire_heat: COAL_START_TEMP_C / MAX_FIRE_TEMP_C,
             ..Default::default()
         };
         let mut expected = game.clone();
         game.tick(60.0);
         expected.tick(MAX_TICK_SECONDS);
         assert_eq!(game, expected);
-        let heat = coal_temperature_c(MAX_TICK_SECONDS) / MAX_FIRE_TEMP_C;
+        let heat = deplete_heat(COAL_START_TEMP_C / MAX_FIRE_TEMP_C, MAX_TICK_SECONDS);
         let burned = MAX_TICK_SECONDS * heat * game.burn_rate();
         assert!((game.coal - (FIREBOX_OVERFEED - burned)).abs() < 1e-9);
     }
@@ -817,13 +953,11 @@ mod tests {
         assert_eq!(game.coal_stage(), Some(CoalStage::HeatingAndDrying));
 
         game.coal = FIREBOX_EVEN_COAL;
-        game.burn_time = HEATING_DRYING_END + 0.1;
-        game.fire_heat = coal_temperature_c(game.burn_time) / MAX_FIRE_TEMP_C;
+        game.fire_heat = 500.0 / MAX_FIRE_TEMP_C;
         assert_eq!(game.coal_stage(), Some(CoalStage::VolatilesBurning));
         assert_eq!(game.fire_status(), FireStatus::Building);
 
-        game.burn_time = VOLATILES_END + 0.1;
-        game.fire_heat = coal_temperature_c(game.burn_time) / MAX_FIRE_TEMP_C;
+        game.fire_heat = 1_000.0 / MAX_FIRE_TEMP_C;
         assert_eq!(game.coal_stage(), Some(CoalStage::CharBurning));
         assert_eq!(game.fire_status(), FireStatus::Even);
 
@@ -857,23 +991,6 @@ mod tests {
         assert!((coal_temperature_c(CHAR_BURNING_END) - 1_000.0).abs() < 1e-9);
         assert!((coal_temperature_c(BURNING_DOWN_END) - 600.0).abs() < 1e-9);
         assert!((coal_temperature_c(COAL_BURN_CYCLE_SECONDS) - 0.0).abs() < 1e-9);
-    }
-
-    #[test]
-    fn a_fed_fire_wraps_after_the_30_second_cycle() {
-        let mut game = GameState {
-            coal: FIREBOX_COAL_CAPACITY,
-            fire_heat: COAL_START_TEMP_C / MAX_FIRE_TEMP_C,
-            ..Default::default()
-        };
-        let mut elapsed = 0.0;
-        while elapsed + MAX_TICK_SECONDS <= COAL_BURN_CYCLE_SECONDS {
-            game.coal = FIREBOX_COAL_CAPACITY;
-            game.tick(MAX_TICK_SECONDS);
-            elapsed += MAX_TICK_SECONDS;
-        }
-        assert!((game.burn_time - 0.0).abs() < 1e-9);
-        assert!((game.fire_heat - COAL_START_TEMP_C / MAX_FIRE_TEMP_C).abs() < 1e-9);
     }
 
     #[test]
@@ -941,7 +1058,6 @@ mod tests {
         let mut game = GameState {
             coal: f64::NAN,
             fire_heat: f64::NAN,
-            burn_time: f64::NAN,
             steam_pressure: f64::NAN,
             distance: -4.0,
             fare: f64::INFINITY,
@@ -950,7 +1066,6 @@ mod tests {
         game.sanitize();
         assert_eq!(game.coal, 0.0);
         assert_eq!(game.fire_heat, 0.0);
-        assert_eq!(game.burn_time, 0.0);
         assert_eq!(game.steam_pressure, 0.0);
         assert_eq!(game.distance, 0.0);
         assert_eq!(game.fare, 0.0);
@@ -958,13 +1073,11 @@ mod tests {
         let mut high = GameState {
             coal: 999.0,
             fire_heat: 2.0,
-            burn_time: 99.0,
             steam_pressure: 999.0,
             ..Default::default()
         };
         high.sanitize();
         assert_eq!(high.fire_heat, 1.0);
-        assert_eq!(high.burn_time, COAL_BURN_CYCLE_SECONDS);
         assert_eq!(high.coal, FIREBOX_COAL_CAPACITY);
         assert_eq!(high.steam_pressure, SAFETY_VALVE_PRESSURE);
     }

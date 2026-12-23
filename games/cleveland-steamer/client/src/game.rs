@@ -13,7 +13,6 @@ pub fn game_from_lobby(row: &Lobby) -> GameState {
     let mut game = GameState {
         coal: row.coal,
         fire_heat: row.fire_heat,
-        burn_time: row.burn_time,
         steam_pressure: row.steam_pressure,
         distance: row.distance,
         fare: row.fare,

@@ -70,7 +70,8 @@ the caller's own lobby so a private crew can see its own board.
   deletes the lobby when the last member leaves.
 - `shovel() -> Result<(), String>` — advances the caller's lobby to the current
   timestamp, shovels once, updates the lobby and the member's shovel count.
-  Adding coal to a cold firebox lights it; a full firebox is rejected.
+  Adding coal to a cold firebox lights it, and each shovelled unit stokes a
+  lit fire hotter; a full firebox is rejected.
 - `tick_lobby() -> Result<(), String>` — advances the caller's lobby to the
   current timestamp and broadcasts the updated row.
 
@@ -83,10 +84,14 @@ promptly.
 A lit firebox burns coal at `burn_rate * fire_heat` and heats the boiler's
 water into steam. Each unit of coal burnt cleanly raises boiler pressure by
 45 psi; the engine spends pressure as it rolls, and boiler pressure sets the
-train's speed. Above 175 psi the safety valve lifts and vents 30 psi. A
-kindling bed supports only a small fire; adding more coal raises it toward an
-even, full-heat fire, while coal above `FIREBOX_OVERFEED` chokes the fire,
-lowering both its heat and its steam efficiency.
+train's speed. Above 175 psi the safety valve lifts and vents 30 psi. Firebox
+heat is the only thermal state: it depletes proportionally to its current
+value, so a hotter firebox loses heat faster, and every shovelled unit of
+coal stokes it with logarithmic diminishing returns. The compressed
+burn-cycle position and its combustion stage (heating and drying, volatiles,
+char burning, burning down, cooling down) are derived from `fire_heat`
+through the stage temperature table. Coal above `FIREBOX_OVERFEED` chokes the
+fire, lowering its steam efficiency.
 
 The module clamps amounts to finite, non-negative values, reduces callsigns and
 lobby names to ASCII letters, digits, spaces,

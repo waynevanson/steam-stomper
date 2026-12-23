@@ -13,8 +13,9 @@ last stop and no ending: the distance counter only goes up.
 
 - **Start the fire.** Shovel coal into the firebox (`Space` or click the
   furnace); adding coal automatically lights a cold firebox.
-- **Build an even fire.** Keep adding coal so the firebox grows from a kindling
-  flame to a full, even fire. A bed of about 25 coal holds an even fire;
+- **Stoke the fire.** Each shovel adds coal and raises the firebox heat, with
+  less gain the hotter the fire gets; hotter fireboxes also lose heat faster,
+  so keep shovelling to hold an even fire. A bed of about 25 coal holds one,
   above 30 coal chokes and wastes fuel, while an empty firebox lets the fire
   die out.
 - **Read the gauges.** The engine gauges show coal, firebox heat and boiler
@@ -24,7 +25,7 @@ last stop and no ending: the distance counter only goes up.
   rolls, so speed rises and falls with the boiler. Above 175 psi the safety
   valve lifts and vents 30 psi to keep the boiler within its limit.
 - **Keep the balance.** Coal burns at 10 units per second at an even fire, so
-  keep shovelling coal as the fire burns.
+  keep shovelling coal to replace the bed and stoke the heat as the fire burns.
 - **Earn fare.** Every metre travelled earns fare (0.25 per metre).
 - **Share a train.** Online, the depot lobby browser lets you create a public
   or private game. Public games are listed in the depot and can be joined by

@@ -249,8 +249,8 @@ fn spawn_furnace_panel(
         card.spawn(Node {
             width: percent(100.0),
             align_items: AlignItems::Center,
-            justify_content: JustifyContent::SpaceBetween,
-            column_gap: px(4.0),
+            justify_content: JustifyContent::Center,
+            column_gap: px(48.0),
             padding: UiRect {
                 top: px(4.0),
                 bottom: px(1.0),
@@ -259,7 +259,6 @@ fn spawn_furnace_panel(
             ..default()
         })
         .with_children(|row| {
-            spawn_coal_gauge(row, fonts);
             spawn_heat_gauge(row, fonts);
             spawn_pressure_gauge(row, fonts);
         });
@@ -531,142 +530,6 @@ fn spawn_pressure_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
         });
 }
 
-fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
-    parent
-        .spawn(Node {
-            width: px(144.0),
-            flex_direction: FlexDirection::Column,
-            align_items: AlignItems::Stretch,
-            row_gap: px(2.0),
-            ..default()
-        })
-        .with_children(|col| {
-            col.spawn(Node {
-                width: percent(100.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::SpaceBetween,
-                column_gap: px(4.0),
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(heading_label("COAL", fonts, MUTED, 18.0));
-                row.spawn(hud_text(
-                    "+1 coal",
-                    &fonts.bold,
-                    18.0,
-                    INK,
-                    HudText::PerShovel,
-                ));
-            });
-
-            // Vertical coal sight glass, rising from the bottom.
-            col.spawn(Node {
-                width: percent(100.0),
-                height: px(92.0),
-                align_items: AlignItems::Center,
-                justify_content: JustifyContent::Center,
-                column_gap: px(6.0),
-                ..default()
-            })
-            .with_children(|body| {
-                body.spawn((
-                    Node {
-                        width: px(58.0),
-                        height: percent(100.0),
-                        border: UiRect::all(px(2.0)),
-                        border_radius: BorderRadius::all(px(8.0)),
-                        overflow: Overflow::clip(),
-                        ..default()
-                    },
-                    BackgroundColor(GAUGE_TRACK),
-                    BorderColor::all(CARD_BORDER),
-                ))
-                .with_children(|track| {
-                    track.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(0.0),
-                            bottom: px(0.0),
-                            width: percent(100.0),
-                            height: percent(0.0),
-                            ..default()
-                        },
-                        BackgroundColor(GAUGE_COAL),
-                        UiTransform::default(),
-                        GaugePart {
-                            kind: GaugeKind::Coal,
-                            role: GaugeRole::BarFill,
-                        },
-                    ));
-                    for mark in [25.0_f32, 50.0, 75.0] {
-                        track.spawn((
-                            Node {
-                                position_type: PositionType::Absolute,
-                                left: px(0.0),
-                                bottom: percent(mark),
-                                width: percent(100.0),
-                                height: px(1.0),
-                                ..default()
-                            },
-                            BackgroundColor(PANEL_LIGHT.with_alpha(0.18)),
-                        ));
-                    }
-                    track.spawn((
-                        Node {
-                            position_type: PositionType::Absolute,
-                            left: px(0.0),
-                            bottom: percent(0.0),
-                            width: percent(100.0),
-                            height: px(2.0),
-                            ..default()
-                        },
-                        BackgroundColor(GAUGE_NEEDLE),
-                        UiTransform::default(),
-                        GaugePart {
-                            kind: GaugeKind::Coal,
-                            role: GaugeRole::BarNeedle,
-                        },
-                    ));
-                });
-
-                body.spawn(Node {
-                    height: px(68.0),
-                    flex_direction: FlexDirection::Column,
-                    justify_content: JustifyContent::SpaceBetween,
-                    align_items: AlignItems::FlexStart,
-                    ..default()
-                })
-                .with_children(|ticks| {
-                    for index in 0..5 {
-                        let major = index == 0 || index == 4;
-                        ticks.spawn((
-                            Node {
-                                width: px(if major { 9.0 } else { 5.0 }),
-                                height: px(1.0),
-                                ..default()
-                            },
-                            BackgroundColor(CARD_INNER),
-                        ));
-                    }
-                });
-            });
-
-            col.spawn(Node {
-                width: percent(100.0),
-                justify_content: JustifyContent::Center,
-                ..default()
-            })
-            .with_children(|row| {
-                row.spawn(hud_text(
-                    "0.0/60",
-                    &fonts.bold,
-                    20.0,
-                    INK,
-                    HudText::GaugeValue(GaugeKind::Coal),
-                ));
-            });
-        });
-}
 fn spawn_menu_button(
     parent: &mut ChildSpawnerCommands,
     fonts: &Fonts,

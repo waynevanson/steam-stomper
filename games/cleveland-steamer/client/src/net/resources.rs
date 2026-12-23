@@ -149,7 +149,6 @@ mod tests {
             distance,
             coal: 0.0,
             fire_heat: 0.0,
-            burn_time: 0.0,
             steam_pressure: 0.0,
             fare: 0.0,
             shovels: 0,

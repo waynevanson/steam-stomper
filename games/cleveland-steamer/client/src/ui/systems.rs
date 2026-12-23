@@ -739,13 +739,6 @@ pub(super) fn update_hud(
                 );
                 set_color(&mut color, MUTED);
             }
-            HudText::PerShovel => {
-                set_text(
-                    &mut text,
-                    format!("+{} coal", format_count(game.shovel_amount())),
-                );
-                set_color(&mut color, INK);
-            }
             HudText::ShovelHint => {
                 set_text(
                     &mut text,
@@ -864,25 +857,6 @@ pub(super) fn update_hud(
         let in_range = in_recommended(info.current, info.recommended);
         let warning_tone = if in_range { info.accent } else { GAUGE_WARNING };
         match part.role {
-            GaugeRole::BarFill => {
-                let height = percent(fraction * 100.0);
-                if node.height != height {
-                    node.height = height;
-                }
-                set_bg(&mut bg, info.accent);
-            }
-            GaugeRole::BarNeedle => {
-                let bottom = percent(fraction * 100.0);
-                if node.bottom != bottom {
-                    node.bottom = bottom;
-                }
-                let tone = if in_range {
-                    GAUGE_NEEDLE
-                } else {
-                    GAUGE_WARNING
-                };
-                set_bg(&mut bg, tone);
-            }
             GaugeRole::ThermometerFill => {
                 let height = percent(fraction * 100.0);
                 if node.height != height {
@@ -918,14 +892,6 @@ struct GaugeInfo {
 
 fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
     match kind {
-        GaugeKind::Coal => GaugeInfo {
-            current: game.coal,
-            max: FIREBOX_COAL_CAPACITY,
-            recommended: game.recommended_coal_range(),
-            accent: GAUGE_COAL,
-            value_decimals: 1,
-            max_decimals: 0,
-        },
         GaugeKind::Heat => {
             let (min, max) = game.recommended_heat_range();
             GaugeInfo {

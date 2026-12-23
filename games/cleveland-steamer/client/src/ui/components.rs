@@ -11,7 +11,6 @@ pub(super) enum HudText {
     Speed,
     Fare,
     Station,
-    PerShovel,
     ShovelHint,
     GaugeValue(GaugeKind),
     NetStatus,
@@ -24,17 +23,12 @@ pub(super) enum HudText {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeKind {
-    Coal,
     Heat,
     Pressure,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeRole {
-    /// Vertical fill bar, sized by height percent.
-    BarFill,
-    /// Horizontal marker on the vertical fill bar, positioned by bottom percent.
-    BarNeedle,
     /// Mercury column inside the thermometer, sized by height percent.
     ThermometerFill,
     /// Colour of the thermometer bulb.
