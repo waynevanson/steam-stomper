@@ -22,16 +22,16 @@ const MAX_SWIRLS: usize = 100;
 const SWIRL_TIME_SPAN: f32 = 1.0;
 const SWIRL_OMEGA: f32 = 24.0;
 const SWIRL_DAMPING_RATE: f32 = 10.0;
-const SWIRL_PROBABILITY: f32 = 8.0;
+const SWIRL_PROBABILITY: f32 = 6.4;
 const SWIRL_RADIUS: f32 = 0.045;
 
 const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
-const LIFT: f32 = 3.4;
+const LIFT: f32 = 2.9;
 /// Fraction of the firebox floor the burning bed can span at full heat.
 const BED_COVERAGE: f32 = 1.0;
 const ACCELERATION_RATE: f32 = 6.0;
-/// Fixed draft driving turbulence and lift in the firebox.
+/// Fixed draft driving an upward flow in the firebox.
 const FIREBOX_DRAFT: f32 = 0.5;
 
 /// Interior simulation cells across the firebox.
@@ -82,6 +82,26 @@ impl Default for FireTuning {
             acceleration_rate: ACCELERATION_RATE,
             firebox_draft: FIREBOX_DRAFT,
         }
+    }
+}
+
+impl FireTuning {
+    /// Effective lift coefficient at a firebox heat. Only this control and
+    /// heat shape it.
+    fn lift_for(&self, heat: f32) -> f32 {
+        self.lift * (0.45 + 0.55 * heat)
+    }
+
+    /// Effective swirl spawn rate at a firebox heat. Only this control and
+    /// heat shape it.
+    fn swirl_probability_for(&self, h: f32, heat: f32) -> f32 {
+        self.swirl_probability * h * h * (0.5 + 0.5 * heat)
+    }
+
+    /// Effective upward draft at a firebox heat. Only this control and heat
+    /// shape it.
+    fn draft_for(&self, heat: f32) -> f32 {
+        self.firebox_draft * heat
     }
 }
 
@@ -438,15 +458,14 @@ impl FireFluid {
         let h = self.h;
         let tuning = self.tuning;
         let heat = input.heat();
-        let draft = tuning.firebox_draft;
         let choke = input.choke();
 
         let swirl_damping = tuning.swirl_damping_rate * dt;
-        let swirl_probability =
-            tuning.swirl_probability * h * h * (0.5 + 0.5 * heat) * (0.6 + 0.4 * draft);
+        let swirl_probability = tuning.swirl_probability_for(h, heat);
         let fire_cooling = tuning.fire_cooling_rate * dt;
         let smoke_cooling = tuning.smoke_cooling_rate * (1.0 - 0.35 * choke) * dt;
-        let lift = tuning.lift * (0.45 + 0.55 * heat) * (0.7 + 0.3 * draft);
+        let lift = tuning.lift_for(heat);
+        let draft = tuning.draft_for(heat);
         let acceleration = tuning.acceleration_rate * dt;
         let kernel_radius = tuning.swirl_radius;
 
@@ -537,13 +556,15 @@ impl FireFluid {
         }
 
         // Drive every vertical face towards the lift target set by the hot
-        // cell above it and the hot cell below it.
+        // cell above it and the hot cell below it, plus the firebox draft
+        // pulling cooler smoke upward.
         for i in 0..self.num_x {
             for j in 0..self.num_y {
                 let idx = i * n + j;
                 let above = self.t[idx];
                 let below = if j > 0 { self.t[idx - 1] } else { 0.0 };
-                let target_v = 0.5 * (above + below) * lift;
+                let avg = 0.5 * (above + below);
+                let target_v = avg * lift + draft * (1.0 - avg).max(0.0);
                 let v = self.v[idx];
                 self.v[idx] += (target_v - v) * acceleration;
             }
@@ -799,6 +820,42 @@ mod tests {
         assert!(warm > cold);
         assert!(hot > warm);
         assert_eq!(hot, GRID_COLS);
+    }
+
+    #[test]
+    fn fire_controls_only_scale_with_heat() {
+        let base = FireTuning::default();
+        let drafty = FireTuning {
+            firebox_draft: 2.0,
+            ..base
+        };
+        let lifted = FireTuning { lift: 9.0, ..base };
+        let swirling = FireTuning {
+            swirl_probability: 20.0,
+            ..base
+        };
+        let h = SIM_HEIGHT / GRID_ROWS as f32;
+        let heat = 0.8;
+
+        // Another control never changes a control's effective contribution.
+        assert_eq!(base.lift_for(heat), drafty.lift_for(heat));
+        assert_eq!(base.lift_for(heat), swirling.lift_for(heat));
+        assert_eq!(
+            base.swirl_probability_for(h, heat),
+            drafty.swirl_probability_for(h, heat)
+        );
+        assert_eq!(
+            base.swirl_probability_for(h, heat),
+            lifted.swirl_probability_for(h, heat)
+        );
+        assert_eq!(base.draft_for(heat), lifted.draft_for(heat));
+        assert_eq!(base.draft_for(heat), swirling.draft_for(heat));
+
+        // All of them can scale with heat.
+        assert!(base.lift_for(0.9) > base.lift_for(0.3));
+        assert!(base.swirl_probability_for(h, 0.9) > base.swirl_probability_for(h, 0.3));
+        assert!(base.draft_for(0.9) > base.draft_for(0.3));
+        assert!(base.draft_for(0.0).abs() < 1e-9);
     }
 
     #[test]
