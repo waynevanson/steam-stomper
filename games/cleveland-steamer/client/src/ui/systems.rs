@@ -742,7 +742,7 @@ pub(super) fn update_hud(
             HudText::PerShovel => {
                 set_text(
                     &mut text,
-                    format!("+{} coal", format_decimal(game.shovel_amount(), 1)),
+                    format!("+{} coal", format_count(game.shovel_amount())),
                 );
                 set_color(&mut color, INK);
             }
@@ -751,7 +751,7 @@ pub(super) fn update_hud(
                     &mut text,
                     format!(
                         "+{} COAL - CLICK / SPACE",
-                        format_decimal(game.shovel_amount(), 1)
+                        format_count(game.shovel_amount())
                     ),
                 );
                 set_color(&mut color, BRASS);

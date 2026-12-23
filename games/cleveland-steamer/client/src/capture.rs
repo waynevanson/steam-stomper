@@ -67,7 +67,7 @@ impl CaptureScenario {
         match self {
             Self::Cold => GameState::default(),
             Self::Kindling => GameState {
-                coal: 1.6,
+                coal: 8.0,
                 fire_heat: coal_temperature_c(0.5) / MAX_FIRE_TEMP_C,
                 burn_time: 0.5,
                 steam_pressure: 8.0,
@@ -76,7 +76,7 @@ impl CaptureScenario {
                 shovels: 12,
             },
             Self::Building => GameState {
-                coal: 3.4,
+                coal: 17.0,
                 fire_heat: coal_temperature_c(2.0) / MAX_FIRE_TEMP_C,
                 burn_time: 2.0,
                 steam_pressure: 86.0,
@@ -85,7 +85,7 @@ impl CaptureScenario {
                 shovels: 26,
             },
             Self::Even => GameState {
-                coal: 4.4,
+                coal: 22.0,
                 fire_heat: coal_temperature_c(9.0) / MAX_FIRE_TEMP_C,
                 burn_time: 9.0,
                 steam_pressure: 148.0,
@@ -94,7 +94,7 @@ impl CaptureScenario {
                 shovels: 48,
             },
             Self::Choked => GameState {
-                coal: 8.5,
+                coal: 42.5,
                 fire_heat: coal_temperature_c(8.0) / MAX_FIRE_TEMP_C,
                 burn_time: 8.0,
                 steam_pressure: 112.0,

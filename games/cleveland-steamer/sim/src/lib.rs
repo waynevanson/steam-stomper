@@ -12,18 +12,25 @@ pub const STATION_SPACING: f64 = 1_000.0;
 /// Fare earned per metre travelled.
 pub const BASE_FARE_PER_METER: f64 = 0.25;
 
+/// Relative energy carried by one unit of coal. Coal units are ten times finer
+/// than the original balance, so it takes ten units to match the old unit.
+pub const COAL_POTENCY: f64 = 0.1;
+
+/// The firebox hold has been halved so a full load depletes in half the time.
+const FIREBOX_HOLD_SCALE: f64 = 0.5;
+
 /// Coal a cold firebox can hold before it is lit; keeps a legacy unlit pile
 /// small enough to light on the next shovel.
-pub const UNLIT_COAL_MAX: f64 = 4.0;
+pub const UNLIT_COAL_MAX: f64 = 4.0 * FIREBOX_HOLD_SCALE / COAL_POTENCY;
 
 /// Coal the lit firebox can hold before it is completely full.
-pub const FIREBOX_COAL_CAPACITY: f64 = 12.0;
+pub const FIREBOX_COAL_CAPACITY: f64 = 12.0 * FIREBOX_HOLD_SCALE / COAL_POTENCY;
 
 /// Coal needed to support an even, full-heat fire.
-pub const FIREBOX_EVEN_COAL: f64 = 5.0;
+pub const FIREBOX_EVEN_COAL: f64 = 5.0 * FIREBOX_HOLD_SCALE / COAL_POTENCY;
 
 /// Coal above this level chokes the fire instead of feeding it.
-pub const FIREBOX_OVERFEED: f64 = 6.0;
+pub const FIREBOX_OVERFEED: f64 = 6.0 * FIREBOX_HOLD_SCALE / COAL_POTENCY;
 
 /// Peak firebox temperature during char burning, in degrees Celsius.
 pub const MAX_FIRE_TEMP_C: f64 = 1_300.0;
@@ -42,7 +49,7 @@ pub const SAFETY_VALVE_DROP: f64 = 30.0;
 
 /// Boiler pressure produced per unit of coal burnt cleanly into steam, in psi.
 /// Calibrated so a 1,000°C coal fire produces the same pressure as before.
-const PRESSURE_PER_COAL: f64 = 45.0 * MAX_FIRE_TEMP_C / 1_000.0;
+const PRESSURE_PER_COAL: f64 = 45.0 * MAX_FIRE_TEMP_C / 1_000.0 * COAL_POTENCY;
 
 /// Fraction of the boiler pressure the engine uses each second while rolling.
 const PRESSURE_USE_RATE: f64 = 0.2;
@@ -244,7 +251,7 @@ pub struct TickOutcome {
 impl GameState {
     /// Coal added to the firebox by one shovel.
     pub fn shovel_amount(&self) -> f64 {
-        0.5
+        1.0
     }
 
     /// Firebox temperature in degrees Celsius.
@@ -252,15 +259,16 @@ impl GameState {
         heat_to_celsius(self.fire_heat)
     }
 
-    /// Coal consumed by the fire per second at an even fire.
+    /// Coal consumed by the fire per second at an even fire. Burning ten
+    /// smaller units per second matches the old single unit's fire power.
     pub fn burn_rate(&self) -> f64 {
-        1.0
+        1.0 / COAL_POTENCY
     }
 
     /// Nominal metres per unit of coal burnt cleanly at the safety valve
     /// pressure. Boiler pressure scales this baseline into the actual speed.
     pub fn distance_per_coal(&self) -> f64 {
-        10.0
+        10.0 * COAL_POTENCY
     }
 
     /// Fare earned per metre travelled.
@@ -545,9 +553,12 @@ mod tests {
     #[test]
     fn shovelling_adds_coal_and_counts_shovels() {
         let mut game = GameState::default();
+        assert_eq!(game.shovel_amount(), 1.0);
+        assert_eq!(game.burn_rate(), 10.0);
+        assert_eq!(game.distance_per_coal(), 1.0);
         let added = game.shovel().unwrap();
-        assert_eq!(added, 0.5);
-        assert_eq!(game.coal, 0.5);
+        assert_eq!(added, 1.0);
+        assert_eq!(game.coal, 1.0);
         assert_eq!(game.shovels, 1);
     }
 
@@ -572,7 +583,7 @@ mod tests {
         let mut game = GameState::default();
         assert!(!game.is_lit());
 
-        assert_eq!(game.shovel().unwrap(), 0.5);
+        assert_eq!(game.shovel().unwrap(), 1.0);
         assert!(game.is_lit());
         assert!((game.fire_heat - COAL_START_TEMP_C / MAX_FIRE_TEMP_C).abs() < 1e-9);
         assert_eq!(game.burn_time, 0.0);
@@ -587,12 +598,12 @@ mod tests {
 
         // Feeding a warm fire does not reset its burn cycle.
         let mut warm = GameState {
-            coal: 4.0,
+            coal: 40.0,
             fire_heat: 0.8,
             burn_time: 5.0,
             ..Default::default()
         };
-        assert_eq!(warm.shovel().unwrap(), 0.5);
+        assert_eq!(warm.shovel().unwrap(), 1.0);
         assert_eq!(warm.fire_heat, 0.8);
         assert_eq!(warm.burn_time, 5.0);
     }
@@ -607,9 +618,9 @@ mod tests {
             ..Default::default()
         };
         let outcome = tick_for(&mut game, 1.0);
-        assert!(outcome.coal_burned > 0.5);
+        assert!(outcome.coal_burned > 5.0);
         assert!((outcome.steam_generated - outcome.coal_burned).abs() < 1e-9);
-        assert!(game.steam_pressure > 20.0 && game.steam_pressure < PRESSURE_PER_COAL);
+        assert!(game.steam_pressure > 20.0 && game.steam_pressure < SAFETY_VALVE_PRESSURE);
         assert!(outcome.distance_gained > 0.0);
         assert!((outcome.fare_gained - outcome.distance_gained * 0.25).abs() < 1e-9);
         assert!((game.distance - outcome.distance_gained).abs() < 1e-9);
@@ -657,7 +668,7 @@ mod tests {
 
         let heat = coal_temperature_c(burn_time + MAX_TICK_SECONDS) / MAX_FIRE_TEMP_C;
         let decayed = (SAFETY_VALVE_PRESSURE - 1.0) * (1.0 - PRESSURE_USE_RATE * MAX_TICK_SECONDS);
-        let raised = decayed + MAX_TICK_SECONDS * heat * PRESSURE_PER_COAL;
+        let raised = decayed + MAX_TICK_SECONDS * heat * game.burn_rate() * PRESSURE_PER_COAL;
         let expected = raised - SAFETY_VALVE_DROP;
         assert!((game.steam_pressure - expected).abs() < 1e-9);
         assert!(game.steam_pressure < SAFETY_VALVE_PRESSURE);
@@ -715,7 +726,7 @@ mod tests {
     #[test]
     fn distance_stays_when_the_fire_dies() {
         let mut game = GameState {
-            coal: 0.25,
+            coal: 2.5,
             fire_heat: 1.0,
             distance: 480.0,
             fare: 120.0,
@@ -764,7 +775,8 @@ mod tests {
         expected.tick(MAX_TICK_SECONDS);
         assert_eq!(game, expected);
         let heat = coal_temperature_c(MAX_TICK_SECONDS) / MAX_FIRE_TEMP_C;
-        assert!((game.coal - (FIREBOX_OVERFEED - MAX_TICK_SECONDS * heat)).abs() < 1e-9);
+        let burned = MAX_TICK_SECONDS * heat * game.burn_rate();
+        assert!((game.coal - (FIREBOX_OVERFEED - burned)).abs() < 1e-9);
     }
 
     #[test]
@@ -892,7 +904,7 @@ mod tests {
             (0.0, SAFETY_VALVE_PRESSURE)
         );
 
-        game.coal = 5.0;
+        game.coal = FIREBOX_EVEN_COAL;
         game.fire_heat = 1.0;
         assert_eq!(
             game.recommended_coal_range(),
@@ -944,7 +956,7 @@ mod tests {
         assert_eq!(game.fare, 0.0);
 
         let mut high = GameState {
-            coal: 99.0,
+            coal: 999.0,
             fire_heat: 2.0,
             burn_time: 99.0,
             steam_pressure: 999.0,

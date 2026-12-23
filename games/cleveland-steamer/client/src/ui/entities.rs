@@ -367,7 +367,7 @@ fn spawn_heat_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 ));
             });
             col.spawn(hud_text(
-                "0/1000°C",
+                "0/1300°C",
                 &fonts.bold,
                 19.0,
                 INK,
@@ -551,7 +551,7 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             .with_children(|row| {
                 row.spawn(heading_label("COAL", fonts, MUTED, 18.0));
                 row.spawn(hud_text(
-                    "+0.5 coal",
+                    "+1 coal",
                     &fonts.bold,
                     18.0,
                     INK,
@@ -658,7 +658,7 @@ fn spawn_coal_gauge(parent: &mut ChildSpawnerCommands, fonts: &Fonts) {
             })
             .with_children(|row| {
                 row.spawn(hud_text(
-                    "0.0/12",
+                    "0.0/60",
                     &fonts.bold,
                     20.0,
                     INK,
@@ -1108,7 +1108,7 @@ fn spawn_furnace(button: &mut ChildSpawnerCommands, fonts: &Fonts, fire_texture:
             ))
             .with_children(|plate| {
                 plate.spawn(hud_heading(
-                    "+0.5 COAL - CLICK / SPACE",
+                    "+1 COAL - CLICK / SPACE",
                     fonts,
                     22.0,
                     BRASS,
