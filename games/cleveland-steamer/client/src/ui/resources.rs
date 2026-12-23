@@ -111,18 +111,18 @@ impl Default for LobbyUi {
     }
 }
 
-/// The debug-only fire tuning panel's open state. The panel itself is compiled
-/// only in debug builds; the resource always exists so gameplay input can be
-/// suppressed while the panel is open.
+/// The debug-only fire tuning window's open state. The window itself is compiled
+/// only in debug builds; the resource always exists so the dev module can sync
+/// its visibility.
 #[derive(Resource, Default)]
 pub(crate) struct DevUi {
     pub(crate) open: bool,
 }
 
 impl DevUi {
-    /// Read the initial panel visibility from `CLEVELAND_STEAMER_DEV_UI`.
-    /// Release builds ignore it so a stray environment variable cannot
-    /// suppress gameplay input.
+    /// Read the initial window visibility from `CLEVELAND_STEAMER_DEV_UI`.
+    /// Release builds ignore it so a stray environment variable cannot spawn
+    /// the debug window.
     pub(crate) fn from_env() -> Self {
         let open = {
             #[cfg(debug_assertions)]

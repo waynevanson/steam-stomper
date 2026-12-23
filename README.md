@@ -236,13 +236,11 @@ Outputs land in `captures/<scenario>/` (for example
 mode runs offline and never touches the player's save. See [`AGENTS.md`](AGENTS.md)
 for the full feedback-loop guide.
 
-In debug builds, press `F1` to show a developer-only panel for tuning the
-client-side fire simulation live. The panel starts hidden; set
-`CLEVELAND_STEAMER_DEV_UI=1` to open it on startup. `scripts/capture.sh` hides
-the panel by default so captures stay clean; set
-`CLEVELAND_STEAMER_CAPTURE_DEV_UI=1` to include it. Release builds do not include
-the panel. The fire simulation is client-only, so these
-knobs never affect the server authoritative game rules.
+In debug builds, press `F1` to show a separate developer-only window for
+tuning the client-side fire simulation live. The window starts hidden; set
+`CLEVELAND_STEAMER_DEV_UI=1` to open it on startup. Release builds do not
+include the window. The fire simulation is client-only, so these knobs never
+affect the server authoritative game rules.
 
 ```sh
 cargo fmt --all --check

@@ -22,13 +22,8 @@ export CLEVELAND_STEAMER_CAPTURE="$out"
 export CLEVELAND_STEAMER_CAPTURE_SCENARIO="$scenario"
 export CLEVELAND_STEAMER_OFFLINE=1
 
-# Keep scripted captures clean unless the debug fire tuning panel is
-# explicitly requested.
-if [ "${CLEVELAND_STEAMER_CAPTURE_DEV_UI:-0}" = "1" ]; then
-  export CLEVELAND_STEAMER_DEV_UI=1
-else
-  export CLEVELAND_STEAMER_DEV_UI=0
-fi
+# Keep scripted captures clean; the dev tuning window is separate and hidden.
+export CLEVELAND_STEAMER_DEV_UI=0
 
 echo "Capturing '$scenario' visuals into $out"
 cargo run --quiet -p cleveland-steamer

@@ -42,6 +42,9 @@ fn main() {
             },
             ..default()
         }),
+        // Close requests are handled by the UI so the devtools window can hide
+        // without being destroyed, and the primary window still exits cleanly.
+        close_when_requested: false,
         ..default()
     }))
     .insert_resource(ClearColor(Color::srgb(0.078, 0.137, 0.110)))

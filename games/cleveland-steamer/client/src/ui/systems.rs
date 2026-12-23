@@ -4,6 +4,7 @@ use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
+use bevy::window::{PrimaryWindow, WindowCloseRequested};
 
 use crate::fire::FireInput;
 use crate::game::{
@@ -18,7 +19,7 @@ use super::components::{
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
+use super::resources::{FireSimulation, LobbyUi, OptionsUi, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -71,14 +72,15 @@ pub(super) fn keyboard_input(
     time: Res<Time>,
     mut hold: Local<f32>,
     state: Res<NetState>,
-    dev: Res<DevUi>,
     options: Res<OptionsUi>,
+    primary: Query<&Window, With<PrimaryWindow>>,
     mut game: ResMut<GameState>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
-    if !state.can_play() || dev.open || options.open {
+    let primary_focused = primary.iter().next().is_some_and(|window| window.focused);
+    if !state.can_play() || !primary_focused || options.open {
         *hold = 0.0;
         return;
     }
@@ -121,6 +123,18 @@ pub(super) fn quit_on_escape(
         if options.open {
             options.open = false;
         } else {
+            exit.write(AppExit::Success);
+        }
+    }
+}
+
+pub(super) fn close_primary_window(
+    mut requests: MessageReader<WindowCloseRequested>,
+    primary: Query<(), With<PrimaryWindow>>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    for request in requests.read() {
+        if primary.contains(request.window) {
             exit.write(AppExit::Success);
         }
     }

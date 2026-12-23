@@ -54,6 +54,7 @@ pub fn add_ui(app: &mut App) {
                 systems::update_lobby_ui,
                 systems::update_hud,
                 systems::quit_on_escape,
+                systems::close_primary_window,
             )
                 .chain(),
         );

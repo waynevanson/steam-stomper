@@ -1,18 +1,20 @@
-//! Debug-only live tuning panel for the client-side fire simulation.
+//! Debug-only live tuning window for the client-side fire simulation.
 //!
 //! The module is compiled only in debug builds. Press `F1` to show or hide the
-//! panel; every slider writes straight into the fluid's [`FireTuning`], so the
-//! next simulation step uses the new value immediately.
+//! separate tuning window; every slider writes straight into the fluid's
+//! [`FireTuning`], so the next simulation step uses the new value immediately.
 
+use bevy::camera::RenderTarget;
 use bevy::input_focus::tab_navigation::TabIndex;
 use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
-use bevy::ui::Display;
+use bevy::ui::UiTargetCamera;
 use bevy::ui_widgets::{
     Activate, ActivateOnPress, Button, Slider, SliderPrecision, SliderRange, SliderStep,
     SliderThumb, SliderValue, TrackClick, ValueChange,
 };
+use bevy::window::{WindowCloseRequested, WindowRef, WindowResizeConstraints, WindowResolution};
 
 use crate::fire::FireTuning;
 
@@ -24,7 +26,7 @@ const DEV_HINT: Color = Color::srgb(0.792, 0.741, 0.620);
 const DEV_TRACK: Color = Color::srgb(0.267, 0.204, 0.122);
 
 #[derive(Component)]
-struct DevPanelRoot;
+struct DevWindow;
 
 #[derive(Component, Clone, Copy)]
 struct DevSlider(FireParam);
@@ -219,46 +221,58 @@ impl FireParam {
 }
 
 pub(super) fn add_dev_ui(app: &mut App) {
-    app.add_systems(Update, (toggle_panel, sync_panel).chain())
-        .add_observer(on_slider_change)
-        .add_observer(on_reset_activate);
-    info!("dev fire tuning panel available: press F1 to toggle");
+    app.add_systems(
+        Update,
+        (
+            close_window_request,
+            toggle_window,
+            sync_window_visibility,
+            sync_panel,
+        )
+            .chain(),
+    )
+    .add_observer(on_slider_change)
+    .add_observer(on_reset_activate);
+    info!("dev fire tuning window available: press F1 to toggle");
 }
 
-pub(super) fn spawn_panel(commands: &mut Commands, fonts: &Fonts) {
+pub(super) fn spawn_window(commands: &mut Commands, fonts: &Fonts) {
+    let window = commands
+        .spawn((
+            DevWindow,
+            Window {
+                title: "Cleveland Steamer - Fire Tuning".to_string(),
+                resolution: WindowResolution::new(390, 372),
+                visible: DevUi::from_env().open,
+                resize_constraints: WindowResizeConstraints {
+                    min_width: 360.0,
+                    min_height: 300.0,
+                    ..default()
+                },
+                ..default()
+            },
+        ))
+        .id();
+    let camera = commands
+        .spawn((Camera2d, RenderTarget::Window(WindowRef::Entity(window))))
+        .id();
+    spawn_panel(commands, fonts, camera);
+}
+
+fn spawn_panel(commands: &mut Commands, fonts: &Fonts, camera: Entity) {
     let tuning = FireTuning::default();
-    let display = if DevUi::from_env().open {
-        Display::Flex
-    } else {
-        Display::None
-    };
     commands
         .spawn((
-            DevPanelRoot,
+            UiTargetCamera(camera),
             Node {
-                position_type: PositionType::Absolute,
-                top: px(6.0),
-                right: px(6.0),
-                width: px(356.0),
-                max_width: percent(100.0),
+                width: percent(100.0),
+                height: percent(100.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: px(3.0),
-                padding: UiRect::all(px(10.0)),
-                border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(4.0)),
-                display,
+                padding: UiRect::all(px(12.0)),
                 ..default()
             },
             BackgroundColor(DEV_PANEL_BG),
-            BorderColor::all(BRASS.with_alpha(0.7)),
-            BoxShadow::new(
-                Color::srgba(0.0, 0.0, 0.0, 0.45),
-                px(0.0),
-                px(4.0),
-                px(0.0),
-                px(12.0),
-            ),
-            GlobalZIndex(1000),
         ))
         .with_children(|panel| {
             panel
@@ -281,7 +295,7 @@ pub(super) fn spawn_panel(commands: &mut Commands, fonts: &Fonts) {
                         LetterSpacing::Px(0.8),
                     ));
                     row.spawn((
-                        Text::new("F1 CLOSE"),
+                        Text::new("F1 TOGGLE"),
                         TextFont {
                             font: fonts.heading.clone().into(),
                             font_size: FontSize::Px(10.5),
@@ -465,23 +479,28 @@ fn spawn_reset_button(panel: &mut ChildSpawnerCommands, fonts: &Fonts) {
         });
 }
 
-fn toggle_panel(
-    keys: Res<ButtonInput<KeyCode>>,
+fn close_window_request(
+    mut requests: MessageReader<WindowCloseRequested>,
+    windows: Query<(), With<DevWindow>>,
     mut ui: ResMut<DevUi>,
-    mut roots: Query<&mut Node, With<DevPanelRoot>>,
 ) {
-    if !keys.just_pressed(KeyCode::F1) {
-        return;
+    for request in requests.read() {
+        if windows.contains(request.window) {
+            ui.open = false;
+        }
     }
-    ui.open = !ui.open;
-    let display = if ui.open {
-        Display::Flex
-    } else {
-        Display::None
-    };
-    for mut node in &mut roots {
-        if node.display != display {
-            node.display = display;
+}
+
+fn toggle_window(keys: Res<ButtonInput<KeyCode>>, mut ui: ResMut<DevUi>) {
+    if keys.just_pressed(KeyCode::F1) {
+        ui.open = !ui.open;
+    }
+}
+
+fn sync_window_visibility(ui: Res<DevUi>, mut windows: Query<&mut Window, With<DevWindow>>) {
+    for mut window in &mut windows {
+        if window.visible != ui.open {
+            window.visible = ui.open;
         }
     }
 }
