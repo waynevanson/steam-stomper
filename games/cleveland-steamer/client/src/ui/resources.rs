@@ -1,7 +1,5 @@
 //! Resources owned by the UI layer.
 
-use std::collections::VecDeque;
-
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
@@ -15,11 +13,10 @@ use crate::game::{GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED};
 use super::components::LobbyField;
 
 const TOAST_SECONDS: f32 = 1.7;
-const FIXED_STEP_SECONDS: f32 = 1.0 / 60.0;
-const TRANSPORT_TICK_SECONDS: f64 = 1.0 / 60.0;
-const MAX_STEPS_PER_FRAME: usize = 4;
+pub(crate) const SIM_TICK_SECONDS: f64 = 1.0 / 60.0;
+const FIXED_STEP_SECONDS: f32 = SIM_TICK_SECONDS as f32;
+const MAX_FRAME_TICKS: usize = 15;
 const WARMUP_STEPS: usize = 60;
-const MAX_TRANSPORT_HISTORY: usize = 1024;
 
 #[derive(Resource, Clone)]
 pub(super) struct Fonts {
@@ -29,29 +26,55 @@ pub(super) struct Fonts {
     pub(super) italic: Handle<Font>,
 }
 
+/// Application-wide simulation run/pause state and fixed-tick accumulator.
+#[derive(Resource, Default)]
+pub(crate) struct SimulationControl {
+    paused: bool,
+    accumulator: f64,
+}
+
+impl SimulationControl {
+    pub(crate) fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub(crate) fn set_paused(&mut self, paused: bool) {
+        self.paused = paused;
+        if paused {
+            self.accumulator = 0.0;
+        }
+    }
+
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub(crate) fn reset_accumulator(&mut self) {
+        self.accumulator = 0.0;
+    }
+
+    /// Consume elapsed frame time and return how many fixed simulation ticks
+    /// should run this frame.
+    pub(crate) fn take_steps(&mut self, dt: f64) -> usize {
+        if self.paused {
+            self.accumulator = 0.0;
+            return 0;
+        }
+        self.accumulator =
+            (self.accumulator + dt.max(0.0)).min(SIM_TICK_SECONDS * MAX_FRAME_TICKS as f64);
+        let mut steps = 0;
+        while self.accumulator >= SIM_TICK_SECONDS {
+            self.accumulator -= SIM_TICK_SECONDS;
+            steps += 1;
+        }
+        steps
+    }
+}
+
 /// The live Eulerian fire simulation and the texture it renders into.
 #[derive(Resource)]
 pub(crate) struct FireSimulation {
     pub(crate) fluid: FireFluid,
     pub(crate) texture: Handle<Image>,
     pixels: Vec<u8>,
-    accumulator: f32,
-    warmed: bool,
-    paused: bool,
-    recording: bool,
-    history: VecDeque<TransportFrame>,
-    baseline: Option<TransportBaseline>,
-}
-
-#[derive(Clone)]
-struct TransportFrame {
-    game: GameState,
-    fluid: FireFluidSnapshot,
-}
-
-#[derive(Clone)]
-struct TransportBaseline {
-    frame: TransportFrame,
     warmed: bool,
 }
 
@@ -73,56 +96,24 @@ impl FireSimulation {
             fluid: FireFluid::default(),
             texture: images.add(image),
             pixels: vec![0u8; TEXTURE_BYTES],
-            accumulator: 0.0,
             warmed: false,
-            paused: false,
-            recording: false,
-            history: VecDeque::new(),
-            baseline: None,
         }
     }
 
-    /// Advance the simulation in fixed substeps and upload the rendered field.
-    pub(crate) fn step(
-        &mut self,
-        dt: f32,
-        game: &GameState,
-        input: FireInput,
-        images: &mut Assets<Image>,
-    ) {
-        if self.paused {
-            return;
-        }
-        let mut stepped = false;
+    /// Advance the fluid by one fixed tick, warming it up on first use.
+    pub(crate) fn advance_fixed(&mut self, input: FireInput) {
         if !self.warmed {
             self.warmed = true;
             if input.burning {
                 for _ in 0..WARMUP_STEPS {
-                    self.simulate_fixed(&input, game);
+                    self.fluid.simulate(FIXED_STEP_SECONDS, &input);
                 }
-                stepped = true;
             }
         }
-        self.accumulator =
-            (self.accumulator + dt.max(0.0)).min(FIXED_STEP_SECONDS * MAX_STEPS_PER_FRAME as f32);
-        let mut steps = 0;
-        while self.accumulator >= FIXED_STEP_SECONDS && steps < MAX_STEPS_PER_FRAME {
-            self.simulate_fixed(&input, game);
-            self.accumulator -= FIXED_STEP_SECONDS;
-            steps += 1;
-            stepped = true;
-        }
-        if stepped {
-            self.render(images);
-        }
+        self.fluid.simulate(FIXED_STEP_SECONDS, &input);
     }
 
-    fn simulate_fixed(&mut self, input: &FireInput, game: &GameState) {
-        self.fluid.simulate(FIXED_STEP_SECONDS, input);
-        self.record_state(game);
-    }
-
-    fn render(&mut self, images: &mut Assets<Image>) {
+    pub(crate) fn render(&mut self, images: &mut Assets<Image>) {
         self.fluid.render_into(&mut self.pixels);
         if let Some(mut image) = images.get_mut(&self.texture) {
             if let Some(data) = image.data.as_mut() {
@@ -131,127 +122,30 @@ impl FireSimulation {
         }
     }
 
-    fn record_state(&mut self, game: &GameState) {
-        if !self.recording {
-            return;
-        }
-        self.history.push_back(TransportFrame {
-            game: game.clone(),
-            fluid: self.fluid.snapshot(),
-        });
-        while self.history.len() > MAX_TRANSPORT_HISTORY {
-            self.history.pop_front();
-        }
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub(crate) fn warmed(&self) -> bool {
+        self.warmed
     }
 
-    pub(crate) fn is_paused(&self) -> bool {
-        self.paused
-    }
-
-    pub(crate) fn history_len(&self) -> usize {
-        self.history.len()
-    }
-
-    pub(crate) fn set_paused(&mut self, paused: bool) {
-        self.paused = paused;
-        if paused {
-            self.accumulator = 0.0;
-        }
-    }
-
-    /// Keep or drop fixed-step snapshots for the dev transport. Recording
-    /// starts from a fresh baseline at the current game and fire state.
-    pub(crate) fn set_recording(&mut self, enabled: bool, game: &GameState) {
-        if self.recording == enabled {
-            return;
-        }
-        self.recording = enabled;
-        self.history.clear();
-        self.baseline = None;
-        if enabled {
-            let frame = TransportFrame {
-                game: game.clone(),
-                fluid: self.fluid.snapshot(),
-            };
-            self.baseline = Some(TransportBaseline {
-                frame: frame.clone(),
-                warmed: self.warmed,
-            });
-            self.history.push_back(frame);
-        }
-    }
-
-    pub(crate) fn step_forward(
-        &mut self,
-        ticks: usize,
-        game: &mut GameState,
-        images: &mut Assets<Image>,
-    ) {
-        if ticks == 0 {
-            return;
-        }
-        self.paused = true;
-        self.accumulator = 0.0;
-        if !self.warmed {
-            self.warmed = true;
-            let input = fire_input(game);
-            if input.burning {
-                for _ in 0..WARMUP_STEPS {
-                    self.simulate_fixed(&input, game);
-                }
-            }
-        }
-        for _ in 0..ticks {
-            game.tick(TRANSPORT_TICK_SECONDS);
-            let input = fire_input(game);
-            self.simulate_fixed(&input, game);
-        }
-        self.render(images);
-    }
-
-    pub(crate) fn step_back(
-        &mut self,
-        ticks: usize,
-        game: &mut GameState,
-        images: &mut Assets<Image>,
-    ) {
-        if ticks == 0 {
-            return;
-        }
-        self.paused = true;
-        self.accumulator = 0.0;
-        let mut rewound = 0;
-        while rewound < ticks && self.history.len() > 1 {
-            self.history.pop_back();
-            rewound += 1;
-        }
-        if rewound == 0 {
-            return;
-        }
-        if let Some(frame) = self.history.back() {
-            *game = frame.game.clone();
-            self.fluid.restore(&frame.fluid);
-        }
-        self.render(images);
-    }
-
-    pub(crate) fn reset_to_baseline(&mut self, game: &mut GameState, images: &mut Assets<Image>) {
-        let Some(baseline) = self.baseline.clone() else {
-            return;
-        };
-        *game = baseline.frame.game.clone();
-        self.fluid.restore(&baseline.frame.fluid);
-        self.warmed = baseline.warmed;
-        self.accumulator = 0.0;
-        self.history.clear();
-        self.history.push_back(baseline.frame);
-        self.render(images);
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
+    pub(crate) fn restore_state(&mut self, fluid: &FireFluidSnapshot, warmed: bool) {
+        self.fluid.restore(fluid);
+        self.warmed = warmed;
     }
 
     /// A raw copy of the last rendered temperature texture, for capture.
     pub(crate) fn snapshot(&self) -> Option<image::RgbaImage> {
         image::RgbaImage::from_raw(TEXTURE_WIDTH, TEXTURE_HEIGHT, self.pixels.clone())
     }
+}
+
+/// Advance both the game rules and the fire fluid by one fixed tick.
+pub(crate) fn advance_tick(game: &mut GameState, fire: &mut FireSimulation) {
+    if game.is_burning() || game.steam_pressure > 0.0 {
+        game.tick(SIM_TICK_SECONDS);
+    }
+    let input = fire_input(game);
+    fire.advance_fixed(input);
 }
 
 /// Build the fluid input for the current game state.
@@ -356,50 +250,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn transport_pauses_steps_and_resets_the_whole_simulation() {
-        let mut images = Assets::<Image>::default();
-        let mut fire = FireSimulation::new(&mut images);
-        let mut game = GameState {
-            coal: 25.0,
-            fire_heat: 0.9,
-            ..Default::default()
-        };
+    fn paused_control_consumes_no_time() {
+        let mut control = SimulationControl::default();
+        control.set_paused(true);
+        assert_eq!(control.take_steps(1.0), 0);
+        control.set_paused(false);
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 0);
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 1);
+    }
 
-        // Warm the fluid before recording so the baseline is a steady fire.
-        let input = fire_input(&game);
-        fire.step(1.0, &game, input, &mut images);
-        fire.set_recording(true, &game);
-        let baseline_fluid = fire.fluid.snapshot();
-        let baseline_game = game.clone();
-        fire.set_paused(true);
+    #[test]
+    fn fixed_steps_are_bounded_per_frame() {
+        let mut control = SimulationControl::default();
+        assert_eq!(control.take_steps(1.0), MAX_FRAME_TICKS);
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 2.0), 2);
+    }
 
-        // A paused real-time step does nothing.
-        fire.step(1.0, &game, input, &mut images);
-        assert_eq!(fire.fluid.snapshot(), baseline_fluid);
-        assert_eq!(game, baseline_game);
-
-        fire.step_forward(10, &mut game, &mut images);
-        assert_eq!(fire.history_len(), 11);
-        let after_ten_fluid = fire.fluid.snapshot();
-        let after_ten_game = game.clone();
-        assert_ne!(after_ten_game, baseline_game);
-
-        fire.step_back(4, &mut game, &mut images);
-        assert_eq!(fire.history_len(), 7);
-        assert_ne!(game, after_ten_game);
-        fire.step_forward(4, &mut game, &mut images);
-        assert_eq!(fire.fluid.snapshot(), after_ten_fluid);
-        assert_eq!(game, after_ten_game);
-
-        fire.reset_to_baseline(&mut game, &mut images);
-        assert_eq!(fire.fluid.snapshot(), baseline_fluid);
-        assert_eq!(game, baseline_game);
-        assert_eq!(fire.history_len(), 1);
-
-        fire.set_paused(false);
-        assert!(!fire.is_paused());
-        let input = fire_input(&game);
-        fire.step(FIXED_STEP_SECONDS, &game, input, &mut images);
-        assert_ne!(fire.fluid.snapshot(), baseline_fluid);
+    #[test]
+    fn reset_accumulator_discards_partial_time() {
+        let mut control = SimulationControl::default();
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 0);
+        control.reset_accumulator();
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 0);
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 1);
     }
 }

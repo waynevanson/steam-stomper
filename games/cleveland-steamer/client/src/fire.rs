@@ -652,6 +652,7 @@ impl FireFluid {
     }
 
     /// Copy the dynamic simulation state so it can be restored later.
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
     pub(crate) fn snapshot(&self) -> FireFluidSnapshot {
         FireFluidSnapshot {
             u: self.u.clone(),
@@ -664,6 +665,7 @@ impl FireFluid {
 
     /// Restore dynamic simulation state from a previous snapshot, keeping the
     /// current tuning values.
+    #[cfg_attr(not(debug_assertions), allow(dead_code))]
     pub(crate) fn restore(&mut self, snapshot: &FireFluidSnapshot) {
         debug_assert_eq!(snapshot.u.len(), self.u.len());
         self.u.copy_from_slice(&snapshot.u);
@@ -675,6 +677,7 @@ impl FireFluid {
 }
 
 /// A restorable point in the fire simulation's fixed-step timeline.
+#[cfg_attr(not(debug_assertions), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FireFluidSnapshot {
     u: Vec<f32>,

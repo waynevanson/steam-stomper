@@ -10,7 +10,7 @@ use crate::module_bindings::{
     MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
-use crate::ui::FireSimulation;
+use crate::ui::SimulationControl;
 
 use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};
@@ -53,7 +53,7 @@ pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
     conn: Option<Res<StdbConn>>,
-    paused: Res<FireSimulation>,
+    paused: Res<SimulationControl>,
     mut state: ResMut<NetState>,
     mut game: ResMut<GameState>,
     mut board: ResMut<LobbyBoard>,
@@ -110,7 +110,7 @@ pub(super) fn on_lobby_changes(
     mut changes: ReadTableChangeMessage<Lobby>,
     mut board: ResMut<LobbyBoard>,
     net: Res<NetState>,
-    paused: Res<FireSimulation>,
+    paused: Res<SimulationControl>,
     mut game: ResMut<GameState>,
 ) {
     for change in changes.read() {
@@ -134,7 +134,7 @@ pub(super) fn on_member_changes(
     mut changes: ReadTableChangeMessage<Member>,
     mut board: ResMut<LobbyBoard>,
     mut net: ResMut<NetState>,
-    paused: Res<FireSimulation>,
+    paused: Res<SimulationControl>,
     mut game: ResMut<GameState>,
 ) {
     let identity = net.identity;
@@ -238,7 +238,7 @@ fn is_auth_error_message(message: &str) -> bool {
 
 pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
-    paused: Res<FireSimulation>,
+    paused: Res<SimulationControl>,
     mut state: ResMut<NetState>,
     conn: Option<Res<StdbConn>>,
 ) {

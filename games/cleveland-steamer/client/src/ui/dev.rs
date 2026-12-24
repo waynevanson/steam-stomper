@@ -19,7 +19,8 @@ use bevy::window::{WindowCloseRequested, WindowRef, WindowResizeConstraints, Win
 use crate::fire::FireTuning;
 use crate::game::GameState;
 
-use super::resources::{DevUi, FireSimulation, Fonts};
+use super::playback::DevPlayback;
+use super::resources::{DevUi, FireSimulation, Fonts, SimulationControl};
 use super::style::*;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
@@ -658,6 +659,7 @@ fn on_slider_change(
     change: On<ValueChange<f32>>,
     sliders: Query<&DevSlider>,
     mut fire: ResMut<FireSimulation>,
+    mut playback: ResMut<DevPlayback>,
 ) {
     let Ok(slider) = sliders.get(change.source) else {
         return;
@@ -667,21 +669,26 @@ fn on_slider_change(
     let mut tuning = fire.fluid.tuning();
     slider.0.set(&mut tuning, value);
     fire.fluid.set_tuning(tuning);
+    playback.truncate_future();
 }
 
 fn on_reset_activate(
     activate: On<Activate>,
     reset_buttons: Query<(), With<DevResetButton>>,
     mut fire: ResMut<FireSimulation>,
+    mut playback: ResMut<DevPlayback>,
 ) {
     if reset_buttons.contains(activate.entity) {
         fire.fluid.set_tuning(FireTuning::default());
+        playback.truncate_future();
     }
 }
 
 fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
+    mut control: ResMut<SimulationControl>,
+    mut playback: ResMut<DevPlayback>,
     mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
@@ -690,30 +697,42 @@ fn on_transport_activate(
         return;
     };
     match *action {
-        TransportAction::Pause => fire.set_paused(true),
-        TransportAction::Continue => fire.set_paused(false),
-        TransportAction::Reverse(ticks) => fire.step_back(ticks as usize, &mut game, &mut images),
-        TransportAction::Forward(ticks) => {
-            fire.step_forward(ticks as usize, &mut game, &mut images);
+        TransportAction::Pause => control.set_paused(true),
+        TransportAction::Continue => control.set_paused(false),
+        TransportAction::Reverse(ticks) => {
+            control.set_paused(true);
+            playback.step_back(ticks as usize, &mut game, &mut fire, &mut images);
         }
-        TransportAction::Reset => fire.reset_to_baseline(&mut game, &mut images),
+        TransportAction::Forward(ticks) => {
+            control.set_paused(true);
+            playback.step_forward(ticks as usize, &mut game, &mut fire, &mut images);
+        }
+        TransportAction::Reset => {
+            control.reset_accumulator();
+            playback.reset_to_baseline(&mut game, &mut fire, &mut images);
+        }
     }
 }
 
 fn sync_transport_status(
     ui: Res<DevUi>,
-    fire: Res<FireSimulation>,
+    control: Res<SimulationControl>,
+    playback: Res<DevPlayback>,
     mut texts: Query<&mut Text, With<TransportStatus>>,
 ) {
     if !ui.open {
         return;
     }
-    let state = if fire.is_paused() {
+    let state = if control.is_paused() {
         "PAUSED"
     } else {
         "PLAYING"
     };
-    let label = format!("{state}  ·  {} TICKS IN HISTORY", fire.history_len());
+    let label = format!(
+        "{state}  ·  {}/{} TICKS",
+        playback.cursor(),
+        playback.recorded_ticks()
+    );
     for mut body in &mut texts {
         if body.0 != label {
             body.0 = label.clone();

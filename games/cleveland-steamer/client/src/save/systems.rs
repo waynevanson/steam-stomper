@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 
 use crate::game::GameState;
-use crate::ui::FireSimulation;
+use crate::ui::SimulationControl;
 
 use super::SaveState;
 
@@ -14,13 +14,13 @@ const AUTOSAVE_SECONDS: f32 = 1.0;
 pub fn autosave_system(
     time: Res<Time>,
     game: Res<GameState>,
-    fire: Res<FireSimulation>,
+    control: Res<SimulationControl>,
     mut save: ResMut<SaveState>,
 ) {
     if game.is_changed() {
         save.dirty = true;
     }
-    if fire.is_paused() || !save.dirty {
+    if control.is_paused() || !save.dirty {
         save.elapsed = 0.0;
         return;
     }

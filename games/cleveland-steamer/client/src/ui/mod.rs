@@ -15,6 +15,8 @@ mod components;
 #[cfg(debug_assertions)]
 mod dev;
 mod entities;
+#[cfg(debug_assertions)]
+mod playback;
 mod resources;
 mod style;
 mod systems;
@@ -23,8 +25,8 @@ use bevy::picking::cursor::CursorIconPlugin;
 use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
-pub(crate) use resources::FireSimulation;
 use resources::{DevUi, LobbyUi, OptionsUi, Toast};
+pub(crate) use resources::{FireSimulation, SimulationControl};
 
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
 
@@ -34,6 +36,7 @@ pub fn add_ui(app: &mut App) {
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()
         .init_resource::<OptionsUi>()
+        .init_resource::<SimulationControl>()
         .insert_resource(DevUi::from_env())
         .add_observer(systems::on_activate)
         .add_observer(systems::on_lobby_activate)
@@ -45,7 +48,6 @@ pub fn add_ui(app: &mut App) {
                 systems::lobby_keyboard,
                 systems::keyboard_input,
                 systems::simulate,
-                systems::simulate_fire,
                 systems::tick_toast,
                 systems::animate_furnace,
                 systems::update_furnace_button,
@@ -60,5 +62,8 @@ pub fn add_ui(app: &mut App) {
         );
 
     #[cfg(debug_assertions)]
-    dev::add_dev_ui(app);
+    {
+        app.init_resource::<playback::DevPlayback>();
+        dev::add_dev_ui(app);
+    }
 }
