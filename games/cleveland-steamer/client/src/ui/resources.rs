@@ -10,11 +10,13 @@ use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crate::fire::{
     FireFluid, FireFluidSnapshot, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_WIDTH,
 };
+use crate::game::{GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED};
 
 use super::components::LobbyField;
 
 const TOAST_SECONDS: f32 = 1.7;
 const FIXED_STEP_SECONDS: f32 = 1.0 / 60.0;
+const TRANSPORT_TICK_SECONDS: f64 = 1.0 / 60.0;
 const MAX_STEPS_PER_FRAME: usize = 4;
 const WARMUP_STEPS: usize = 60;
 const MAX_TRANSPORT_HISTORY: usize = 1024;
@@ -37,8 +39,20 @@ pub(crate) struct FireSimulation {
     warmed: bool,
     paused: bool,
     recording: bool,
-    history: VecDeque<FireFluidSnapshot>,
-    baseline: Option<(FireFluidSnapshot, bool)>,
+    history: VecDeque<TransportFrame>,
+    baseline: Option<TransportBaseline>,
+}
+
+#[derive(Clone)]
+struct TransportFrame {
+    game: GameState,
+    fluid: FireFluidSnapshot,
+}
+
+#[derive(Clone)]
+struct TransportBaseline {
+    frame: TransportFrame,
+    warmed: bool,
 }
 
 impl FireSimulation {
@@ -69,7 +83,13 @@ impl FireSimulation {
     }
 
     /// Advance the simulation in fixed substeps and upload the rendered field.
-    pub(crate) fn step(&mut self, dt: f32, input: FireInput, images: &mut Assets<Image>) {
+    pub(crate) fn step(
+        &mut self,
+        dt: f32,
+        game: &GameState,
+        input: FireInput,
+        images: &mut Assets<Image>,
+    ) {
         if self.paused {
             return;
         }
@@ -78,7 +98,7 @@ impl FireSimulation {
             self.warmed = true;
             if input.burning {
                 for _ in 0..WARMUP_STEPS {
-                    self.simulate_fixed(&input);
+                    self.simulate_fixed(&input, game);
                 }
                 stepped = true;
             }
@@ -87,7 +107,7 @@ impl FireSimulation {
             (self.accumulator + dt.max(0.0)).min(FIXED_STEP_SECONDS * MAX_STEPS_PER_FRAME as f32);
         let mut steps = 0;
         while self.accumulator >= FIXED_STEP_SECONDS && steps < MAX_STEPS_PER_FRAME {
-            self.simulate_fixed(&input);
+            self.simulate_fixed(&input, game);
             self.accumulator -= FIXED_STEP_SECONDS;
             steps += 1;
             stepped = true;
@@ -97,9 +117,9 @@ impl FireSimulation {
         }
     }
 
-    fn simulate_fixed(&mut self, input: &FireInput) {
+    fn simulate_fixed(&mut self, input: &FireInput, game: &GameState) {
         self.fluid.simulate(FIXED_STEP_SECONDS, input);
-        self.record_state();
+        self.record_state(game);
     }
 
     fn render(&mut self, images: &mut Assets<Image>) {
@@ -111,11 +131,14 @@ impl FireSimulation {
         }
     }
 
-    fn record_state(&mut self) {
+    fn record_state(&mut self, game: &GameState) {
         if !self.recording {
             return;
         }
-        self.history.push_back(self.fluid.snapshot());
+        self.history.push_back(TransportFrame {
+            game: game.clone(),
+            fluid: self.fluid.snapshot(),
+        });
         while self.history.len() > MAX_TRANSPORT_HISTORY {
             self.history.pop_front();
         }
@@ -137,8 +160,8 @@ impl FireSimulation {
     }
 
     /// Keep or drop fixed-step snapshots for the dev transport. Recording
-    /// starts from a fresh baseline at the current state.
-    pub(crate) fn set_recording(&mut self, enabled: bool) {
+    /// starts from a fresh baseline at the current game and fire state.
+    pub(crate) fn set_recording(&mut self, enabled: bool, game: &GameState) {
         if self.recording == enabled {
             return;
         }
@@ -146,16 +169,22 @@ impl FireSimulation {
         self.history.clear();
         self.baseline = None;
         if enabled {
-            let snapshot = self.fluid.snapshot();
-            self.baseline = Some((snapshot.clone(), self.warmed));
-            self.history.push_back(snapshot);
+            let frame = TransportFrame {
+                game: game.clone(),
+                fluid: self.fluid.snapshot(),
+            };
+            self.baseline = Some(TransportBaseline {
+                frame: frame.clone(),
+                warmed: self.warmed,
+            });
+            self.history.push_back(frame);
         }
     }
 
     pub(crate) fn step_forward(
         &mut self,
         ticks: usize,
-        input: FireInput,
+        game: &mut GameState,
         images: &mut Assets<Image>,
     ) {
         if ticks == 0 {
@@ -165,19 +194,27 @@ impl FireSimulation {
         self.accumulator = 0.0;
         if !self.warmed {
             self.warmed = true;
+            let input = fire_input(game);
             if input.burning {
                 for _ in 0..WARMUP_STEPS {
-                    self.simulate_fixed(&input);
+                    self.simulate_fixed(&input, game);
                 }
             }
         }
         for _ in 0..ticks {
-            self.simulate_fixed(&input);
+            game.tick(TRANSPORT_TICK_SECONDS);
+            let input = fire_input(game);
+            self.simulate_fixed(&input, game);
         }
         self.render(images);
     }
 
-    pub(crate) fn step_back(&mut self, ticks: usize, images: &mut Assets<Image>) {
+    pub(crate) fn step_back(
+        &mut self,
+        ticks: usize,
+        game: &mut GameState,
+        images: &mut Assets<Image>,
+    ) {
         if ticks == 0 {
             return;
         }
@@ -191,27 +228,44 @@ impl FireSimulation {
         if rewound == 0 {
             return;
         }
-        if let Some(snapshot) = self.history.back() {
-            self.fluid.restore(snapshot);
+        if let Some(frame) = self.history.back() {
+            *game = frame.game.clone();
+            self.fluid.restore(&frame.fluid);
         }
         self.render(images);
     }
 
-    pub(crate) fn reset_to_baseline(&mut self, images: &mut Assets<Image>) {
-        let Some((baseline, warmed)) = self.baseline.as_ref() else {
+    pub(crate) fn reset_to_baseline(&mut self, game: &mut GameState, images: &mut Assets<Image>) {
+        let Some(baseline) = self.baseline.clone() else {
             return;
         };
-        self.fluid.restore(baseline);
-        self.warmed = *warmed;
+        *game = baseline.frame.game.clone();
+        self.fluid.restore(&baseline.frame.fluid);
+        self.warmed = baseline.warmed;
         self.accumulator = 0.0;
         self.history.clear();
-        self.history.push_back(baseline.clone());
+        self.history.push_back(baseline.frame);
         self.render(images);
     }
 
     /// A raw copy of the last rendered temperature texture, for capture.
     pub(crate) fn snapshot(&self) -> Option<image::RgbaImage> {
         image::RgbaImage::from_raw(TEXTURE_WIDTH, TEXTURE_HEIGHT, self.pixels.clone())
+    }
+}
+
+/// Build the fluid input for the current game state.
+pub(crate) fn fire_input(game: &GameState) -> FireInput {
+    let choke = if game.coal > FIREBOX_OVERFEED {
+        ((game.coal - FIREBOX_OVERFEED) / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
+            .clamp(0.0, 1.0) as f32
+    } else {
+        0.0
+    };
+    FireInput {
+        burning: game.is_burning(),
+        heat: game.fire_heat.clamp(0.0, 1.0) as f32,
+        choke,
     }
 }
 
@@ -301,43 +355,51 @@ impl Toast {
 mod tests {
     use super::*;
 
-    const INPUT: FireInput = FireInput {
-        burning: true,
-        heat: 0.9,
-        choke: 0.0,
-    };
-
     #[test]
-    fn transport_pauses_steps_and_resets_the_fire_simulation() {
+    fn transport_pauses_steps_and_resets_the_whole_simulation() {
         let mut images = Assets::<Image>::default();
         let mut fire = FireSimulation::new(&mut images);
+        let mut game = GameState {
+            coal: 25.0,
+            fire_heat: 0.9,
+            ..Default::default()
+        };
 
         // Warm the fluid before recording so the baseline is a steady fire.
-        fire.step(1.0, INPUT, &mut images);
-        fire.set_recording(true);
-        let baseline = fire.fluid.snapshot();
+        let input = fire_input(&game);
+        fire.step(1.0, &game, input, &mut images);
+        fire.set_recording(true, &game);
+        let baseline_fluid = fire.fluid.snapshot();
+        let baseline_game = game.clone();
         fire.set_paused(true);
 
         // A paused real-time step does nothing.
-        fire.step(1.0, INPUT, &mut images);
-        assert_eq!(fire.fluid.snapshot(), baseline);
+        fire.step(1.0, &game, input, &mut images);
+        assert_eq!(fire.fluid.snapshot(), baseline_fluid);
+        assert_eq!(game, baseline_game);
 
-        fire.step_forward(10, INPUT, &mut images);
+        fire.step_forward(10, &mut game, &mut images);
         assert_eq!(fire.history_len(), 11);
-        let after_ten = fire.fluid.snapshot();
+        let after_ten_fluid = fire.fluid.snapshot();
+        let after_ten_game = game.clone();
+        assert_ne!(after_ten_game, baseline_game);
 
-        fire.step_back(4, &mut images);
+        fire.step_back(4, &mut game, &mut images);
         assert_eq!(fire.history_len(), 7);
-        fire.step_forward(4, INPUT, &mut images);
-        assert_eq!(fire.fluid.snapshot(), after_ten);
+        assert_ne!(game, after_ten_game);
+        fire.step_forward(4, &mut game, &mut images);
+        assert_eq!(fire.fluid.snapshot(), after_ten_fluid);
+        assert_eq!(game, after_ten_game);
 
-        fire.reset_to_baseline(&mut images);
-        assert_eq!(fire.fluid.snapshot(), baseline);
+        fire.reset_to_baseline(&mut game, &mut images);
+        assert_eq!(fire.fluid.snapshot(), baseline_fluid);
+        assert_eq!(game, baseline_game);
         assert_eq!(fire.history_len(), 1);
 
         fire.set_paused(false);
         assert!(!fire.is_paused());
-        fire.step(FIXED_STEP_SECONDS, INPUT, &mut images);
-        assert_ne!(fire.fluid.snapshot(), baseline);
+        let input = fire_input(&game);
+        fire.step(FIXED_STEP_SECONDS, &game, input, &mut images);
+        assert_ne!(fire.fluid.snapshot(), baseline_fluid);
     }
 }

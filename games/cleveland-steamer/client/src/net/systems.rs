@@ -10,6 +10,7 @@ use crate::module_bindings::{
     MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
+use crate::ui::FireSimulation;
 
 use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};
@@ -52,6 +53,7 @@ pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
     conn: Option<Res<StdbConn>>,
+    paused: Res<FireSimulation>,
     mut state: ResMut<NetState>,
     mut game: ResMut<GameState>,
     mut board: ResMut<LobbyBoard>,
@@ -67,7 +69,7 @@ pub(super) fn on_subscription_events(
         }
         state.status = NetStatus::Online;
         if let Some(conn) = conn.as_deref() {
-            seed_from_cache(conn, &mut state, &mut board, &mut game);
+            seed_from_cache(conn, &mut state, &mut board, &mut game, !paused.is_paused());
         }
     }
 }
@@ -77,6 +79,7 @@ fn seed_from_cache(
     state: &mut NetState,
     board: &mut LobbyBoard,
     game: &mut GameState,
+    apply_game: bool,
 ) {
     board.lobbies.clear();
     for row in conn.db().lobby_view().iter() {
@@ -95,8 +98,10 @@ fn seed_from_cache(
         .get(&identity)
         .map(|member| member.lobby_code.clone());
     if let Some(code) = state.current_lobby.clone() {
-        if let Some(lobby) = board.lobbies.get(&code) {
-            *game = game_from_lobby(lobby);
+        if apply_game {
+            if let Some(lobby) = board.lobbies.get(&code) {
+                *game = game_from_lobby(lobby);
+            }
         }
     }
 }
@@ -105,6 +110,7 @@ pub(super) fn on_lobby_changes(
     mut changes: ReadTableChangeMessage<Lobby>,
     mut board: ResMut<LobbyBoard>,
     net: Res<NetState>,
+    paused: Res<FireSimulation>,
     mut game: ResMut<GameState>,
 ) {
     for change in changes.read() {
@@ -113,7 +119,7 @@ pub(super) fn on_lobby_changes(
                 let is_current = net.current_lobby.as_deref() == Some(row.code.as_str());
                 let code = row.code.clone();
                 board.lobbies.insert(code, row.clone());
-                if is_current {
+                if is_current && !paused.is_paused() {
                     *game = game_from_lobby(row);
                 }
             }
@@ -128,6 +134,7 @@ pub(super) fn on_member_changes(
     mut changes: ReadTableChangeMessage<Member>,
     mut board: ResMut<LobbyBoard>,
     mut net: ResMut<NetState>,
+    paused: Res<FireSimulation>,
     mut game: ResMut<GameState>,
 ) {
     let identity = net.identity;
@@ -140,8 +147,10 @@ pub(super) fn on_member_changes(
                 if own && net.current_lobby.as_deref() != Some(code.as_str()) {
                     info!("entered lobby {code}");
                     net.current_lobby = Some(code.clone());
-                    if let Some(lobby) = board.lobbies.get(&code) {
-                        *game = game_from_lobby(lobby);
+                    if !paused.is_paused() {
+                        if let Some(lobby) = board.lobbies.get(&code) {
+                            *game = game_from_lobby(lobby);
+                        }
                     }
                 }
             }
@@ -229,9 +238,13 @@ fn is_auth_error_message(message: &str) -> bool {
 
 pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
+    paused: Res<FireSimulation>,
     mut state: ResMut<NetState>,
     conn: Option<Res<StdbConn>>,
 ) {
+    if paused.is_paused() {
+        return;
+    }
     state.tick_timer.tick(time.delta());
     if state.status != NetStatus::Online || state.current_lobby.is_none() {
         return;

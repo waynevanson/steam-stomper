@@ -6,10 +6,9 @@ use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
 use bevy::window::{PrimaryWindow, WindowCloseRequested};
 
-use crate::fire::FireInput;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, GameState,
-    FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
+    MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
@@ -19,7 +18,7 @@ use super::components::{
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-use super::resources::{DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
+use super::resources::{fire_input, DevUi, FireSimulation, LobbyUi, OptionsUi, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -34,12 +33,13 @@ pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
     state: Res<NetState>,
+    fire: Res<FireSimulation>,
     mut game: ResMut<GameState>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
-    if !state.can_play() {
+    if !state.can_play() || fire.is_paused() {
         return;
     }
     if furnace_buttons.contains(activate.entity) {
@@ -74,13 +74,14 @@ pub(super) fn keyboard_input(
     state: Res<NetState>,
     options: Res<OptionsUi>,
     primary: Query<&Window, With<PrimaryWindow>>,
+    fire: Res<FireSimulation>,
     mut game: ResMut<GameState>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
     feedback: Res<ReducerFeedback>,
 ) {
     let primary_focused = primary.iter().next().is_some_and(|window| window.focused);
-    if !state.can_play() || !primary_focused || options.open {
+    if !state.can_play() || fire.is_paused() || !primary_focused || options.open {
         *hold = 0.0;
         return;
     }
@@ -352,7 +353,14 @@ pub(super) fn lobby_keyboard(
     }
 }
 
-pub(super) fn show_feedback(feedback: Res<ReducerFeedback>, mut toast: ResMut<Toast>) {
+pub(super) fn show_feedback(
+    feedback: Res<ReducerFeedback>,
+    fire: Res<FireSimulation>,
+    mut toast: ResMut<Toast>,
+) {
+    if fire.is_paused() {
+        return;
+    }
     for message in feedback.drain_errors() {
         toast.show(message, false);
     }
@@ -579,8 +587,13 @@ pub(super) fn update_lobby_ui(
 // Simulation and animation systems
 // ---------------------------------------------------------------------------
 
-pub(super) fn simulate(time: Res<Time>, state: Res<NetState>, mut game: ResMut<GameState>) {
-    if !state.can_play() {
+pub(super) fn simulate(
+    time: Res<Time>,
+    state: Res<NetState>,
+    fire: Res<FireSimulation>,
+    mut game: ResMut<GameState>,
+) {
+    if !state.can_play() || fire.is_paused() {
         return;
     }
     if game.is_burning() || game.steam_pressure > 0.0 {
@@ -596,26 +609,15 @@ pub(super) fn simulate_fire(
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    fire.set_recording(dev.open);
+    fire.set_recording(dev.open, &game);
     let input = fire_input(&game);
-    fire.step(time.delta_secs(), input, &mut images);
+    fire.step(time.delta_secs(), &game, input, &mut images);
 }
 
-pub(super) fn fire_input(game: &GameState) -> FireInput {
-    let choke = if game.coal > FIREBOX_OVERFEED {
-        ((game.coal - FIREBOX_OVERFEED) / (FIREBOX_COAL_CAPACITY - FIREBOX_OVERFEED))
-            .clamp(0.0, 1.0) as f32
-    } else {
-        0.0
-    };
-    FireInput {
-        burning: game.is_burning(),
-        heat: game.fire_heat.clamp(0.0, 1.0) as f32,
-        choke,
+pub(super) fn tick_toast(time: Res<Time>, fire: Res<FireSimulation>, mut toast: ResMut<Toast>) {
+    if fire.is_paused() {
+        return;
     }
-}
-
-pub(super) fn tick_toast(time: Res<Time>, mut toast: ResMut<Toast>) {
     toast.tick(time.delta_secs());
 }
 
@@ -665,8 +667,17 @@ pub(super) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
 
 type FurnaceGlowQuery<'w, 's> = Query<'w, 's, &'static mut BackgroundColor, With<FurnaceGlow>>;
 
-pub(super) fn animate_furnace(time: Res<Time>, game: Res<GameState>, mut glows: FurnaceGlowQuery) {
-    let elapsed = time.elapsed_secs();
+pub(super) fn animate_furnace(
+    time: Res<Time>,
+    game: Res<GameState>,
+    fire: Res<FireSimulation>,
+    mut glows: FurnaceGlowQuery,
+) {
+    let elapsed = if fire.is_paused() {
+        0.0
+    } else {
+        time.elapsed_secs()
+    };
     let burning = game.is_burning();
     let heat = game.fire_heat.clamp(0.0, 1.0) as f32;
 

@@ -21,7 +21,6 @@ use crate::game::GameState;
 
 use super::resources::{DevUi, FireSimulation, Fonts};
 use super::style::*;
-use super::systems::fire_input;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
 const DEV_HINT: Color = Color::srgb(0.792, 0.741, 0.620);
@@ -683,7 +682,7 @@ fn on_reset_activate(
 fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
-    game: Res<GameState>,
+    mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
 ) {
@@ -693,11 +692,11 @@ fn on_transport_activate(
     match *action {
         TransportAction::Pause => fire.set_paused(true),
         TransportAction::Continue => fire.set_paused(false),
-        TransportAction::Reverse(ticks) => fire.step_back(ticks as usize, &mut images),
+        TransportAction::Reverse(ticks) => fire.step_back(ticks as usize, &mut game, &mut images),
         TransportAction::Forward(ticks) => {
-            fire.step_forward(ticks as usize, fire_input(&game), &mut images);
+            fire.step_forward(ticks as usize, &mut game, &mut images);
         }
-        TransportAction::Reset => fire.reset_to_baseline(&mut images),
+        TransportAction::Reset => fire.reset_to_baseline(&mut game, &mut images),
     }
 }
 
