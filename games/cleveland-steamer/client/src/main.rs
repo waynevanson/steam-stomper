@@ -14,10 +14,13 @@ mod save;
 mod ui;
 
 use bevy::prelude::*;
-use bevy::window::{WindowResizeConstraints, WindowResolution};
+use bevy::window::{WindowPosition, WindowResizeConstraints, WindowResolution};
 use bevy::winit::WinitSettings;
 
 fn main() {
+    #[cfg(debug_assertions)]
+    prefer_x11_for_devtools();
+
     let capture = capture::CaptureConfig::from_env();
     let (save_state, initial_game) = match &capture {
         Some(config) => (save::SaveState::capture(), config.scenario_state()),
@@ -35,6 +38,7 @@ fn main() {
             // Mobile portrait first: the layout is designed for a phone-sized
             // viewport, though it remains fluid if the window is resized.
             resolution: WindowResolution::new(390, 844),
+            position: primary_window_position(),
             resize_constraints: WindowResizeConstraints {
                 min_width: 360.0,
                 min_height: 640.0,
@@ -67,4 +71,30 @@ fn main() {
     }
 
     app.run();
+}
+
+fn primary_window_position() -> WindowPosition {
+    #[cfg(debug_assertions)]
+    {
+        // Predictable placement in debug builds so the dev window can sit beside it.
+        WindowPosition::Centered(bevy::window::MonitorSelection::Primary)
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        WindowPosition::Automatic
+    }
+}
+
+/// Wayland compositors do not let clients position top-level windows, so the
+/// devtools window would always land on top of the game window. Debug builds
+/// include the devtools, so prefer X11 (through XWayland when available) where
+/// explicit window placement works; fall back to Wayland when only it exists.
+#[cfg(debug_assertions)]
+fn prefer_x11_for_devtools() {
+    let has_display = std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty());
+    let has_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
+    if has_display && has_wayland {
+        std::env::remove_var("WAYLAND_DISPLAY");
+        std::env::remove_var("WAYLAND_SOCKET");
+    }
 }

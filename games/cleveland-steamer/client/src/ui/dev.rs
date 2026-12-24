@@ -14,7 +14,10 @@ use bevy::ui_widgets::{
     Activate, ActivateOnPress, Button, Slider, SliderPrecision, SliderRange, SliderStep,
     SliderThumb, SliderValue, TrackClick, ValueChange,
 };
-use bevy::window::{WindowCloseRequested, WindowRef, WindowResizeConstraints, WindowResolution};
+use bevy::window::{
+    Monitor, MonitorSelection, PrimaryMonitor, PrimaryWindow, WindowCloseRequested, WindowPosition,
+    WindowRef, WindowResizeConstraints, WindowResolution,
+};
 
 use crate::fire::FireTuning;
 use crate::game::GameState;
@@ -238,6 +241,7 @@ pub(super) fn add_dev_ui(app: &mut App) {
     app.add_systems(
         Update,
         (
+            place_dev_window,
             close_window_request,
             toggle_window,
             sync_window_visibility,
@@ -259,6 +263,7 @@ pub(super) fn spawn_window(commands: &mut Commands, fonts: &Fonts) {
             Window {
                 title: "Cleveland Steamer - Fire Tuning".to_string(),
                 resolution: WindowResolution::new(390, 480),
+                position: WindowPosition::Centered(MonitorSelection::Primary),
                 visible: DevUi::from_env().open,
                 resize_constraints: WindowResizeConstraints {
                     min_width: 360.0,
@@ -655,6 +660,83 @@ fn sync_window_visibility(ui: Res<DevUi>, mut windows: Query<&mut Window, With<D
     }
 }
 
+/// Place the dev window next to the game window once both exist so they do
+/// not launch on top of each other.
+fn place_dev_window(
+    mut placed: Local<bool>,
+    primary: Query<&Window, (With<PrimaryWindow>, Without<DevWindow>)>,
+    mut dev_windows: Query<&mut Window, (With<DevWindow>, Without<PrimaryWindow>)>,
+    monitors: Query<(&Monitor, Has<PrimaryMonitor>)>,
+) {
+    if *placed {
+        return;
+    }
+    let Ok(primary) = primary.single() else {
+        return;
+    };
+    let Ok(mut dev) = dev_windows.single_mut() else {
+        return;
+    };
+    let Some((monitor, _)) = monitors
+        .iter()
+        .find(|(_, is_primary)| *is_primary)
+        .or_else(|| monitors.iter().next())
+    else {
+        return;
+    };
+    let monitor_pos = monitor.physical_position;
+    let monitor_size = IVec2::new(
+        monitor.physical_width as i32,
+        monitor.physical_height as i32,
+    );
+    let scale = monitor.scale_factor as f32;
+    let primary_size = physical_size_for(&primary.resolution, scale);
+    let dev_size = physical_size_for(&dev.resolution, scale);
+    let primary_pos = match primary.position {
+        WindowPosition::At(position) => position,
+        WindowPosition::Centered(_) => monitor_pos + (monitor_size - primary_size) / 2,
+        WindowPosition::Automatic => return,
+    };
+    let Some(position) = adjacent_window_position(
+        primary_pos,
+        primary_size,
+        dev_size,
+        monitor_pos,
+        monitor_size,
+    ) else {
+        return;
+    };
+    dev.position = WindowPosition::At(position);
+    *placed = true;
+}
+
+const DEV_WINDOW_GAP: i32 = 12;
+
+fn physical_size_for(resolution: &WindowResolution, scale_factor: f32) -> IVec2 {
+    let size = resolution.size() * scale_factor;
+    IVec2::new(size.x.round() as i32, size.y.round() as i32)
+}
+
+fn adjacent_window_position(
+    primary_pos: IVec2,
+    primary_size: IVec2,
+    dev_size: IVec2,
+    monitor_pos: IVec2,
+    monitor_size: IVec2,
+) -> Option<IVec2> {
+    let right = primary_pos + IVec2::new(primary_size.x + DEV_WINDOW_GAP, 0);
+    let left = primary_pos - IVec2::new(dev_size.x + DEV_WINDOW_GAP, 0);
+    let below = primary_pos + IVec2::new(0, primary_size.y + DEV_WINDOW_GAP);
+    let above = primary_pos - IVec2::new(0, dev_size.y + DEV_WINDOW_GAP);
+    let monitor_max = monitor_pos + monitor_size;
+    [right, left, below, above].into_iter().find(|position| {
+        position.x >= monitor_pos.x
+            && position.y >= monitor_pos.y
+            && position.x + dev_size.x <= monitor_max.x
+            && position.y + dev_size.y <= monitor_max.y
+    })
+}
+
 fn on_slider_change(
     change: On<ValueChange<f32>>,
     sliders: Query<&DevSlider>,
@@ -791,4 +873,66 @@ fn sync_panel(
 
 fn format_value(value: f32, decimals: usize) -> String {
     format!("{value:.decimals$}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dev_window_opens_to_the_right_when_it_fits() {
+        let monitor_size = IVec2::new(1920, 1080);
+        let primary_size = IVec2::new(390, 844);
+        let dev_size = IVec2::new(390, 480);
+        let primary_pos = (monitor_size - primary_size) / 2;
+        let position = adjacent_window_position(
+            primary_pos,
+            primary_size,
+            dev_size,
+            IVec2::ZERO,
+            monitor_size,
+        );
+        assert_eq!(
+            position,
+            Some(primary_pos + IVec2::new(primary_size.x + DEV_WINDOW_GAP, 0))
+        );
+    }
+
+    #[test]
+    fn dev_window_falls_back_to_the_left() {
+        let monitor_size = IVec2::new(1920, 1080);
+        let primary_pos = IVec2::new(1400, 118);
+        let primary_size = IVec2::new(390, 844);
+        let dev_size = IVec2::new(390, 480);
+        let position = adjacent_window_position(
+            primary_pos,
+            primary_size,
+            dev_size,
+            IVec2::ZERO,
+            monitor_size,
+        );
+        assert_eq!(
+            position,
+            Some(primary_pos - IVec2::new(dev_size.x + DEV_WINDOW_GAP, 0))
+        );
+    }
+
+    #[test]
+    fn dev_window_falls_back_below_when_side_by_side_does_not_fit() {
+        let monitor_size = IVec2::new(800, 1500);
+        let primary_pos = IVec2::new(0, 100);
+        let primary_size = IVec2::new(800, 844);
+        let dev_size = IVec2::new(390, 480);
+        let position = adjacent_window_position(
+            primary_pos,
+            primary_size,
+            dev_size,
+            IVec2::ZERO,
+            monitor_size,
+        );
+        assert_eq!(
+            position,
+            Some(primary_pos + IVec2::new(0, primary_size.y + DEV_WINDOW_GAP))
+        );
+    }
 }
