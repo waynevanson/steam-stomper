@@ -244,6 +244,9 @@ cargo check --workspace
 cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown
 ```
 
+See [`docs/rust-style-guide.md`](docs/rust-style-guide.md) for the Rust
+practices the codebase has not adopted yet.
+
 The client's `src/module_bindings/` is generated SpacetimeDB output and is
 committed so the game builds without the CLI present. To regenerate it after
 changing the server module:
