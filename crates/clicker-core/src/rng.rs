@@ -15,10 +15,20 @@ impl Default for Rng {
 }
 
 impl Rng {
+    /// Create a deterministic generator from `seed`.
+    ///
+    /// ```
+    /// use clicker_core::Rng;
+    ///
+    /// let mut first = Rng::new(42);
+    /// let mut second = Rng::new(42);
+    /// assert_eq!(first.next_u64(), second.next_u64());
+    /// ```
     pub const fn new(seed: u64) -> Self {
         Self { state: seed }
     }
 
+    /// Return the next raw 64-bit output.
     pub fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.state;

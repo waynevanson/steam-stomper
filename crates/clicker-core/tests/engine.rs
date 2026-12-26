@@ -1,3 +1,5 @@
+//! Integration tests for the `clicker-core` evaluation engine.
+
 use std::collections::BTreeSet;
 
 use clicker_core::{

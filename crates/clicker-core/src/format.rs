@@ -7,6 +7,12 @@ const SUFFIXES: [&str; 21] = [
 
 /// Compact number with K/M/B/... suffixes, used for costs and large scores.
 /// Falls back to scientific notation past the suffix table.
+///
+/// ```
+/// use clicker_core::format_count;
+///
+/// assert_eq!(format_count(2_500_000.0), "2.5M");
+/// ```
 pub fn format_count(value: f64) -> String {
     if !value.is_finite() {
         return "MAX".to_string();

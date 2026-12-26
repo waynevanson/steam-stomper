@@ -31,6 +31,10 @@ use super::MAX_LOBBY_ROWS;
 // ---------------------------------------------------------------------------
 
 const HOLD_SHOVEL_INTERVAL: f32 = 0.12;
+/// Smallest gauge maximum used to avoid dividing by zero when scaling a gauge.
+const MIN_GAUGE_SCALE: f64 = 1e-9;
+/// Tolerance applied when checking a gauge value against its recommended range.
+const RECOMMENDED_RANGE_EPSILON: f64 = 1e-6;
 
 #[allow(clippy::too_many_arguments)]
 pub(super) fn on_activate(
@@ -894,7 +898,7 @@ pub(super) fn update_hud(
 
     for (part, mut node, mut bg, mut transform) in &mut gauge_parts {
         let info = gauge_info(&game, part.kind);
-        let denom = info.max.max(1e-9);
+        let denom = info.max.max(MIN_GAUGE_SCALE);
         let fraction = (info.current / denom).clamp(0.0, 1.0) as f32;
         let in_range = in_recommended(info.current, info.recommended);
         let warning_tone = if in_range { info.accent } else { GAUGE_WARNING };
@@ -957,7 +961,7 @@ fn gauge_info(game: &GameState, kind: GaugeKind) -> GaugeInfo {
 }
 
 fn in_recommended(value: f64, range: (f64, f64)) -> bool {
-    value >= range.0 - 1e-6 && value <= range.1 + 1e-6
+    value >= range.0 - RECOMMENDED_RANGE_EPSILON && value <= range.1 + RECOMMENDED_RANGE_EPSILON
 }
 
 fn net_color(net: &NetState) -> Color {

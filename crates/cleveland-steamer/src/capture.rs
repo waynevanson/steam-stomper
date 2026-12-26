@@ -34,10 +34,15 @@ const FIREBOX_BG: Rgba<u8> = Rgba([16, 11, 9, 255]);
 /// A scripted starting state used to make different firebox looks reproducible.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CaptureScenario {
+    /// A cold, unlit firebox.
     Cold,
+    /// A newly lit, kindling fire.
     Kindling,
+    /// A fire building toward an even burn.
     Building,
+    /// An even, healthy burn.
     Even,
+    /// An overfed, choked firebox.
     Choked,
 }
 
@@ -53,6 +58,7 @@ impl CaptureScenario {
         }
     }
 
+    /// Lower-case scenario name used in output paths and environment values.
     pub fn name(self) -> &'static str {
         match self {
             Self::Cold => "cold",
@@ -63,6 +69,7 @@ impl CaptureScenario {
         }
     }
 
+    /// The scripted starting game state for this scenario.
     pub fn state(self) -> GameState {
         match self {
             Self::Cold => GameState::default(),
@@ -105,15 +112,23 @@ impl CaptureScenario {
 /// Settings for an automated capture run, read from `CLEVELAND_STEAMER_CAPTURE*`.
 #[derive(Resource, Clone, Debug)]
 pub struct CaptureConfig {
+    /// Directory to write capture outputs into.
     pub dir: PathBuf,
+    /// Scripted scene to render.
     pub scenario: CaptureScenario,
+    /// Number of screenshots to capture.
     pub frames: usize,
+    /// Animation frame rate.
     pub fps: u32,
+    /// Seconds to warm up before the first frame.
     pub settle_seconds: f32,
+    /// Whether to apply the scripted shovel pulse.
     pub shovel: bool,
 }
 
 impl CaptureConfig {
+    /// Read capture settings from `CLEVELAND_STEAMER_CAPTURE*` variables,
+    /// returning `None` when capture mode is disabled.
     pub fn from_env() -> Option<Self> {
         let dir = std::env::var("CLEVELAND_STEAMER_CAPTURE").ok()?;
         let dir = dir.trim();
@@ -151,6 +166,7 @@ impl CaptureConfig {
         })
     }
 
+    /// The scenario's initial game state.
     pub fn scenario_state(&self) -> GameState {
         self.scenario.state()
     }

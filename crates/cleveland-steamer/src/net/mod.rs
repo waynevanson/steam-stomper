@@ -22,28 +22,41 @@ pub use actions::{create_lobby, join_lobby, leave_lobby, shovel};
 pub use resources::{LobbyBoard, NetState, NetStatus, ReducerFeedback};
 
 const TICK_INTERVAL_SECONDS: f32 = 1.0;
+/// Number of crew rows shown on the lobby leaderboard.
 pub const LEADERBOARD_ROWS: usize = 8;
 
+/// Subscription identifiers for the lobby tables.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum SubKey {
+    /// Subscription key for `lobby_view`.
     Lobbies,
+    /// Subscription key for `member_view`.
     Members,
 }
 
+/// SpacetimeDB connection resource for the generated remote module.
 pub type StdbConn = StdbConnection<DbConnection>;
+/// Subscription tracker keyed by [`SubKey`].
 pub type StdbSubs = StdbSubscriptions<SubKey, RemoteModule>;
+/// System commands for managing SpacetimeDB subscriptions.
 pub type StdbCmds<'w, 's> = StdbCommands<'w, 's, DbConnection, RemoteModule>;
 
 /// Settings taken from the environment and the local save.
 #[derive(Clone, Debug)]
 pub struct NetConfig {
+    /// Whether networking is enabled; offline mode sets this to false.
     pub enabled: bool,
+    /// SpacetimeDB server URI.
     pub uri: String,
+    /// Database name to connect to.
     pub database: String,
+    /// Saved SpacetimeDB access token, if any.
     pub token: Option<String>,
 }
 
 impl NetConfig {
+    /// Read networking settings from the environment, using `token` as the
+    /// saved access token.
     pub fn from_env(token: Option<String>) -> Self {
         let enabled = std::env::var("CLEVELAND_STEAMER_OFFLINE")
             .map(|value| value != "1")

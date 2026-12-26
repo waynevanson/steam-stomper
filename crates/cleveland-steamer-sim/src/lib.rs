@@ -2,6 +2,20 @@
 //!
 //! Everything here is pure game logic so it can be unit-tested without a
 //! window, a renderer, or a SpacetimeDB connection.
+//!
+//! # Example
+//!
+//! ```
+//! use cleveland_steamer_sim::GameState;
+//!
+//! let mut game = GameState::default();
+//! game.shovel().expect("firebox has room");
+//! assert!(game.is_lit());
+//! let outcome = game.tick(1.0);
+//! assert!(outcome.coal_burned > 0.0);
+//! ```
+
+#![warn(missing_docs)]
 
 use clicker_core::StepConfig;
 use serde::{Deserialize, Serialize};
@@ -86,6 +100,11 @@ const HEAT_DEPLETION_RATE: f64 = 0.25;
 /// temperature so a freshly lit fire does not immediately snuff out.
 const EXTINGUISH_HEAT: f64 = 0.005;
 
+/// Coal amounts within this tolerance are treated as empty or full.
+const COAL_EPSILON: f64 = 1e-9;
+/// Small nudge that keeps the inverted burn curve below its peak temperature.
+const BURN_CURVE_EPSILON: f64 = 1e-9;
+
 /// Duration of one coal combustion cycle in the game, in seconds.
 pub const COAL_BURN_CYCLE_SECONDS: f64 = 30.0;
 
@@ -112,10 +131,15 @@ const COOLING_TEMP_C: f64 = 0.0;
 /// The combustion stage of coal in the furnace during one burn cycle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CoalStage {
+    /// Coal is heating and drying.
     HeatingAndDrying,
+    /// Volatile gases are burning.
     VolatilesBurning,
+    /// Solid char is burning at peak heat.
     CharBurning,
+    /// Char is burning down as the heat drops.
     BurningDown,
+    /// Ash is cooling to ambient temperature.
     CoolingDown,
 }
 
@@ -135,6 +159,7 @@ impl CoalStage {
         }
     }
 
+    /// Start of this stage in seconds within the compressed burn cycle.
     pub fn start_seconds(self) -> f64 {
         match self {
             Self::HeatingAndDrying => 0.0,
@@ -145,6 +170,7 @@ impl CoalStage {
         }
     }
 
+    /// End of this stage in seconds within the compressed burn cycle.
     pub fn end_seconds(self) -> f64 {
         match self {
             Self::HeatingAndDrying => HEATING_DRYING_END,
@@ -155,6 +181,7 @@ impl CoalStage {
         }
     }
 
+    /// Coal temperature at the start of this stage, in degrees Celsius.
     pub fn start_temperature_c(self) -> f64 {
         match self {
             Self::HeatingAndDrying => COAL_START_TEMP_C,
@@ -165,6 +192,7 @@ impl CoalStage {
         }
     }
 
+    /// Coal temperature at the end of this stage, in degrees Celsius.
     pub fn end_temperature_c(self) -> f64 {
         match self {
             Self::HeatingAndDrying => HEATING_DRYING_TEMP_C,
@@ -175,6 +203,7 @@ impl CoalStage {
         }
     }
 
+    /// Human-readable stage name.
     pub fn label(self) -> &'static str {
         match self {
             Self::HeatingAndDrying => "Heating and drying",
@@ -205,11 +234,17 @@ pub fn coal_temperature_c(elapsed_seconds: f64) -> f64 {
 /// The state of the firebox, derived from its coal and heat.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FireStatus {
+    /// The firebox is cold and unlit.
     Out,
+    /// The firebox is lit but has no coal left.
     Dying,
+    /// The firebox is overfed and burning inefficiently.
     Choked,
+    /// The fire is lit but below [`KINDLING_HEAT`].
     Kindling,
+    /// The fire is between [`KINDLING_HEAT`] and [`EVEN_FIRE_HEAT`].
     Building,
+    /// The fire is at or above [`EVEN_FIRE_HEAT`].
     Even,
 }
 
@@ -253,10 +288,15 @@ impl Default for GameState {
 #[derive(Clone, Copy, Debug, Default)]
 #[cfg_attr(not(test), allow(dead_code))]
 pub struct TickOutcome {
+    /// Coal consumed during the step.
     pub coal_burned: f64,
+    /// Coal converted into steam during the step, after combustion efficiency.
     pub steam_generated: f64,
+    /// Metres travelled during the step.
     pub distance_gained: f64,
+    /// Fare earned during the step.
     pub fare_gained: f64,
+    /// Whether the safety valve lifted during the step.
     pub safety_valve_opened: bool,
 }
 
@@ -326,6 +366,7 @@ impl GameState {
         burn_time_for_heat(self.fire_heat)
     }
 
+    /// The firebox status derived from its heat and coal.
     pub fn fire_status(&self) -> FireStatus {
         if !self.is_lit() {
             FireStatus::Out
@@ -432,7 +473,7 @@ impl GameState {
     /// returns, while a lit firebox takes coal up to full.
     pub fn shovel(&mut self) -> Result<f64, &'static str> {
         let room = (FIREBOX_COAL_CAPACITY - self.coal).max(0.0);
-        if room <= 1e-9 {
+        if room <= COAL_EPSILON {
             return Err("The firebox is full - let it burn down");
         }
         let added = self.shovel_amount().min(room);
@@ -474,7 +515,7 @@ impl GameState {
                 let wanted = self.burn_rate() * self.fire_heat * dt;
                 let coal_burned = self.coal.min(wanted);
                 self.coal -= coal_burned;
-                if self.coal < 1e-9 {
+                if self.coal < COAL_EPSILON {
                     self.coal = 0.0;
                 }
 
@@ -554,7 +595,8 @@ fn deplete_heat(heat: f64, dt: f64) -> f64 {
 /// The stage temperature curve is inverted on its rising branch, so burn time
 /// is derived from the firebox heat rather than stored.
 fn burn_time_for_heat(heat: f64) -> f64 {
-    let temp = (heat.clamp(0.0, 1.0) * MAX_FIRE_TEMP_C).min(CHAR_BURNING_TEMP_C - 1e-9);
+    let temp =
+        (heat.clamp(0.0, 1.0) * MAX_FIRE_TEMP_C).min(CHAR_BURNING_TEMP_C - BURN_CURVE_EPSILON);
     let stage = if temp < HEATING_DRYING_TEMP_C {
         CoalStage::HeatingAndDrying
     } else if temp < VOLATILES_TEMP_C {

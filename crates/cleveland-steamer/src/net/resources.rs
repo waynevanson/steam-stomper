@@ -8,6 +8,7 @@ use spacetimedb_sdk::Identity;
 
 use crate::module_bindings::{Lobby, Member};
 
+/// Connection state of the SpacetimeDB client.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NetStatus {
     /// SpacetimeDB was disabled with `CLEVELAND_STEAMER_OFFLINE=1`.
@@ -20,15 +21,21 @@ pub enum NetStatus {
     Online,
 }
 
+/// Connection state and lobby membership for the current client.
 #[derive(Resource, Debug)]
 pub struct NetState {
+    /// Current connection state.
     pub status: NetStatus,
+    /// SpacetimeDB identity assigned to this client, once known.
     pub identity: Option<Identity>,
+    /// Join code of the lobby the player is in, if any.
     pub current_lobby: Option<String>,
+    /// Timer that paces the server lobby tick while in a lobby.
     pub(super) tick_timer: Timer,
 }
 
 impl NetState {
+    /// Create a connection state in `status` with no identity or lobby.
     pub(super) fn new(status: NetStatus) -> Self {
         Self {
             status,
@@ -38,22 +45,27 @@ impl NetState {
         }
     }
 
+    /// Whether the game is running in local offline mode.
     pub fn is_offline(&self) -> bool {
         self.status == NetStatus::Offline
     }
 
+    /// Whether the player is connected and in a lobby.
     pub fn in_lobby(&self) -> bool {
         self.status == NetStatus::Online && self.current_lobby.is_some()
     }
 
+    /// Whether the simulation should run for the current state.
     pub fn can_play(&self) -> bool {
         self.is_offline() || self.in_lobby()
     }
 
+    /// Whether the depot lobby browser should be shown.
     pub fn show_lobby_browser(&self) -> bool {
         !self.is_offline() && !self.in_lobby()
     }
 
+    /// Display label for the current connection state.
     pub fn status_label(&self) -> &'static str {
         match self.status {
             NetStatus::Offline => "OFFLINE SOLO",
@@ -72,12 +84,14 @@ pub struct ReducerFeedback {
 }
 
 impl ReducerFeedback {
+    /// Record a reducer or connection error for the main thread.
     pub(super) fn push_error(&self, message: String) {
         if let Ok(mut errors) = self.errors.lock() {
             errors.push(message);
         }
     }
 
+    /// Take all collected error messages.
     pub fn drain_errors(&self) -> Vec<String> {
         self.errors
             .lock()
@@ -89,7 +103,9 @@ impl ReducerFeedback {
 /// All lobbies and member rows mirrored from SpacetimeDB.
 #[derive(Resource, Default, Debug)]
 pub struct LobbyBoard {
+    /// Lobby rows mirrored from `lobby_view`, keyed by join code.
     pub lobbies: HashMap<String, Lobby>,
+    /// Member rows mirrored from `member_view`, keyed by identity.
     pub members: HashMap<Identity, Member>,
 }
 
@@ -125,6 +141,7 @@ impl LobbyBoard {
         rows
     }
 
+    /// Number of members in lobby `code`.
     pub fn member_count(&self, code: &str) -> usize {
         self.members
             .values()

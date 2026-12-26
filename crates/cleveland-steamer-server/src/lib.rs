@@ -8,10 +8,18 @@
 use cleveland_steamer_sim::GameState;
 use spacetimedb::{reducer, table, view, Identity, ReducerContext, Table, Timestamp, ViewContext};
 
+/// Maximum callsign length in characters.
 const MAX_CALLSIGN_CHARS: usize = 16;
+/// Maximum lobby name length in characters.
 const MAX_LOBBY_NAME_CHARS: usize = 24;
+/// Number of characters in a generated lobby join code.
 const CODE_LEN: usize = 5;
+/// Characters used for join codes, excluding visually ambiguous glyphs.
 const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/// FNV-1a 64-bit prime used to hash the timestamp and identity into a seed.
+const HASH_PRIME: u64 = 0x100_0000_01b3;
+/// SplitMix64 increment used to retry a colliding join code.
+const SEED_STEP: u64 = 0x9e37_79b9_7f4a_7c15;
 
 /// One shared train that players can join by code.
 ///
@@ -24,20 +32,31 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     index(accessor = visibility, btree(columns = [is_public]))
 )]
 pub struct Lobby {
+    /// Primary key; five-character join code.
     #[primary_key]
     pub code: String,
+    /// Sanitised lobby display name.
     pub name: String,
+    /// Identity that created the lobby (informational).
     pub host: Identity,
     /// Public lobbies are listed in the depot and open to everyone; private
     /// lobbies are unlisted and joined with their code.
     pub is_public: bool,
+    /// Creation timestamp.
     pub created_at: Timestamp,
+    /// Timestamp of the last simulation advance.
     pub updated_at: Timestamp,
+    /// Total metres travelled.
     pub distance: f64,
+    /// Unburnt coal in the firebox.
     pub coal: f64,
+    /// Firebox heat in `0.0..=1.0`; zero means the fire is out.
     pub fire_heat: f64,
+    /// Boiler steam pressure in psi.
     pub steam_pressure: f64,
+    /// Fare collected.
     pub fare: f64,
+    /// Total shovels thrown by all crew.
     pub shovels: u64,
 }
 
@@ -51,11 +70,16 @@ pub struct Lobby {
     index(accessor = lobby_code, btree(columns = [lobby_code]))
 )]
 pub struct Member {
+    /// Primary key; the connected engineer.
     #[primary_key]
     pub identity: Identity,
+    /// Sanitised player display name.
     pub callsign: String,
+    /// Lobby the player belongs to.
     pub lobby_code: String,
+    /// Personal shovels thrown in this lobby.
     pub shovels: u64,
+    /// When the player joined the current lobby.
     pub joined_at: Timestamp,
 }
 
@@ -90,22 +114,26 @@ pub fn member_view(ctx: &ViewContext) -> Vec<Member> {
     rows
 }
 
+/// Seed module state when the module is published.
 #[reducer(init)]
 pub fn init(_ctx: &ReducerContext) {
     log::info!("Cleveland Steamer module initialised. All aboard.");
 }
 
+/// Log a newly connected client.
 #[reducer(client_connected)]
 pub fn identity_connected(ctx: &ReducerContext) {
     log::debug!("engineer connected: {}", ctx.sender());
 }
 
+/// Log a disconnected client; the member row is kept for reconnecting.
 #[reducer(client_disconnected)]
 pub fn identity_disconnected(ctx: &ReducerContext) {
     // Keep the member row so the player re-enters their lobby on reconnect.
     log::debug!("engineer disconnected: {}", ctx.sender());
 }
 
+/// Create a public or private lobby with the caller as a member.
 #[reducer]
 pub fn create_lobby(
     ctx: &ReducerContext,
@@ -137,6 +165,7 @@ pub fn create_lobby(
     Ok(())
 }
 
+/// Join an existing lobby by code, switching lobbies if already in one.
 #[reducer]
 pub fn join_lobby(ctx: &ReducerContext, code: String, callsign: String) -> Result<(), String> {
     let code = normalize_code(&code);
@@ -151,6 +180,7 @@ pub fn join_lobby(ctx: &ReducerContext, code: String, callsign: String) -> Resul
     Ok(())
 }
 
+/// Leave the caller's lobby, deleting it when the last member leaves.
 #[reducer]
 pub fn leave_lobby(ctx: &ReducerContext) -> Result<(), String> {
     let members = ctx.db.member_record();
@@ -163,6 +193,7 @@ pub fn leave_lobby(ctx: &ReducerContext) -> Result<(), String> {
     Ok(())
 }
 
+/// Advance the caller's lobby and shovel one unit of coal.
 #[reducer]
 pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
     let members = ctx.db.member_record();
@@ -184,6 +215,7 @@ pub fn shovel(ctx: &ReducerContext) -> Result<(), String> {
     Ok(())
 }
 
+/// Advance the caller's lobby to the current timestamp.
 #[reducer]
 pub fn tick_lobby(ctx: &ReducerContext) -> Result<(), String> {
     let Some(member) = ctx.db.member_record().identity().find(ctx.sender()) else {
@@ -198,6 +230,7 @@ pub fn tick_lobby(ctx: &ReducerContext) -> Result<(), String> {
     Ok(())
 }
 
+/// Catch a lobby up to `ctx.timestamp` and persist the advanced game state.
 fn advance_lobby(ctx: &ReducerContext, lobby: &mut Lobby) -> GameState {
     let elapsed_micros = ctx
         .timestamp
@@ -213,6 +246,7 @@ fn advance_lobby(ctx: &ReducerContext, lobby: &mut Lobby) -> GameState {
     game
 }
 
+/// Build a sanitised `GameState` from a lobby row.
 fn read_game(lobby: &Lobby) -> GameState {
     let mut game = GameState {
         coal: lobby.coal,
@@ -226,6 +260,7 @@ fn read_game(lobby: &Lobby) -> GameState {
     game
 }
 
+/// Copy game state fields back into a lobby row.
 fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.coal = game.coal;
     lobby.fire_heat = game.fire_heat;
@@ -235,6 +270,7 @@ fn write_game(lobby: &mut Lobby, game: &GameState) {
     lobby.shovels = game.shovels;
 }
 
+/// Insert or update the caller's member row for `code`.
 fn upsert_member(ctx: &ReducerContext, code: String, callsign: String, now: Timestamp) {
     let members = ctx.db.member_record();
     if let Some(mut member) = members.identity().find(ctx.sender()) {
@@ -260,6 +296,7 @@ fn upsert_member(ctx: &ReducerContext, code: String, callsign: String, now: Time
     }
 }
 
+/// Delete a lobby once no members reference it.
 fn delete_lobby_if_empty(ctx: &ReducerContext, code: &str) {
     let occupied = ctx.db.member_record().iter().any(|m| m.lobby_code == code);
     if !occupied {
@@ -267,11 +304,12 @@ fn delete_lobby_if_empty(ctx: &ReducerContext, code: &str) {
     }
 }
 
+/// Generate a unique five-character join code from the timestamp and caller.
 fn generate_code(ctx: &ReducerContext) -> String {
     let mut seed = ctx.timestamp.to_micros_since_unix_epoch() as u64;
     for byte in ctx.sender().to_be_byte_array() {
         seed ^= u64::from(byte);
-        seed = seed.wrapping_mul(0x100_0000_01b3);
+        seed = seed.wrapping_mul(HASH_PRIME);
     }
     loop {
         let mut x = seed;
@@ -285,10 +323,12 @@ fn generate_code(ctx: &ReducerContext) -> String {
         if ctx.db.lobby_record().code().find(&code).is_none() {
             return code;
         }
-        seed = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        seed = seed.wrapping_add(SEED_STEP);
     }
 }
 
+/// Reduce a join code to uppercase ASCII alphanumerics, capped at eight
+/// characters.
 fn normalize_code(raw: &str) -> String {
     raw.chars()
         .filter(|c| c.is_ascii_alphanumeric())
@@ -297,6 +337,7 @@ fn normalize_code(raw: &str) -> String {
         .to_ascii_uppercase()
 }
 
+/// Filter and trim a callsign, defaulting to `ENGINEER`.
 fn clean_callsign(raw: String) -> String {
     let cleaned: String = raw
         .chars()
@@ -311,6 +352,7 @@ fn clean_callsign(raw: String) -> String {
     }
 }
 
+/// Filter and trim a lobby name, defaulting to `ENDLESS LINE`.
 fn clean_lobby_name(raw: String) -> String {
     let cleaned: String = raw
         .chars()

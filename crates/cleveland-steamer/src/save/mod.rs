@@ -16,16 +16,22 @@ mod systems;
 
 pub use systems::{autosave_system, save_on_exit_system};
 
+/// Callsign used when the player has none saved.
 pub const DEFAULT_CALLSIGN: &str = "ENGINEER";
 
 const SAVE_VERSION: u32 = 1;
 
+/// The serialised save written to disk.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SaveFile {
+    /// Save schema version.
     pub version: u32,
+    /// Last used callsign.
     pub callsign: String,
+    /// SpacetimeDB access token from the last session.
     pub token: Option<String>,
+    /// Latest run snapshot.
     pub game: GameState,
 }
 
@@ -43,10 +49,15 @@ impl Default for SaveFile {
 /// Runtime save bookkeeping, kept beside the [`GameState`] resource.
 #[derive(Resource, Debug)]
 pub struct SaveState {
+    /// Where the save file is written.
     pub path: PathBuf,
+    /// Current player callsign.
     pub callsign: String,
+    /// SpacetimeDB access token, if authenticated.
     pub token: Option<String>,
+    /// Whether the run has changed since the last write.
     pub dirty: bool,
+    /// Seconds accumulated since the last write attempt.
     elapsed: f32,
 }
 

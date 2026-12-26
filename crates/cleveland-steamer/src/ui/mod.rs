@@ -28,6 +28,7 @@ pub(crate) use components::FurnaceButton;
 use resources::{DevUi, LobbyUi, OptionsUi, Toast};
 pub(crate) use resources::{FireSimulation, SimulationControl};
 
+/// Maximum lobby rows shown in the depot browser.
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
 
 /// Register the UI's resources, observers, and scheduled systems.

@@ -15,21 +15,34 @@
 //! ramp matched to the app's Victorian palette, with empty cells left
 //! transparent over the firebox.
 
+/// Gauss-Seidel iterations used to make the velocity field divergence free
+/// each step.
 const NUM_ITERATIONS: usize = 10;
+/// Uniform downward acceleration in simulation units per second squared.
 const GRAVITY: f32 = 0.0;
 
+/// Upper bound on concurrent swirls.
 const MAX_SWIRLS: usize = 100;
+/// Lifetime of a swirl in seconds.
 const SWIRL_TIME_SPAN: f32 = 1.0;
+/// Maximum angular velocity of a swirl, in radians per second.
 const SWIRL_OMEGA: f32 = 24.0;
+/// Fraction of the sampled flow removed per second while advecting a swirl.
 const SWIRL_DAMPING_RATE: f32 = 10.0;
+/// Base probability weight for spawning swirls in burning cells.
 const SWIRL_PROBABILITY: f32 = 6.4;
+/// Radius of a swirl's velocity kernel in simulation units.
 const SWIRL_RADIUS: f32 = 0.045;
 
+/// Temperature lost per second by hot cells.
 const FIRE_COOLING_RATE: f32 = 1.2;
+/// Temperature lost per second by smoke cells below 0.3.
 const SMOKE_COOLING_RATE: f32 = 0.3;
+/// Buoyancy coefficient driving upward flow from temperature.
 const LIFT: f32 = 2.9;
 /// Fraction of the firebox floor the burning bed can span at full heat.
 const BED_COVERAGE: f32 = 1.0;
+/// Rate at which vertical velocity relaxes toward its target, per second.
 const ACCELERATION_RATE: f32 = 6.0;
 /// Fixed draft driving an upward flow in the firebox.
 const FIREBOX_DRAFT: f32 = 0.5;
@@ -41,10 +54,14 @@ pub const GRID_ROWS: usize = 52;
 /// Pixels per simulation cell in the rendered temperature texture. The field
 /// is bilinearly interpolated at this resolution so flames render smoothly.
 pub const TEXTURE_SCALE: u32 = 4;
+/// Rendered texture width in pixels (`GRID_COLS * TEXTURE_SCALE`).
 pub const TEXTURE_WIDTH: u32 = GRID_COLS as u32 * TEXTURE_SCALE;
+/// Rendered texture height in pixels (`GRID_ROWS * TEXTURE_SCALE`).
 pub const TEXTURE_HEIGHT: u32 = GRID_ROWS as u32 * TEXTURE_SCALE;
+/// RGBA byte length of one rendered texture.
 pub const TEXTURE_BYTES: usize = (TEXTURE_WIDTH * TEXTURE_HEIGHT * 4) as usize;
 
+/// Total firebox simulation height in normalised units.
 const SIM_HEIGHT: f32 = 1.0;
 
 /// Live-adjustable parameters driving the fire fluid. The defaults match the
@@ -52,17 +69,29 @@ const SIM_HEIGHT: f32 = 1.0;
 /// until the debug panel overrides a field.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FireTuning {
+    /// Uniform downward acceleration in simulation units per second squared.
     pub gravity: f32,
+    /// Lifetime of a swirl in seconds.
     pub swirl_time_span: f32,
+    /// Maximum angular velocity of a swirl, in radians per second.
     pub swirl_omega: f32,
+    /// Fraction of the sampled flow removed per second while advecting a swirl.
     pub swirl_damping_rate: f32,
+    /// Base probability weight for spawning swirls in burning cells.
     pub swirl_probability: f32,
+    /// Radius of a swirl's velocity kernel in simulation units.
     pub swirl_radius: f32,
+    /// Temperature lost per second by hot cells.
     pub fire_cooling_rate: f32,
+    /// Temperature lost per second by smoke cells below 0.3.
     pub smoke_cooling_rate: f32,
+    /// Buoyancy coefficient driving upward flow from temperature.
     pub lift: f32,
+    /// Fraction of the firebox floor the burning bed can span at full heat.
     pub bed_coverage: f32,
+    /// Rate at which vertical velocity relaxes toward its target, per second.
     pub acceleration_rate: f32,
+    /// Fixed draft driving an upward flow in the firebox.
     pub firebox_draft: f32,
 }
 

@@ -11,76 +11,116 @@ use crate::spec::{
 };
 use crate::state::{ActiveBuff, EventTimer, IncrementalState};
 
+/// Tolerance used when comparing resource amounts for affordability.
+const COST_EPSILON: f64 = 1e-9;
+
 /// A live game: a [`GameSpec`] plus its saveable [`IncrementalState`].
 #[derive(Clone, Debug)]
 pub struct Clicker {
+    /// Game rules and economy definitions.
     pub spec: GameSpec,
+    /// Saveable runtime state.
     pub state: IncrementalState,
 }
 
 /// What one primary click did.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClickOutcome {
+    /// Resource granted.
     pub resource: ResourceId,
+    /// Amount granted.
     pub amount: f64,
+    /// Achievements newly unlocked by the click.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
 /// What one simulation step did.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TickOutcome {
+    /// Total resources produced during the step, keyed by resource.
     pub produced: BTreeMap<ResourceId, f64>,
+    /// Buffs that expired during the step.
     pub expired_buffs: Vec<BuffId>,
+    /// Events that spawned during the step.
     pub spawned_events: Vec<EventId>,
+    /// Events that expired unconsumed during the step.
     pub expired_events: Vec<EventId>,
+    /// Achievements newly unlocked by the step.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
 /// A successful producer purchase.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProducerPurchase {
+    /// Producer bought.
     pub id: ProducerId,
+    /// Total owned count after the purchase.
     pub owned: u64,
+    /// Cost paid.
     pub cost: Vec<Cost>,
+    /// Achievements newly unlocked by the purchase.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
 /// A successful upgrade purchase.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UpgradePurchase {
+    /// Upgrade bought.
     pub id: UpgradeId,
+    /// Purchased level after the purchase.
     pub level: u32,
+    /// Cost paid.
     pub cost: Vec<Cost>,
+    /// Achievements newly unlocked by the purchase.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
 /// A consumed timed event and the reward it granted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EventOutcome {
+    /// Event that was consumed.
     pub event: EventId,
+    /// Name of the chosen weighted reward.
     pub reward: String,
+    /// Resources granted, as pairs of resource ID and amount.
     pub granted: Vec<(ResourceId, f64)>,
+    /// Buffs granted or refreshed.
     pub buffs: Vec<BuffId>,
+    /// Achievements newly unlocked by consuming the event.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
 /// The result of ascending.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PrestigeOutcome {
+    /// Prestige level after ascending.
     pub level: f64,
+    /// Prestige levels gained.
     pub gained: f64,
+    /// Resource holding the prestige currency.
     pub currency: ResourceId,
+    /// Buffs removed by the reset.
     pub expired_buffs: Vec<BuffId>,
+    /// Achievements newly unlocked after the reset.
     pub unlocked_achievements: Vec<AchievementId>,
 }
 
+/// Why a producer or upgrade purchase failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PurchaseError {
+    /// No producer with this ID exists in the spec.
     UnknownProducer(ProducerId),
+    /// No upgrade with this ID exists in the spec.
     UnknownUpgrade(UpgradeId),
+    /// A requirement for the purchase is not met.
     Locked,
+    /// The upgrade has already reached its maximum level.
     AlreadyOwned,
-    CannotAfford { missing: Vec<Cost> },
+    /// The player is short of one or more resources.
+    CannotAfford {
+        /// Shortfall per resource.
+        missing: Vec<Cost>,
+    },
 }
 
 impl fmt::Display for PurchaseError {
@@ -103,10 +143,14 @@ impl fmt::Display for PurchaseError {
 
 impl std::error::Error for PurchaseError {}
 
+/// Why consuming a timed event failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EventError {
+    /// No event with this ID exists in the spec.
     UnknownEvent(EventId),
+    /// No event with this ID is currently waiting to be consumed.
     NoPendingEvent,
+    /// The event has no reward option with a positive weight.
     NoReward,
 }
 
@@ -122,9 +166,12 @@ impl fmt::Display for EventError {
 
 impl std::error::Error for EventError {}
 
+/// Why ascending failed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PrestigeError {
+    /// The game has no prestige layer configured.
     NotAvailable,
+    /// Ascending would not increase the prestige level.
     NoGain,
 }
 
@@ -140,12 +187,14 @@ impl fmt::Display for PrestigeError {
 impl std::error::Error for PrestigeError {}
 
 impl Clicker {
+    /// Create a fresh run for `spec` with default state.
     pub fn new(spec: GameSpec) -> Self {
         let mut state = IncrementalState::default();
         state.sanitize(&spec);
         Self { spec, state }
     }
 
+    /// Create a fresh run using `seed` for random event timers.
     pub fn with_seed(spec: GameSpec, seed: u64) -> Self {
         let mut state = IncrementalState {
             rng: Rng::new(seed),
@@ -161,6 +210,7 @@ impl Clicker {
         Self { spec, state }
     }
 
+    /// Repair the current state against the spec.
     pub fn sanitize(&mut self) {
         self.state.sanitize(&self.spec);
     }
@@ -278,11 +328,14 @@ impl Clicker {
         )
     }
 
+    /// The current cost of the next level of upgrade `id`, or `None` if it is
+    /// unknown.
     pub fn upgrade_cost(&self, id: &str) -> Option<Vec<Cost>> {
         let def = self.spec.upgrade(id)?;
         Some(def.cost_at(self.state.upgrade_count(id)))
     }
 
+    /// Whether the current resources cover every cost in `costs`.
     pub fn can_afford(&self, costs: &[Cost]) -> bool {
         self.missing_costs(costs).is_empty()
     }
@@ -292,7 +345,7 @@ impl Clicker {
             .iter()
             .filter_map(|cost| {
                 let shortfall = cost.amount - self.state.resource(&cost.resource);
-                if shortfall > 1e-9 {
+                if shortfall > COST_EPSILON {
                     Some(Cost {
                         resource: cost.resource.clone(),
                         amount: shortfall,
@@ -344,6 +397,7 @@ impl Clicker {
         *earned = if next.is_finite() { next } else { f64::MAX };
     }
 
+    /// Whether producer `id` is unlocked and affordable.
     pub fn can_buy_producer(&self, id: &str) -> bool {
         let Some(def) = self.spec.producer(id) else {
             return false;
@@ -357,6 +411,7 @@ impl Clicker {
             .is_some_and(|costs| self.can_afford(&costs))
     }
 
+    /// Whether upgrade `id` meets its requirements and is affordable.
     pub fn can_buy_upgrade(&self, id: &str) -> bool {
         let Some(def) = self.spec.upgrade(id) else {
             return false;
@@ -396,6 +451,7 @@ impl Clicker {
             .collect()
     }
 
+    /// Buy one unit of producer `id` and return what changed.
     pub fn buy_producer(&mut self, id: &str) -> Result<ProducerPurchase, PurchaseError> {
         let Some(def) = self.spec.producer(id) else {
             return Err(PurchaseError::UnknownProducer(id.to_string()));
@@ -428,6 +484,7 @@ impl Clicker {
         })
     }
 
+    /// Buy one level of upgrade `id` and return what changed.
     pub fn buy_upgrade(&mut self, id: &str) -> Result<UpgradePurchase, PurchaseError> {
         let Some(def) = self.spec.upgrade(id) else {
             return Err(PurchaseError::UnknownUpgrade(id.to_string()));
@@ -582,6 +639,7 @@ impl Clicker {
             .collect()
     }
 
+    /// Buffs currently active on the run.
     pub fn active_buffs(&self) -> &[ActiveBuff] {
         &self.state.buffs
     }

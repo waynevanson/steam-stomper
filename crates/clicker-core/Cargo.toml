@@ -9,4 +9,4 @@ description = "Data-driven incremental-game engine shared by clicker games"
 serde.workspace = true
 
 [dev-dependencies]
-serde_json = "1"
+serde_json.workspace = true

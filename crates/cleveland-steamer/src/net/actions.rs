@@ -8,6 +8,7 @@ use crate::module_bindings::{
 use super::resources::ReducerFeedback;
 use super::StdbConn;
 
+/// Report an SDK callback result to `feedback`.
 fn report<E: std::fmt::Debug>(feedback: &ReducerFeedback, result: Result<Result<(), String>, E>) {
     match result {
         Ok(Ok(())) => {}
@@ -16,6 +17,7 @@ fn report<E: std::fmt::Debug>(feedback: &ReducerFeedback, result: Result<Result<
     }
 }
 
+/// Ask the server to create a lobby, reporting failures through `feedback`.
 pub fn create_lobby(
     conn: &StdbConn,
     feedback: &ReducerFeedback,
@@ -34,6 +36,8 @@ pub fn create_lobby(
     }
 }
 
+/// Ask the server to join a lobby by code, reporting failures through
+/// `feedback`.
 pub fn join_lobby(conn: &StdbConn, feedback: &ReducerFeedback, code: String, callsign: String) {
     let out = feedback.clone();
     if let Err(err) = conn
@@ -44,6 +48,7 @@ pub fn join_lobby(conn: &StdbConn, feedback: &ReducerFeedback, code: String, cal
     }
 }
 
+/// Ask the server to leave the caller's current lobby.
 pub fn leave_lobby(conn: &StdbConn, feedback: &ReducerFeedback) {
     let out = feedback.clone();
     if let Err(err) = conn
@@ -54,12 +59,15 @@ pub fn leave_lobby(conn: &StdbConn, feedback: &ReducerFeedback) {
     }
 }
 
+/// Send one shovel intent to the server, reporting failures through
+/// `feedback`.
 pub fn shovel(conn: &StdbConn, feedback: &ReducerFeedback) {
     if let Err(err) = conn.reducers().shovel() {
         feedback.push_error(format!("shovel: {err}"));
     }
 }
 
+/// Advance the caller's lobby on the server by the elapsed wall-clock time.
 pub fn tick_lobby(conn: &StdbConn) -> spacetimedb_sdk::Result<()> {
     conn.reducers().tick_lobby()
 }

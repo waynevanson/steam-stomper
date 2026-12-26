@@ -16,6 +16,8 @@ use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};
 use super::{StdbCmds, StdbConn, StdbSubs, SubKey};
 
+/// Store the new identity and token, then subscribe to the lobby and member
+/// views.
 pub(super) fn on_connected(
     mut connected: ReadStdbConnectedMessage,
     mut state: ResMut<NetState>,
@@ -49,6 +51,7 @@ pub(super) fn on_connected(
     }
 }
 
+/// Mark networking online and seed local state once both subscriptions apply.
 pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
@@ -74,6 +77,7 @@ pub(super) fn on_subscription_events(
     }
 }
 
+/// Rebuild the lobby board and membership from the client's subscribed cache.
 fn seed_from_cache(
     conn: &StdbConn,
     state: &mut NetState,
@@ -106,6 +110,7 @@ fn seed_from_cache(
     }
 }
 
+/// Mirror lobby view row changes into the board and current game state.
 pub(super) fn on_lobby_changes(
     mut changes: ReadTableChangeMessage<Lobby>,
     mut board: ResMut<LobbyBoard>,
@@ -130,6 +135,7 @@ pub(super) fn on_lobby_changes(
     }
 }
 
+/// Mirror member row changes and track which lobby the caller is in.
 pub(super) fn on_member_changes(
     mut changes: ReadTableChangeMessage<Member>,
     mut board: ResMut<LobbyBoard>,
@@ -165,6 +171,7 @@ pub(super) fn on_member_changes(
     }
 }
 
+/// Clear lobby state and schedule reconnection after a disconnect.
 pub(super) fn on_disconnected(
     mut disconnected: ReadStdbDisconnectedMessage,
     mut state: ResMut<NetState>,
@@ -189,6 +196,8 @@ pub(super) fn on_disconnected(
     }
 }
 
+/// Drop rejected tokens, retry without them, and fall back to offline when
+/// retries are exhausted.
 pub(super) fn on_connection_errors(
     mut errors: ReadStdbConnectErrorMessage,
     mut exhausted: ReadStdbReconnectExhaustedMessage,
@@ -223,10 +232,12 @@ pub(super) fn on_connection_errors(
     }
 }
 
+/// Whether an SDK error looks like an authentication failure.
 fn is_auth_error(err: &spacetimedb_sdk::Error) -> bool {
     is_auth_error_message(&err.to_string())
 }
 
+/// Whether an error string describes a rejected or malformed access token.
 fn is_auth_error_message(message: &str) -> bool {
     let message = message.to_ascii_lowercase();
     message.contains("http error: 400")
@@ -236,6 +247,7 @@ fn is_auth_error_message(message: &str) -> bool {
         || message.contains("token cannot be represented")
 }
 
+/// Send a server lobby tick once per second while in a lobby and not paused.
 pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
     paused: Res<SimulationControl>,
@@ -263,6 +275,7 @@ pub(super) fn tick_lobby(
     }
 }
 
+/// Four uppercase hex digits derived from the identity for default callsigns.
 fn short_identity(identity: &Identity) -> String {
     // SpacetimeDB identities share a fixed leading prefix, so take the next
     // four hex digits to give each engineer a distinct default callsign.

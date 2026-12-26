@@ -17,8 +17,31 @@
 //! - prestige resets that keep achievements, persistent upgrades, and stats.
 //!
 //! Everything is deterministic and headless-testable; no window, renderer, or
-//! database is required. [`step::StepConfig`], [`rng::Rng`], and [`format`]
+//! database is required. [`step::StepConfig`], [`rng::Rng`], and [`mod@format`]
 //! are also usable on their own by games with bespoke simulations.
+//!
+//! # Example
+//!
+//! ```
+//! use clicker_core::{ClickDef, Clicker, Cost, GameSpec, Output, ProducerDef};
+//!
+//! let spec = GameSpec::new(ClickDef::new("gold", 1.0, "Mine gold"))
+//!     .with_producer(ProducerDef::new(
+//!         "miner",
+//!         "Miner",
+//!         Cost::new("gold", 10.0),
+//!         Output::new("gold", 1.0),
+//!     ));
+//! let mut game = Clicker::new(spec);
+//! for _ in 0..10 {
+//!     game.click();
+//! }
+//! game.buy_producer("miner").unwrap();
+//! game.tick(0.25);
+//! assert_eq!(game.state.resource("gold"), 0.25);
+//! ```
+
+#![warn(missing_docs)]
 
 pub mod format;
 pub mod rng;

@@ -22,8 +22,11 @@ pub(crate) fn sanitize_non_negative(value: f64) -> f64 {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Stats {
+    /// Primary clicks performed.
     pub clicks: u64,
+    /// Producers and upgrades bought.
     pub purchases: u64,
+    /// Seconds spent advancing the simulation.
     pub play_time: f64,
     /// Lifetime gross gains per resource, used by achievements and prestige.
     pub lifetime_earned: BTreeMap<ResourceId, f64>,
@@ -32,10 +35,12 @@ pub struct Stats {
 }
 
 impl Stats {
+    /// Lifetime gross amount of `resource` earned, or zero if none.
     pub fn earned(&self, resource: &str) -> f64 {
         self.lifetime_earned.get(resource).copied().unwrap_or(0.0)
     }
 
+    /// Lifetime amount of `resource` spent, or zero if none.
     pub fn spent(&self, resource: &str) -> f64 {
         self.lifetime_spent.get(resource).copied().unwrap_or(0.0)
     }
@@ -47,15 +52,20 @@ impl Stats {
 pub struct PrestigeState {
     /// Highest total prestige level reached.
     pub level: f64,
+    /// Number of times the game has ascended.
     pub ascensions: u32,
 }
 
 /// A temporary effect bundle granted by a timed event.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ActiveBuff {
+    /// Buff identifier used to refresh or replace an active buff.
     pub id: BuffId,
+    /// Display name.
     pub name: String,
+    /// Seconds left before the buff expires.
     pub remaining: f64,
+    /// Effects applied while the buff is active.
     pub effects: Vec<Effect>,
 }
 
@@ -63,7 +73,9 @@ pub struct ActiveBuff {
 /// event remains clickable.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EventTimer {
+    /// Seconds until the next spawn.
     pub next_in: f64,
+    /// Seconds left to consume the pending event, if one is waiting.
     pub pending_remaining: Option<f64>,
 }
 
@@ -71,40 +83,55 @@ pub struct EventTimer {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct IncrementalState {
+    /// Current amount of each resource.
     pub resources: BTreeMap<ResourceId, f64>,
+    /// Owned count of each producer.
     pub producers: BTreeMap<ProducerId, u64>,
+    /// Purchased level of each upgrade.
     pub upgrades: BTreeMap<UpgradeId, u32>,
+    /// Unlocked achievement IDs.
     pub achievements: BTreeSet<AchievementId>,
+    /// Cumulative counters that survive prestige resets.
     pub stats: Stats,
+    /// Prestige progress that survives resets.
     pub prestige: PrestigeState,
+    /// Temporary effects from timed events.
     pub buffs: Vec<ActiveBuff>,
+    /// Timer state per configured timed event.
     pub events: BTreeMap<EventId, EventTimer>,
+    /// Deterministic random generator used for events.
     pub rng: Rng,
 }
 
 impl IncrementalState {
+    /// Current amount of resource `id`, or zero if it is unknown.
     pub fn resource(&self, id: &str) -> f64 {
         self.resources.get(id).copied().unwrap_or(0.0)
     }
 
+    /// Owned count of producer `id`, or zero if none.
     pub fn producer_count(&self, id: &str) -> u64 {
         self.producers.get(id).copied().unwrap_or(0)
     }
 
+    /// Sum of all owned producer counts.
     pub fn total_producers(&self) -> u64 {
         self.producers
             .values()
             .fold(0u64, |total, count| total.saturating_add(*count))
     }
 
+    /// Purchased level of upgrade `id`, or zero if none.
     pub fn upgrade_count(&self, id: &str) -> u32 {
         self.upgrades.get(id).copied().unwrap_or(0)
     }
 
+    /// Whether achievement `id` has been unlocked.
     pub fn has_achievement(&self, id: &str) -> bool {
         self.achievements.contains(id)
     }
 
+    /// Lifetime gross amount of `resource` earned.
     pub fn earned(&self, resource: &str) -> f64 {
         self.stats.earned(resource)
     }
