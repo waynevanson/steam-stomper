@@ -4,13 +4,14 @@ use bevy::prelude::*;
 use bevy_stdb::prelude::*;
 use spacetimedb_sdk::{Identity, Table};
 
+#[cfg(debug_assertions)]
+use crate::dev::DevTransport;
 use crate::game::{game_from_lobby, GameState};
 use crate::module_bindings::{
     lobby_viewQueryTableAccess, member_viewQueryTableAccess, Lobby, LobbyViewTableAccess, Member,
     MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
-use crate::simulation::SimulationControl;
 
 use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};
@@ -56,11 +57,15 @@ pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
     conn: Option<Res<StdbConn>>,
-    paused: Res<SimulationControl>,
+    #[cfg(debug_assertions)] transport: Res<DevTransport>,
     mut state: ResMut<NetState>,
     mut game: ResMut<GameState>,
     mut board: ResMut<LobbyBoard>,
 ) {
+    #[cfg(debug_assertions)]
+    let paused = transport.is_paused();
+    #[cfg(not(debug_assertions))]
+    let paused = false;
     for message in errors.read() {
         error!("SpacetimeDB subscription failed: {}", message.err);
         state.status = NetStatus::Connecting;
@@ -72,7 +77,7 @@ pub(super) fn on_subscription_events(
         }
         state.status = NetStatus::Online;
         if let Some(conn) = conn.as_deref() {
-            seed_from_cache(conn, &mut state, &mut board, &mut game, !paused.is_paused());
+            seed_from_cache(conn, &mut state, &mut board, &mut game, !paused);
         }
     }
 }
@@ -115,16 +120,20 @@ pub(super) fn on_lobby_changes(
     mut changes: ReadTableChangeMessage<Lobby>,
     mut board: ResMut<LobbyBoard>,
     net: Res<NetState>,
-    paused: Res<SimulationControl>,
+    #[cfg(debug_assertions)] transport: Res<DevTransport>,
     mut game: ResMut<GameState>,
 ) {
+    #[cfg(debug_assertions)]
+    let paused = transport.is_paused();
+    #[cfg(not(debug_assertions))]
+    let paused = false;
     for change in changes.read() {
         match change {
             TableChange::Insert { row, .. } | TableChange::Update { new: row, .. } => {
                 let is_current = net.current_lobby.as_deref() == Some(row.code.as_str());
                 let code = row.code.clone();
                 board.lobbies.insert(code, row.clone());
-                if is_current && !paused.is_paused() {
+                if is_current && !paused {
                     *game = game_from_lobby(row);
                 }
             }
@@ -140,9 +149,13 @@ pub(super) fn on_member_changes(
     mut changes: ReadTableChangeMessage<Member>,
     mut board: ResMut<LobbyBoard>,
     mut net: ResMut<NetState>,
-    paused: Res<SimulationControl>,
+    #[cfg(debug_assertions)] transport: Res<DevTransport>,
     mut game: ResMut<GameState>,
 ) {
+    #[cfg(debug_assertions)]
+    let paused = transport.is_paused();
+    #[cfg(not(debug_assertions))]
+    let paused = false;
     let identity = net.identity;
     for change in changes.read() {
         match change {
@@ -153,7 +166,7 @@ pub(super) fn on_member_changes(
                 if own && net.current_lobby.as_deref() != Some(code.as_str()) {
                     info!("entered lobby {code}");
                     net.current_lobby = Some(code.clone());
-                    if !paused.is_paused() {
+                    if !paused {
                         if let Some(lobby) = board.lobbies.get(&code) {
                             *game = game_from_lobby(lobby);
                         }
@@ -250,11 +263,12 @@ fn is_auth_error_message(message: &str) -> bool {
 /// Send a server lobby tick once per second while in a lobby and not paused.
 pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
-    paused: Res<SimulationControl>,
+    #[cfg(debug_assertions)] transport: Res<DevTransport>,
     mut state: ResMut<NetState>,
     conn: Option<Res<StdbConn>>,
 ) {
-    if paused.is_paused() {
+    #[cfg(debug_assertions)]
+    if transport.is_paused() {
         return;
     }
     state.tick_timer.tick(time.delta());

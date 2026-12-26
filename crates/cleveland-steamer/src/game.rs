@@ -1,8 +1,10 @@
 //! Client-side view of the shared simulation rules and number formatting.
 
+#[cfg(debug_assertions)]
+pub use cleveland_steamer_sim::coal_temperature_c;
 pub use cleveland_steamer_sim::{
-    coal_temperature_c, heat_to_celsius, GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED,
-    MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
+    heat_to_celsius, GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED, MAX_FIRE_TEMP_C,
+    SAFETY_VALVE_PRESSURE,
 };
 pub use clicker_core::format::{format_count, format_decimal, group_thousands};
 

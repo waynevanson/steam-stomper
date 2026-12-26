@@ -2,8 +2,9 @@
 
 use bevy::prelude::*;
 
+#[cfg(debug_assertions)]
+use crate::dev::DevTransport;
 use crate::game::GameState;
-use crate::simulation::SimulationControl;
 
 use super::SaveState;
 
@@ -14,13 +15,17 @@ const AUTOSAVE_SECONDS: f32 = 1.0;
 pub fn autosave_system(
     time: Res<Time>,
     game: Res<GameState>,
-    control: Res<SimulationControl>,
+    #[cfg(debug_assertions)] transport: Res<DevTransport>,
     mut save: ResMut<SaveState>,
 ) {
     if game.is_changed() {
         save.dirty = true;
     }
-    if control.is_paused() || !save.dirty {
+    #[cfg(debug_assertions)]
+    let paused = transport.is_paused();
+    #[cfg(not(debug_assertions))]
+    let paused = false;
+    if paused || !save.dirty {
         save.elapsed = 0.0;
         return;
     }

@@ -21,13 +21,17 @@ use bevy::window::{
 
 use crate::fire::FireTuning;
 use crate::simulation::{FireSimulation, SimulationControl};
+use crate::ui::style::{BRASS, INK_DARK, PANEL_LIGHT, POINTER_CURSOR};
+use crate::ui::Fonts;
 
-use super::resources::{DevUi, Fonts};
-use super::style::*;
+use super::transport::DevTransport;
+use super::DevUi;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
 const DEV_HINT: Color = Color::srgb(0.792, 0.741, 0.620);
 const DEV_TRACK: Color = Color::srgb(0.267, 0.204, 0.122);
+const DEV_SLIDER_THUMB: Color = Color::srgb(0.976, 0.945, 0.866);
+const DEV_RESET_BG: Color = Color::srgb(0.451, 0.145, 0.098);
 
 #[derive(Component)]
 struct DevWindow;
@@ -253,7 +257,7 @@ pub(super) fn add_dev_ui(app: &mut App) {
     info!("dev fire tuning window available: press F1 to toggle");
 }
 
-pub(super) fn spawn_window(commands: &mut Commands, fonts: &Fonts) {
+pub(crate) fn spawn_window(commands: &mut Commands, fonts: &Fonts) {
     let window = commands
         .spawn((
             DevWindow,
@@ -554,7 +558,7 @@ fn spawn_param_row(panel: &mut ChildSpawnerCommands, fonts: &Fonts, param: FireP
                                 border_radius: BorderRadius::MAX,
                                 ..default()
                             },
-                            BackgroundColor(GAUGE_NEEDLE),
+                            BackgroundColor(DEV_SLIDER_THUMB),
                         ));
                     });
             });
@@ -596,7 +600,7 @@ fn spawn_reset_button(panel: &mut ChildSpawnerCommands, fonts: &Fonts) {
                 border_radius: BorderRadius::all(px(2.0)),
                 ..default()
             },
-            BackgroundColor(RESET_BUTTON),
+            BackgroundColor(DEV_RESET_BG),
             BorderColor::all(INK_DARK),
         ))
         .with_children(|button| {
@@ -745,27 +749,28 @@ fn on_reset_activate(
 fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
+    mut transport: ResMut<DevTransport>,
     mut control: ResMut<SimulationControl>,
 ) {
     let Ok(action) = actions.get(activate.entity) else {
         return;
     };
     match *action {
-        TransportAction::Pause => control.set_paused(true),
-        TransportAction::Continue => control.set_paused(false),
-        TransportAction::Forward(ticks) => control.step(ticks as usize),
+        TransportAction::Pause => transport.pause(&mut control),
+        TransportAction::Continue => transport.resume(&mut control),
+        TransportAction::Forward(ticks) => transport.step(ticks as usize, &mut control),
     }
 }
 
 fn sync_transport_status(
     ui: Res<DevUi>,
-    control: Res<SimulationControl>,
+    transport: Res<DevTransport>,
     mut texts: Query<&mut Text, With<TransportStatus>>,
 ) {
     if !ui.open {
         return;
     }
-    let label = if control.is_paused() {
+    let label = if transport.is_paused() {
         "PAUSED"
     } else {
         "PLAYING"

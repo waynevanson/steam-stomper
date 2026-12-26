@@ -7,11 +7,11 @@ use super::components::LobbyField;
 const TOAST_SECONDS: f32 = 1.7;
 
 #[derive(Resource, Clone)]
-pub(super) struct Fonts {
-    pub(super) heading: Handle<Font>,
-    pub(super) body: Handle<Font>,
-    pub(super) bold: Handle<Font>,
-    pub(super) italic: Handle<Font>,
+pub(crate) struct Fonts {
+    pub(crate) heading: Handle<Font>,
+    pub(crate) body: Handle<Font>,
+    pub(crate) bold: Handle<Font>,
+    pub(crate) italic: Handle<Font>,
 }
 
 #[derive(Resource)]
@@ -30,35 +30,6 @@ impl Default for LobbyUi {
             focus: None,
             is_public: true,
         }
-    }
-}
-
-/// The debug-only fire tuning window's open state. The window itself is compiled
-/// only in debug builds; the resource always exists so the dev module can sync
-/// its visibility.
-#[derive(Resource, Default)]
-pub(crate) struct DevUi {
-    pub(crate) open: bool,
-}
-
-impl DevUi {
-    /// Read the initial window visibility from `CLEVELAND_STEAMER_DEV_UI`.
-    /// Release builds ignore it so a stray environment variable cannot spawn
-    /// the debug window.
-    pub(crate) fn from_env() -> Self {
-        let open = {
-            #[cfg(debug_assertions)]
-            {
-                std::env::var("CLEVELAND_STEAMER_DEV_UI")
-                    .map(|value| matches!(value.trim(), "1" | "true" | "on"))
-                    .unwrap_or(false)
-            }
-            #[cfg(not(debug_assertions))]
-            {
-                false
-            }
-        };
-        Self { open }
     }
 }
 

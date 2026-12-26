@@ -11,13 +11,13 @@ use super::resources::Fonts;
 // Heritage palette: bottled greens, dark walnut, aged parchment, oxblood and
 // antique brass, drawn from late-nineteenth-century railway posters and ledgers.
 pub(super) const BG: Color = Color::srgb(0.078, 0.137, 0.110);
-pub(super) const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
+pub(crate) const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
 pub(super) const BRASS_DEEP: Color = Color::srgb(0.612, 0.478, 0.227);
 pub(super) const FOOTER_DIM: Color = Color::srgb(0.792, 0.741, 0.620);
 
 // Parchment panels and cards.
 pub(super) const PANEL: Color = Color::srgb(0.929, 0.882, 0.761);
-pub(super) const PANEL_LIGHT: Color = Color::srgb(0.961, 0.925, 0.835);
+pub(crate) const PANEL_LIGHT: Color = Color::srgb(0.961, 0.925, 0.835);
 pub(super) const PANEL_DIM: Color = Color::srgb(0.878, 0.827, 0.706);
 pub(super) const CARD_BORDER: Color = Color::srgb(0.482, 0.357, 0.169);
 pub(super) const CARD_INNER: Color = Color::srgb(0.706, 0.604, 0.404);
@@ -25,7 +25,7 @@ pub(super) const PAPER_EDGE: Color = Color::srgb(0.784, 0.710, 0.549);
 
 // Sepia inks for use on paper.
 pub(super) const INK: Color = Color::srgb(0.165, 0.114, 0.075);
-pub(super) const INK_DARK: Color = Color::srgb(0.090, 0.059, 0.039);
+pub(crate) const INK_DARK: Color = Color::srgb(0.090, 0.059, 0.039);
 pub(super) const MUTED: Color = Color::srgb(0.278, 0.208, 0.141);
 pub(super) const DIM: Color = Color::srgb(0.376, 0.302, 0.220);
 
@@ -36,11 +36,8 @@ pub(super) const RED: Color = Color::srgb(0.549, 0.141, 0.110);
 
 pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
 
-pub(super) const RESET_BUTTON: Color = Color::srgb(0.451, 0.145, 0.098);
-
 // Brass-bezelled instruments on the parchment gauge card.
 pub(super) const GAUGE_TRACK: Color = Color::srgb(0.122, 0.098, 0.082);
-pub(super) const GAUGE_NEEDLE: Color = Color::srgb(0.976, 0.945, 0.866);
 pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
 
 pub(super) const GAUGE_HEAT: Color = Color::srgb(0.890, 0.369, 0.192);
@@ -63,7 +60,7 @@ pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
 pub(super) const PAGE_PADDING: f32 = 0.0;
 pub(super) const PAGE_GAP: f32 = 5.0;
 
-pub(super) const POINTER_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Pointer);
+pub(crate) const POINTER_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Pointer);
 pub(super) const TEXT_CURSOR: EntityCursor = EntityCursor::System(SystemCursorIcon::Text);
 pub(super) fn card_node() -> Node {
     Node {

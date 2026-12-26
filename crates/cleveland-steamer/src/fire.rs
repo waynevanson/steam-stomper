@@ -250,7 +250,7 @@ impl FireFluid {
     }
 
     /// The live tuning values driving this fluid.
-    #[cfg(any(debug_assertions, test))]
+    #[cfg(debug_assertions)]
     pub fn tuning(&self) -> FireTuning {
         self.tuning
     }

@@ -90,7 +90,7 @@ pub(super) fn setup(
         });
 
     #[cfg(debug_assertions)]
-    super::dev::spawn_window(&mut commands, &fonts);
+    crate::dev::spawn_window(&mut commands, &fonts);
 }
 
 fn spawn_stats(root: &mut ChildSpawnerCommands, fonts: &Fonts) {

@@ -18,48 +18,23 @@ pub fn add_simulation(app: &mut App) {
     app.init_resource::<SimulationControl>();
 }
 
-/// Application-wide simulation run/pause state, fixed-tick accumulator, and
-/// queued step requests.
+/// Application-wide simulation fixed-tick accumulator.
 #[derive(Resource, Default)]
 pub(crate) struct SimulationControl {
-    paused: bool,
     accumulator: f64,
-    pending_steps: usize,
 }
 
 impl SimulationControl {
-    pub(crate) fn is_paused(&self) -> bool {
-        self.paused
-    }
-
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn set_paused(&mut self, paused: bool) {
-        self.paused = paused;
-        if paused {
-            self.accumulator = 0.0;
-        }
-    }
-
-    /// Pause and queue `ticks` fixed steps for [`Self::take_steps`] to return.
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn step(&mut self, ticks: usize) {
-        self.set_paused(true);
-        self.pending_steps = self.pending_steps.saturating_add(ticks);
-    }
-
-    /// Drop queued steps without running them.
-    pub(crate) fn clear_pending_steps(&mut self) {
-        self.pending_steps = 0;
+    /// Discard partial frame time, used when the debug transport pauses or
+    /// resumes the simulation.
+    #[cfg(debug_assertions)]
+    pub(crate) fn reset_accumulator(&mut self) {
+        self.accumulator = 0.0;
     }
 
     /// Consume elapsed frame time and return how many fixed simulation ticks
-    /// should run this frame, including any queued steps.
+    /// should run this frame.
     pub(crate) fn take_steps(&mut self, dt: f64) -> usize {
-        let queued = std::mem::take(&mut self.pending_steps);
-        if self.paused {
-            self.accumulator = 0.0;
-            return queued;
-        }
         self.accumulator =
             (self.accumulator + dt.max(0.0)).min(SIM_TICK_SECONDS * MAX_FRAME_TICKS as f64);
         let mut steps = 0;
@@ -67,7 +42,7 @@ impl SimulationControl {
             self.accumulator -= SIM_TICK_SECONDS;
             steps += 1;
         }
-        queued + steps
+        steps
     }
 }
 
@@ -125,6 +100,7 @@ impl FireSimulation {
     }
 
     /// A raw copy of the last rendered temperature texture, for capture.
+    #[cfg(debug_assertions)]
     pub(crate) fn snapshot(&self) -> Option<image::RgbaImage> {
         image::RgbaImage::from_raw(TEXTURE_WIDTH, TEXTURE_HEIGHT, self.pixels.clone())
     }
@@ -159,36 +135,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paused_control_consumes_no_time() {
-        let mut control = SimulationControl::default();
-        control.set_paused(true);
-        assert_eq!(control.take_steps(1.0), 0);
-        control.set_paused(false);
-        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 0);
-        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 1);
-    }
-
-    #[test]
     fn fixed_steps_are_bounded_per_frame() {
         let mut control = SimulationControl::default();
         assert_eq!(control.take_steps(1.0), MAX_FRAME_TICKS);
         assert_eq!(control.take_steps(SIM_TICK_SECONDS * 2.0), 2);
-    }
-
-    #[test]
-    fn queued_steps_run_while_paused() {
-        let mut control = SimulationControl::default();
-        control.step(25);
-        assert!(control.is_paused());
-        assert_eq!(control.take_steps(1.0), 25);
-        assert_eq!(control.take_steps(1.0), 0);
-    }
-
-    #[test]
-    fn pending_steps_can_be_cleared() {
-        let mut control = SimulationControl::default();
-        control.step(5);
-        control.clear_pending_steps();
-        assert_eq!(control.take_steps(1.0), 0);
     }
 }

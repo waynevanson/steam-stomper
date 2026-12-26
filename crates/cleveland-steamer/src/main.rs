@@ -5,7 +5,8 @@
 //! server-authoritative lobby train; offline (`CLEVELAND_STEAMER_OFFLINE=1`)
 //! the game falls back to a local solo run.
 
-mod capture;
+#[cfg(debug_assertions)]
+mod dev;
 mod fire;
 mod game;
 mod module_bindings;
@@ -20,15 +21,25 @@ use bevy::winit::WinitSettings;
 
 fn main() {
     #[cfg(debug_assertions)]
-    prefer_x11_for_devtools();
+    dev::prefer_x11_for_devtools();
 
-    let capture = capture::CaptureConfig::from_env();
+    #[cfg(debug_assertions)]
+    let capture = dev::CaptureConfig::from_env();
+    #[cfg(debug_assertions)]
+    let capture_requested = capture.is_some();
+    #[cfg(not(debug_assertions))]
+    let capture_requested = false;
+
+    #[cfg(debug_assertions)]
     let (save_state, initial_game) = match &capture {
         Some(config) => (save::SaveState::capture(), config.scenario_state()),
         None => save::SaveState::load(),
     };
+    #[cfg(not(debug_assertions))]
+    let (save_state, initial_game) = save::SaveState::load();
+
     let mut net_config = net::NetConfig::from_env(save_state.token.clone());
-    if capture.is_some() {
+    if capture_requested {
         net_config.enabled = false;
     }
 
@@ -47,8 +58,9 @@ fn main() {
             },
             ..default()
         }),
-        // Close requests are handled by the UI so the devtools window can hide
-        // without being destroyed, and the primary window still exits cleanly.
+        // Close requests are handled by the UI so the debug-only devtools
+        // window can hide without being destroyed, and the primary window
+        // still exits cleanly.
         close_when_requested: false,
         ..default()
     }))
@@ -56,7 +68,7 @@ fn main() {
     .insert_resource(initial_game)
     .insert_resource(save_state);
 
-    if capture.is_some() {
+    if capture_requested {
         // Capture runs must keep ticking even when the window is not focused.
         app.insert_resource(WinitSettings::continuous());
     }
@@ -64,39 +76,33 @@ fn main() {
     net::add_networking(&mut app, &net_config);
     simulation::add_simulation(&mut app);
     ui::add_ui(&mut app);
+    #[cfg(debug_assertions)]
+    dev::add_dev(&mut app);
 
+    #[cfg(debug_assertions)]
     if let Some(config) = capture {
-        capture::add_capture(&mut app, config);
+        dev::add_capture(&mut app, config);
     } else {
-        app.add_systems(Update, save::autosave_system)
-            .add_systems(Last, save::save_on_exit_system);
+        add_save_systems(&mut app);
     }
+    #[cfg(not(debug_assertions))]
+    add_save_systems(&mut app);
 
     app.run();
+}
+
+fn add_save_systems(app: &mut App) {
+    app.add_systems(Update, save::autosave_system)
+        .add_systems(Last, save::save_on_exit_system);
 }
 
 fn primary_window_position() -> WindowPosition {
     #[cfg(debug_assertions)]
     {
-        // Predictable placement in debug builds so the dev window can sit beside it.
-        WindowPosition::Centered(bevy::window::MonitorSelection::Primary)
+        dev::primary_window_position()
     }
     #[cfg(not(debug_assertions))]
     {
         WindowPosition::Automatic
-    }
-}
-
-/// Wayland compositors do not let clients position top-level windows, so the
-/// devtools window would always land on top of the game window. Debug builds
-/// include the devtools, so prefer X11 (through XWayland when available) where
-/// explicit window placement works; fall back to Wayland when only it exists.
-#[cfg(debug_assertions)]
-fn prefer_x11_for_devtools() {
-    let has_display = std::env::var_os("DISPLAY").is_some_and(|value| !value.is_empty());
-    let has_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty());
-    if has_display && has_wayland {
-        std::env::remove_var("WAYLAND_DISPLAY");
-        std::env::remove_var("WAYLAND_SOCKET");
     }
 }

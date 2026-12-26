@@ -224,8 +224,8 @@ PNGs, GIFs, and contact sheets:
 
 Outputs land in `captures/<scenario>/` (for example
 `firebox-contact-sheet.png` and `textures/fire-contact-sheet.png`). Capture
-mode runs offline and never touches the player's save. See [`AGENTS.md`](AGENTS.md)
-for the full feedback-loop guide.
+mode runs offline, never touches the player's save, and is compiled into debug
+builds only. See [`AGENTS.md`](AGENTS.md) for the full feedback-loop guide.
 
 In debug builds, press `F1` to show a separate developer-only window for
 tuning the client-side fire simulation live. The window includes a transport

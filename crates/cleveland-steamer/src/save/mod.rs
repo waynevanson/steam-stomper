@@ -63,6 +63,7 @@ pub struct SaveState {
 
 impl SaveState {
     /// A save state that never reads or writes disk, used by capture runs.
+    #[cfg(debug_assertions)]
     pub fn capture() -> Self {
         Self {
             path: PathBuf::new(),
