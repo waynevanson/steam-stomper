@@ -82,6 +82,7 @@ pub(super) enum LobbyButton {
 #[derive(Component)]
 pub(super) struct LobbyVisibilityButton(pub(super) bool);
 
+/// Marker for the clickable firebox entry that shovels coal.
 #[derive(Component)]
 pub(crate) struct FurnaceButton;
 

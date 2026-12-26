@@ -42,11 +42,11 @@ pub(super) const GAUGE_PRESSURE: Color = Color::srgb(0.290, 0.514, 0.494);
 // cab panels, blued riveted iron, cast gunmetal, brass fittings, and red
 // spoked valve wheels.
 pub(super) const FIREBOX_DARK: Color = Color::srgb(0.035, 0.031, 0.031);
+pub(super) const FIREBOX_HOVER: Color = Color::srgb(0.098, 0.067, 0.047);
+pub(super) const FIREBOX_PRESSED: Color = Color::srgb(0.071, 0.047, 0.035);
 pub(super) const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
 
 pub(super) const FURNACE_CAB: Color = Color::srgb(0.055, 0.102, 0.071);
-pub(super) const FURNACE_CAB_HOVER: Color = Color::srgb(0.086, 0.153, 0.102);
-pub(super) const FURNACE_CAB_PRESSED: Color = Color::srgb(0.039, 0.075, 0.055);
 
 pub(super) const CAB_GREEN_DEEP: Color = Color::srgb(0.039, 0.075, 0.055);
 pub(super) const CAB_GREEN: Color = Color::srgb(0.110, 0.180, 0.122);

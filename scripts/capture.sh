@@ -31,8 +31,8 @@ cargo run --quiet -p cleveland-steamer
 echo
 echo "Wrote:"
 echo "  $out/contact-sheet.png        full-screen sequence overview"
-echo "  $out/firebox-contact-sheet.png furnace panel sequence overview"
+echo "  $out/firebox-contact-sheet.png firebox close-up sequence overview"
 echo "  $out/animation.gif            full-screen animation"
-echo "  $out/firebox.gif              furnace panel animation"
+echo "  $out/firebox.gif              firebox close-up animation"
 echo "  $out/frames/                  full-resolution frames"
 echo "  $out/textures/                exported fire simulation textures"

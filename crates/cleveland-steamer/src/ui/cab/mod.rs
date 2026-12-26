@@ -31,7 +31,7 @@ mod wheels;
 const SCENE_W: f32 = 372.0;
 const SCENE_H: f32 = 704.0;
 
-/// Build the complete steam-cab scene inside the furnace button.
+/// Build the complete steam-cab scene inside the furnace panel.
 pub(super) fn spawn_furnace_scene(
     parent: &mut ChildSpawnerCommands,
     fonts: &Fonts,

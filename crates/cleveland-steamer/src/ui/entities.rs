@@ -1,14 +1,12 @@
 //! UI entity spawning: the root layout, journey stats, furnace panel, and footer.
 
-use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
-use bevy::ui_widgets::{ActivateOnPress, Button};
 
 use crate::simulation::FireSimulation;
 
 use super::cab;
-use super::components::{FurnaceButton, GamePage, HudText, OptionsAction, StationBarFill};
+use super::components::{GamePage, HudText, OptionsAction, StationBarFill};
 use super::options::spawn_menu_button;
 use super::resources::Fonts;
 use super::style::*;
@@ -217,11 +215,6 @@ pub(super) fn spawn_furnace_panel(
         spawn_ornament_rule(card, CARD_INNER);
 
         card.spawn((
-            Button,
-            ActivateOnPress,
-            Hovered::default(),
-            POINTER_CURSOR,
-            FurnaceButton,
             Node {
                 width: percent(100.0),
                 flex_grow: 1.0,
@@ -241,7 +234,7 @@ pub(super) fn spawn_furnace_panel(
                 px(5.0),
             ),
         ))
-        .with_children(|button| cab::spawn_furnace_scene(button, fonts, fire_texture));
+        .with_children(|scene| cab::spawn_furnace_scene(scene, fonts, fire_texture));
     });
 }
 

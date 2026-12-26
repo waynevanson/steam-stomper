@@ -63,11 +63,11 @@ type FurnaceButtonQuery<'w, 's> = Query<
 pub(in crate::ui) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
     for (hovered, pressed, mut bg, mut border) in &mut buttons {
         let color = if pressed {
-            FURNACE_CAB_PRESSED
+            FIREBOX_PRESSED
         } else if hovered.get() {
-            FURNACE_CAB_HOVER
+            FIREBOX_HOVER
         } else {
-            FURNACE_CAB
+            FIREBOX_DARK
         };
         set_bg(&mut bg, color);
         border.set_all(if pressed {
@@ -75,7 +75,7 @@ pub(in crate::ui) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
         } else if hovered.get() {
             BRASS.with_alpha(0.82)
         } else {
-            INK_DARK
+            IRON_SEAM
         });
     }
 }

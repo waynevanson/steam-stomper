@@ -1,8 +1,10 @@
 //! Firebox door: cast-iron plates, frame, live fire window, latches, levers.
 
+use bevy::picking::hover::Hovered;
 use bevy::prelude::*;
+use bevy::ui_widgets::{ActivateOnPress, Button};
 
-use super::super::components::{FurnaceFlame, FurnaceGlow};
+use super::super::components::{FurnaceButton, FurnaceFlame, FurnaceGlow};
 use super::super::style::*;
 use super::rods::{spawn_hpipe, spawn_rod};
 use super::units::{abs_node, centered, hilite, spawn_capsule, spawn_rivet};
@@ -80,10 +82,17 @@ pub(super) fn spawn_firebox_door(parent: &mut ChildSpawnerCommands, fire_texture
                 BorderColor::all(CAST_IRON_LIGHT.with_alpha(0.35)),
             ));
 
+            // Only the firebox entry is interactive; the surrounding cab is
+            // scenery. The opening itself is the furnace button.
             let open_w = 84.0;
             let open_h = 100.0;
             frame
                 .spawn((
+                    Button,
+                    ActivateOnPress,
+                    Hovered::default(),
+                    POINTER_CURSOR,
+                    FurnaceButton,
                     Node {
                         position_type: PositionType::Absolute,
                         left: percent(50.0),
