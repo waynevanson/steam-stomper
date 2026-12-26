@@ -19,7 +19,6 @@ let
   spacetimedb = pkgs.callPackage ./nix/spacetimedb.nix { };
 
   publishDatabase = "cleveland-steamer";
-  gameDir = "games/cleveland-steamer";
 
   clientHost =
     if config.services.spacetime.listenAddress == "0.0.0.0" then
@@ -92,7 +91,7 @@ let
     publish_module() {
       ${spacetimeCli} --config-path "$cli_config" publish \
         --server ${lib.escapeShellArg spacetimeUrl} \
-        --module-path ${gameDir}/server \
+        --module-path crates/cleveland-steamer-server \
         --delete-data=always \
         --yes ${lib.escapeShellArg publishDatabase}
     }
@@ -121,13 +120,13 @@ let
     trap 'rm -rf "$bindings_dir"' EXIT
     ${spacetimeCli} --config-path "$cli_config" generate \
       --lang rust \
-      --module-path ${gameDir}/server \
+      --module-path crates/cleveland-steamer-server \
       --out-dir "$bindings_dir" \
       --yes
 
     # Only touch bindings that actually changed, so server-only edits do not
     # trigger a client rebuild and restart.
-    bindings_target=${gameDir}/client/src/module_bindings
+    bindings_target=crates/cleveland-steamer/src/module_bindings
     mkdir -p "$bindings_target"
     for generated in "$bindings_dir"/*.rs; do
       name=$(basename "$generated")
@@ -247,8 +246,8 @@ in
     restart.on = "never";
     watch = {
       paths = map watchPath [
-        "${gameDir}/server"
-        "${gameDir}/sim"
+        "crates/cleveland-steamer-server"
+        "crates/cleveland-steamer-sim"
         "crates/clicker-core/src"
         "crates/clicker-core/Cargo.toml"
         "Cargo.toml"
@@ -274,11 +273,11 @@ in
     restart.on = "never";
     watch = {
       paths = map watchPath [
-        "${gameDir}/client/src"
-        "${gameDir}/client/assets"
-        "${gameDir}/client/Cargo.toml"
-        "${gameDir}/sim/src"
-        "${gameDir}/sim/Cargo.toml"
+        "crates/cleveland-steamer/src"
+        "crates/cleveland-steamer/assets"
+        "crates/cleveland-steamer/Cargo.toml"
+        "crates/cleveland-steamer-sim/src"
+        "crates/cleveland-steamer-sim/Cargo.toml"
         "crates/clicker-core/src"
         "crates/clicker-core/Cargo.toml"
         "Cargo.toml"

@@ -2,12 +2,12 @@
 resolver = "2"
 members = [
     "crates/clicker-core",
-    "games/cleveland-steamer/client",
-    "games/cleveland-steamer/server",
-    "games/cleveland-steamer/sim",
-    "games/cookie-clicker",
+    "crates/cleveland-steamer",
+    "crates/cleveland-steamer-server",
+    "crates/cleveland-steamer-sim",
+    "crates/cookie-clicker",
 ]
-default-members = ["games/cleveland-steamer/client"]
+default-members = ["crates/cleveland-steamer"]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,7 +16,7 @@ license = "MIT OR Apache-2.0"
 
 [workspace.dependencies]
 clicker-core = { path = "crates/clicker-core" }
-cleveland-steamer-sim = { path = "games/cleveland-steamer/sim" }
+cleveland-steamer-sim = { path = "crates/cleveland-steamer-sim" }
 bevy_stdb = { path = "vendor/bevy_stdb" }
 serde = { version = "1", features = ["derive"] }
 
