@@ -102,6 +102,31 @@ pub(super) struct FurnaceFlame;
 #[derive(Component)]
 pub(super) struct FurnaceGlow;
 
+/// Full-scene overlay that hosts coal blocks flying into the firebox.
+#[derive(Component)]
+pub(super) struct CoalOverlay;
+
+/// A huge coal block tossed into the firebox on a shovel.
+#[derive(Component)]
+pub(super) struct CoalChunk {
+    /// Scene fractions for the chunk centre at launch.
+    pub(super) start: Vec2,
+    /// Quadratic Bezier control point for the toss arc.
+    pub(super) control: Vec2,
+    /// Scene fractions where the chunk drops into the firebox.
+    pub(super) end: Vec2,
+    /// Logical pixel size of the block.
+    pub(super) size: Vec2,
+    /// Elapsed seconds since launch.
+    pub(super) age: f32,
+    /// Total flight time in seconds.
+    pub(super) lifetime: f32,
+    /// Angular velocity in radians per second.
+    pub(super) spin: f32,
+    /// Initial rotation in radians.
+    pub(super) angle: f32,
+}
+
 #[derive(Component)]
 pub(super) struct NetStatusDot;
 

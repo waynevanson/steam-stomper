@@ -15,6 +15,7 @@
 //! bundle constructors.
 
 mod cab;
+mod coal;
 mod components;
 mod entities;
 mod lobby;
@@ -56,6 +57,8 @@ pub fn add_ui(app: &mut App) {
                 systems::simulate,
                 systems::tick_toast,
                 systems::animate_furnace,
+                systems::animate_coal,
+                systems::spawn_coal_on_shovel,
                 systems::update_furnace_button,
                 systems::show_feedback,
                 systems::update_options_ui,

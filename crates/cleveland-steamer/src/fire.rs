@@ -40,7 +40,7 @@ const FIRE_COOLING_RATE: f32 = 1.2;
 const SMOKE_COOLING_RATE: f32 = 0.3;
 /// Buoyancy coefficient driving upward flow from temperature.
 const LIFT: f32 = 2.9;
-/// Fraction of the firebox floor the burning bed can span at full heat.
+/// Fraction of the firebox floor the burning bed can span.
 const BED_COVERAGE: f32 = 1.0;
 /// Rate at which vertical velocity relaxes toward its target, per second.
 const ACCELERATION_RATE: f32 = 6.0;
@@ -87,7 +87,7 @@ pub struct FireTuning {
     pub smoke_cooling_rate: f32,
     /// Buoyancy coefficient driving upward flow from temperature.
     pub lift: f32,
-    /// Fraction of the firebox floor the burning bed can span at full heat.
+    /// Fraction of the firebox floor the burning bed can span.
     pub bed_coverage: f32,
     /// Rate at which vertical velocity relaxes toward its target, per second.
     pub acceleration_rate: f32,
@@ -476,8 +476,8 @@ impl FireFluid {
             return rows;
         }
 
-        // The fire bed widens with the firebox heat until it spans the floor.
-        let coverage = self.current_tuning().bed_coverage * heat;
+        // The fire bed spans the floor from wall to wall.
+        let coverage = self.current_tuning().bed_coverage;
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
             return rows;
@@ -680,7 +680,7 @@ impl FireFluid {
     }
 
     /// Render the interior temperature field into an RGBA pixel buffer,
-    /// bilinearly resampled and masked to the arch of the firebox opening.
+    /// bilinearly resampled.
     pub fn render_into(&self, pixels: &mut [u8]) {
         let width = TEXTURE_WIDTH as usize;
         let height = TEXTURE_HEIGHT as usize;
@@ -689,10 +689,6 @@ impl FireFluid {
             let v = 1.0 - (ty as f32 + 0.5) / height as f32;
             for tx in 0..width {
                 let base = (ty * width + tx) * 4;
-                if !inside_arch_mask(tx, ty, width, height) {
-                    pixels[base..base + 4].copy_from_slice(&[0, 0, 0, 0]);
-                    continue;
-                }
                 let u = (tx as f32 + 0.5) / width as f32;
                 let temperature = self.sample_temperature(u, v);
                 let pixel = fire_rgba(temperature);
@@ -700,38 +696,6 @@ impl FireFluid {
             }
         }
     }
-}
-
-/// Whether a texture pixel lies inside the firebox's arched content box.
-/// The radii mirror the node's `BorderRadius::px(110, 110, 12, 12)` less its
-/// five-pixel border, normalised against the firebox height.
-fn inside_arch_mask(x: usize, y: usize, width: usize, height: usize) -> bool {
-    let aspect = width as f32 / height as f32;
-    let nx = (x as f32 + 0.5) / height as f32;
-    let ny = (y as f32 + 0.5) / height as f32;
-    if !(0.0..=aspect).contains(&nx) || !(0.0..=1.0).contains(&ny) {
-        return false;
-    }
-    let top_radius = 105.0 / 122.0;
-    let bottom_radius = 7.0 / 122.0;
-    let corner_distance = |cx: f32, cy: f32, radius: f32| {
-        let dx = nx - cx;
-        let dy = ny - cy;
-        dx * dx + dy * dy <= radius * radius
-    };
-    if nx < top_radius && ny < top_radius {
-        return corner_distance(top_radius, top_radius, top_radius);
-    }
-    if nx > aspect - top_radius && ny < top_radius {
-        return corner_distance(aspect - top_radius, top_radius, top_radius);
-    }
-    if nx < bottom_radius && ny > 1.0 - bottom_radius {
-        return corner_distance(bottom_radius, 1.0 - bottom_radius, bottom_radius);
-    }
-    if nx > aspect - bottom_radius && ny > 1.0 - bottom_radius {
-        return corner_distance(aspect - bottom_radius, 1.0 - bottom_radius, bottom_radius);
-    }
-    true
 }
 
 /// Temperature colour ramp re-tinted to the heritage palette: ink-dark
@@ -849,7 +813,7 @@ mod tests {
     }
 
     #[test]
-    fn fire_bed_width_scales_with_heat() {
+    fn burning_bed_spans_floor_width() {
         let fluid = FireFluid::default();
         let width = |heat: f32| {
             let input = FireInput {
@@ -863,13 +827,9 @@ mod tests {
                 .filter(|&&rows| rows > 0)
                 .count()
         };
-        let cold = width(0.25);
-        let warm = width(0.5);
-        let hot = width(1.0);
-        assert!(cold > 0);
-        assert!(warm > cold);
-        assert!(hot > warm);
-        assert_eq!(hot, GRID_COLS);
+        assert_eq!(width(0.25), GRID_COLS);
+        assert_eq!(width(0.5), GRID_COLS);
+        assert_eq!(width(1.0), GRID_COLS);
     }
 
     #[test]
@@ -1042,17 +1002,6 @@ mod tests {
         assert!((fluid.sample_temperature(0.25, 0.5) - 0.2).abs() < 1e-6);
         assert!((fluid.sample_temperature(0.75, 0.5) - 0.8).abs() < 1e-6);
         assert!((fluid.sample_temperature(0.5, 0.5) - 0.5).abs() < 1e-6);
-    }
-
-    #[test]
-    fn arch_mask_clips_firebox_corners() {
-        let width = TEXTURE_WIDTH as usize;
-        let height = TEXTURE_HEIGHT as usize;
-        assert!(!inside_arch_mask(0, 0, width, height));
-        assert!(!inside_arch_mask(width - 1, 0, width, height));
-        assert!(inside_arch_mask(width / 2, 0, width, height));
-        assert!(inside_arch_mask(width / 2, height / 2, width, height));
-        assert!(inside_arch_mask(width / 2, height - 1, width, height));
     }
 
     #[test]

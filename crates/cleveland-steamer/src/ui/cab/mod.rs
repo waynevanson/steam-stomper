@@ -45,4 +45,5 @@ pub(super) fn spawn_furnace_scene(
     gauges::spawn_gauges(parent, fonts);
     wheels::spawn_handwheels(parent);
     floor::spawn_floor_and_plate(parent, fonts);
+    super::coal::spawn_coal_overlay(parent);
 }

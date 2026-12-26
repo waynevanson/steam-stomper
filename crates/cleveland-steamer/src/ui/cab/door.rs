@@ -115,7 +115,10 @@ pub(super) fn spawn_firebox_door(parent: &mut ChildSpawnerCommands, fire_texture
                         FurnaceGlow,
                     ));
                     opening.spawn((
-                        abs_node(px(0.0), px(0.0), percent(100.0), percent(100.0)),
+                        rounded_node(
+                            abs_node(px(0.0), px(0.0), percent(100.0), percent(100.0)),
+                            BorderRadius::px(8.0, 8.0, 0.0, 0.0),
+                        ),
                         ImageNode {
                             image: fire_texture.clone(),
                             image_mode: NodeImageMode::Stretch,
@@ -125,7 +128,10 @@ pub(super) fn spawn_firebox_door(parent: &mut ChildSpawnerCommands, fire_texture
                     ));
                     // A hint of shadow under the top lintel seats the fire.
                     opening.spawn((
-                        abs_node(px(0.0), px(0.0), percent(100.0), px(7.0)),
+                        rounded_node(
+                            abs_node(px(0.0), px(0.0), percent(100.0), px(7.0)),
+                            BorderRadius::px(8.0, 8.0, 0.0, 0.0),
+                        ),
                         BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.35)),
                     ));
                 });
@@ -156,6 +162,11 @@ pub(super) fn spawn_firebox_door(parent: &mut ChildSpawnerCommands, fire_texture
     spawn_rod(parent, (38.0, 86.4), (43.2, 86.4), 4.0, IRON_BODY, hilite());
     spawn_capsule(parent, 43.2, 85.4, 12.0, 30.0, IRON_MID, IRON_SEAM);
     spawn_rivet(parent, 43.2, 83.4, 12.0, IRON_LIGHT);
+}
+
+fn rounded_node(mut node: Node, radius: BorderRadius) -> Node {
+    node.border_radius = radius;
+    node
 }
 
 fn spawn_door_plate(
