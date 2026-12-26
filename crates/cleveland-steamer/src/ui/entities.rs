@@ -202,40 +202,22 @@ pub(super) fn spawn_furnace_panel(
             width: percent(100.0),
             flex_grow: 1.0,
             min_height: px(0.0),
-            flex_direction: FlexDirection::Column,
-            padding: UiRect::all(px(6.0)),
-            row_gap: px(3.0),
-            border: UiRect::all(px(1.0)),
-            border_radius: BorderRadius::all(px(5.0)),
+            border: UiRect::all(px(2.0)),
+            border_radius: BorderRadius::all(px(8.0)),
+            overflow: Overflow::clip(),
             ..default()
         },
-        paper_style(),
+        BackgroundColor(FURNACE_CAB),
+        BorderColor::all(INK_DARK),
+        BoxShadow::new(
+            Color::srgba(0.0, 0.0, 0.0, 0.35),
+            px(0.0),
+            px(2.0),
+            px(0.0),
+            px(5.0),
+        ),
     ))
-    .with_children(|card| {
-        spawn_ornament_rule(card, CARD_INNER);
-
-        card.spawn((
-            Node {
-                width: percent(100.0),
-                flex_grow: 1.0,
-                min_height: px(96.0),
-                border: UiRect::all(px(2.0)),
-                border_radius: BorderRadius::all(px(8.0)),
-                overflow: Overflow::clip(),
-                ..default()
-            },
-            BackgroundColor(FURNACE_CAB),
-            BorderColor::all(INK_DARK),
-            BoxShadow::new(
-                Color::srgba(0.0, 0.0, 0.0, 0.35),
-                px(0.0),
-                px(2.0),
-                px(0.0),
-                px(5.0),
-            ),
-        ))
-        .with_children(|scene| cab::spawn_furnace_scene(scene, fonts, fire_texture));
-    });
+    .with_children(|scene| cab::spawn_furnace_scene(scene, fonts, fire_texture));
 }
 
 pub(super) fn spawn_footer(root: &mut ChildSpawnerCommands, fonts: &Fonts) {
