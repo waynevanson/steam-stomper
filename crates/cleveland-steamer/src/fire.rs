@@ -201,6 +201,14 @@ impl Rng {
     }
 }
 
+/// Debug information attached to [`FireFluid`]: live tuning overrides from the
+/// developer panel.
+#[cfg(any(debug_assertions, test))]
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+struct FireFluidDebug {
+    tuning: FireTuning,
+}
+
 /// The Eulerian fire fluid on its padded staggered grid.
 #[derive(Clone, Debug)]
 pub struct FireFluid {
@@ -216,7 +224,8 @@ pub struct FireFluid {
     new_t: Vec<f32>,
     swirls: Vec<Swirl>,
     rng: Rng,
-    tuning: FireTuning,
+    #[cfg(any(debug_assertions, test))]
+    debug: FireFluidDebug,
 }
 
 impl Default for FireFluid {
@@ -245,21 +254,33 @@ impl FireFluid {
             new_t: vec![0.0; num_cells],
             swirls: Vec::with_capacity(MAX_SWIRLS),
             rng: Rng::new(0x5EED_F1AE_2026_0001),
-            tuning: FireTuning::default(),
+            #[cfg(any(debug_assertions, test))]
+            debug: FireFluidDebug::default(),
+        }
+    }
+
+    fn current_tuning(&self) -> FireTuning {
+        #[cfg(any(debug_assertions, test))]
+        {
+            self.debug.tuning
+        }
+        #[cfg(not(any(debug_assertions, test)))]
+        {
+            FireTuning::default()
         }
     }
 
     /// The live tuning values driving this fluid.
     #[cfg(debug_assertions)]
     pub fn tuning(&self) -> FireTuning {
-        self.tuning
+        self.debug.tuning
     }
 
     /// Replace the live tuning values; [`FireTuning::default`] restores the
     /// compiled constants.
     #[cfg(any(debug_assertions, test))]
     pub fn set_tuning(&mut self, tuning: FireTuning) {
-        self.tuning = tuning;
+        self.debug.tuning = tuning;
     }
 
     #[cfg(test)]
@@ -456,7 +477,7 @@ impl FireFluid {
         }
 
         // The fire bed widens with the firebox heat until it spans the floor.
-        let coverage = self.tuning.bed_coverage * heat;
+        let coverage = self.current_tuning().bed_coverage * heat;
         let half_span = 0.5 * coverage * cols as f32;
         if half_span <= 0.5 {
             return rows;
@@ -485,7 +506,7 @@ impl FireFluid {
     fn update_fire(&mut self, dt: f32, input: &FireInput) {
         let n = self.num_y;
         let h = self.h;
-        let tuning = self.tuning;
+        let tuning = self.current_tuning();
         let heat = input.heat();
         let choke = input.choke();
 
@@ -618,7 +639,7 @@ impl FireFluid {
 
     /// Advance the fire simulation by one fixed step.
     pub fn simulate(&mut self, dt: f32, input: &FireInput) {
-        let gravity = self.tuning.gravity;
+        let gravity = self.current_tuning().gravity;
         self.integrate(dt, gravity);
         self.solve_incompressibility(NUM_ITERATIONS, dt);
         self.extrapolate();

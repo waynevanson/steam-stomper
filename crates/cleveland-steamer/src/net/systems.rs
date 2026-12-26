@@ -4,14 +4,14 @@ use bevy::prelude::*;
 use bevy_stdb::prelude::*;
 use spacetimedb_sdk::{Identity, Table};
 
-#[cfg(debug_assertions)]
-use crate::dev::DevTransport;
 use crate::game::{game_from_lobby, GameState};
 use crate::module_bindings::{
     lobby_viewQueryTableAccess, member_viewQueryTableAccess, Lobby, LobbyViewTableAccess, Member,
     MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
+#[cfg(debug_assertions)]
+use crate::simulation::SimulationControl;
 
 use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};
@@ -57,13 +57,13 @@ pub(super) fn on_subscription_events(
     mut applied: ReadStdbSubscriptionAppliedMessage<SubKey>,
     mut errors: ReadStdbSubscriptionErrorMessage<SubKey>,
     conn: Option<Res<StdbConn>>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut state: ResMut<NetState>,
     mut game: ResMut<GameState>,
     mut board: ResMut<LobbyBoard>,
 ) {
     #[cfg(debug_assertions)]
-    let paused = transport.is_paused();
+    let paused = control.is_paused();
     #[cfg(not(debug_assertions))]
     let paused = false;
     for message in errors.read() {
@@ -120,11 +120,11 @@ pub(super) fn on_lobby_changes(
     mut changes: ReadTableChangeMessage<Lobby>,
     mut board: ResMut<LobbyBoard>,
     net: Res<NetState>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut game: ResMut<GameState>,
 ) {
     #[cfg(debug_assertions)]
-    let paused = transport.is_paused();
+    let paused = control.is_paused();
     #[cfg(not(debug_assertions))]
     let paused = false;
     for change in changes.read() {
@@ -149,11 +149,11 @@ pub(super) fn on_member_changes(
     mut changes: ReadTableChangeMessage<Member>,
     mut board: ResMut<LobbyBoard>,
     mut net: ResMut<NetState>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut game: ResMut<GameState>,
 ) {
     #[cfg(debug_assertions)]
-    let paused = transport.is_paused();
+    let paused = control.is_paused();
     #[cfg(not(debug_assertions))]
     let paused = false;
     let identity = net.identity;
@@ -263,12 +263,12 @@ fn is_auth_error_message(message: &str) -> bool {
 /// Send a server lobby tick once per second while in a lobby and not paused.
 pub(super) fn tick_lobby(
     time: Res<Time<Real>>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut state: ResMut<NetState>,
     conn: Option<Res<StdbConn>>,
 ) {
     #[cfg(debug_assertions)]
-    if transport.is_paused() {
+    if control.is_paused() {
         return;
     }
     state.tick_timer.tick(time.delta());

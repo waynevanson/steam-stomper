@@ -6,14 +6,12 @@
 //! entirely.
 
 mod capture;
-mod transport;
 mod ui;
 
 use bevy::prelude::*;
 use bevy::window::{MonitorSelection, WindowPosition};
 
 pub(crate) use capture::{add_capture, CaptureConfig};
-pub(crate) use transport::DevTransport;
 pub(crate) use ui::spawn_window;
 
 /// The debug-only fire tuning window's open state.
@@ -34,8 +32,7 @@ impl DevUi {
 
 /// Register the developer tools' resources, systems, and observers.
 pub(crate) fn add_dev(app: &mut App) {
-    app.init_resource::<DevTransport>()
-        .insert_resource(DevUi::from_env());
+    app.insert_resource(DevUi::from_env());
 
     ui::add_dev_ui(app);
 }

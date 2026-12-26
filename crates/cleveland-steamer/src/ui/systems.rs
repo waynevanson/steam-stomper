@@ -6,8 +6,6 @@ use bevy::ui::{Display, Pressed};
 use bevy::ui_widgets::Activate;
 use bevy::window::{PrimaryWindow, WindowCloseRequested};
 
-#[cfg(debug_assertions)]
-use crate::dev::DevTransport;
 use crate::game::{
     format_count, format_decimal, format_distance, group_thousands, heat_to_celsius, GameState,
     MAX_FIRE_TEMP_C, SAFETY_VALVE_PRESSURE,
@@ -40,7 +38,7 @@ pub(super) fn on_activate(
     activate: On<Activate>,
     furnace_buttons: Query<(), With<FurnaceButton>>,
     state: Res<NetState>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut game: ResMut<GameState>,
     mut toast: ResMut<Toast>,
     conn: Option<Res<StdbConn>>,
@@ -50,7 +48,7 @@ pub(super) fn on_activate(
         return;
     }
     #[cfg(debug_assertions)]
-    if transport.is_paused() {
+    if control.is_paused() {
         return;
     }
     if furnace_buttons.contains(activate.entity) {
@@ -83,7 +81,7 @@ pub(super) fn keyboard_input(
     time: Res<Time>,
     mut hold: Local<f32>,
     state: Res<NetState>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     options: Res<OptionsUi>,
     primary: Query<&Window, With<PrimaryWindow>>,
     mut game: ResMut<GameState>,
@@ -93,7 +91,7 @@ pub(super) fn keyboard_input(
 ) {
     let primary_focused = primary.iter().next().is_some_and(|window| window.focused);
     #[cfg(debug_assertions)]
-    let paused = transport.is_paused();
+    let paused = control.is_paused();
     #[cfg(not(debug_assertions))]
     let paused = false;
     if !state.can_play() || paused || !primary_focused || options.open {
@@ -370,11 +368,11 @@ pub(super) fn lobby_keyboard(
 
 pub(super) fn show_feedback(
     feedback: Res<ReducerFeedback>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut toast: ResMut<Toast>,
 ) {
     #[cfg(debug_assertions)]
-    if transport.is_paused() {
+    if control.is_paused() {
         return;
     }
     for message in feedback.drain_errors() {
@@ -607,19 +605,15 @@ pub(super) fn simulate(
     time: Res<Time>,
     state: Res<NetState>,
     mut control: ResMut<SimulationControl>,
-    #[cfg(debug_assertions)] mut transport: ResMut<DevTransport>,
     mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
 ) {
     if !state.can_play() {
         #[cfg(debug_assertions)]
-        transport.clear_pending_steps();
+        control.clear_pending_steps();
         return;
     }
-    #[cfg(debug_assertions)]
-    let steps = transport.take_steps(&mut control, time.delta_secs_f64());
-    #[cfg(not(debug_assertions))]
     let steps = control.take_steps(time.delta_secs_f64());
     if steps == 0 {
         return;
@@ -632,11 +626,11 @@ pub(super) fn simulate(
 
 pub(super) fn tick_toast(
     time: Res<Time>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut toast: ResMut<Toast>,
 ) {
     #[cfg(debug_assertions)]
-    if transport.is_paused() {
+    if control.is_paused() {
         return;
     }
     toast.tick(time.delta_secs());
@@ -691,11 +685,11 @@ type FurnaceGlowQuery<'w, 's> = Query<'w, 's, &'static mut BackgroundColor, With
 pub(super) fn animate_furnace(
     time: Res<Time>,
     game: Res<GameState>,
-    #[cfg(debug_assertions)] transport: Res<DevTransport>,
+    #[cfg(debug_assertions)] control: Res<SimulationControl>,
     mut glows: FurnaceGlowQuery,
 ) {
     #[cfg(debug_assertions)]
-    let paused = transport.is_paused();
+    let paused = control.is_paused();
     #[cfg(not(debug_assertions))]
     let paused = false;
     let elapsed = if paused { 0.0 } else { time.elapsed_secs() };

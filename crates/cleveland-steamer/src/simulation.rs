@@ -18,23 +18,43 @@ pub fn add_simulation(app: &mut App) {
     app.init_resource::<SimulationControl>();
 }
 
+/// Debug information attached to [`SimulationControl`]: pause state and queued
+/// step requests from the developer transport.
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct SimulationDebug {
+    paused: bool,
+    pending_steps: usize,
+}
+
 /// Application-wide simulation fixed-tick accumulator.
 #[derive(Resource, Default)]
 pub(crate) struct SimulationControl {
     accumulator: f64,
+    #[cfg(debug_assertions)]
+    debug: SimulationDebug,
 }
 
 impl SimulationControl {
-    /// Discard partial frame time, used when the debug transport pauses or
-    /// resumes the simulation.
-    #[cfg(debug_assertions)]
-    pub(crate) fn reset_accumulator(&mut self) {
-        self.accumulator = 0.0;
+    /// Consume elapsed frame time and return how many fixed simulation ticks
+    /// should run this frame, including any queued debug steps.
+    pub(crate) fn take_steps(&mut self, dt: f64) -> usize {
+        #[cfg(debug_assertions)]
+        {
+            let queued = std::mem::take(&mut self.debug.pending_steps);
+            if self.debug.paused {
+                self.accumulator = 0.0;
+                return queued;
+            }
+            queued + self.advance_steps(dt)
+        }
+        #[cfg(not(debug_assertions))]
+        {
+            self.advance_steps(dt)
+        }
     }
 
-    /// Consume elapsed frame time and return how many fixed simulation ticks
-    /// should run this frame.
-    pub(crate) fn take_steps(&mut self, dt: f64) -> usize {
+    fn advance_steps(&mut self, dt: f64) -> usize {
         self.accumulator =
             (self.accumulator + dt.max(0.0)).min(SIM_TICK_SECONDS * MAX_FRAME_TICKS as f64);
         let mut steps = 0;
@@ -43,6 +63,39 @@ impl SimulationControl {
             steps += 1;
         }
         steps
+    }
+
+    /// Whether the developer transport has paused the game simulation.
+    #[cfg(debug_assertions)]
+    pub(crate) fn is_paused(&self) -> bool {
+        self.debug.paused
+    }
+
+    /// Pause the simulation and discard partial frame time.
+    #[cfg(debug_assertions)]
+    pub(crate) fn pause(&mut self) {
+        self.debug.paused = true;
+        self.accumulator = 0.0;
+    }
+
+    /// Resume normal time-driven simulation.
+    #[cfg(debug_assertions)]
+    pub(crate) fn resume(&mut self) {
+        self.debug.paused = false;
+        self.accumulator = 0.0;
+    }
+
+    /// Pause and queue `ticks` fixed steps for the next [`Self::take_steps`].
+    #[cfg(debug_assertions)]
+    pub(crate) fn step(&mut self, ticks: usize) {
+        self.pause();
+        self.debug.pending_steps = self.debug.pending_steps.saturating_add(ticks);
+    }
+
+    /// Drop queued steps without running them.
+    #[cfg(debug_assertions)]
+    pub(crate) fn clear_pending_steps(&mut self) {
+        self.debug.pending_steps = 0;
     }
 }
 
@@ -139,5 +192,35 @@ mod tests {
         let mut control = SimulationControl::default();
         assert_eq!(control.take_steps(1.0), MAX_FRAME_TICKS);
         assert_eq!(control.take_steps(SIM_TICK_SECONDS * 2.0), 2);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn paused_control_consumes_no_time() {
+        let mut control = SimulationControl::default();
+        control.pause();
+        assert_eq!(control.take_steps(1.0), 0);
+        control.resume();
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 0);
+        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.5), 1);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn queued_steps_run_while_paused() {
+        let mut control = SimulationControl::default();
+        control.step(25);
+        assert!(control.is_paused());
+        assert_eq!(control.take_steps(1.0), 25);
+        assert_eq!(control.take_steps(1.0), 0);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn pending_steps_can_be_cleared() {
+        let mut control = SimulationControl::default();
+        control.step(5);
+        control.clear_pending_steps();
+        assert_eq!(control.take_steps(1.0), 0);
     }
 }

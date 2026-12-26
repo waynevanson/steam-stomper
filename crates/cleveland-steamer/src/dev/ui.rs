@@ -24,7 +24,6 @@ use crate::simulation::{FireSimulation, SimulationControl};
 use crate::ui::style::{BRASS, INK_DARK, PANEL_LIGHT, POINTER_CURSOR};
 use crate::ui::Fonts;
 
-use super::transport::DevTransport;
 use super::DevUi;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
@@ -749,28 +748,27 @@ fn on_reset_activate(
 fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
-    mut transport: ResMut<DevTransport>,
     mut control: ResMut<SimulationControl>,
 ) {
     let Ok(action) = actions.get(activate.entity) else {
         return;
     };
     match *action {
-        TransportAction::Pause => transport.pause(&mut control),
-        TransportAction::Continue => transport.resume(&mut control),
-        TransportAction::Forward(ticks) => transport.step(ticks as usize, &mut control),
+        TransportAction::Pause => control.pause(),
+        TransportAction::Continue => control.resume(),
+        TransportAction::Forward(ticks) => control.step(ticks as usize),
     }
 }
 
 fn sync_transport_status(
     ui: Res<DevUi>,
-    transport: Res<DevTransport>,
+    control: Res<SimulationControl>,
     mut texts: Query<&mut Text, With<TransportStatus>>,
 ) {
     if !ui.open {
         return;
     }
-    let label = if transport.is_paused() {
+    let label = if control.is_paused() {
         "PAUSED"
     } else {
         "PLAYING"
