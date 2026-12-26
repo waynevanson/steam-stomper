@@ -679,41 +679,6 @@ impl FireFluid {
             }
         }
     }
-
-    /// Copy the dynamic simulation state so it can be restored later.
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn snapshot(&self) -> FireFluidSnapshot {
-        FireFluidSnapshot {
-            u: self.u.clone(),
-            v: self.v.clone(),
-            t: self.t.clone(),
-            swirls: self.swirls.clone(),
-            rng_state: self.rng.state,
-        }
-    }
-
-    /// Restore dynamic simulation state from a previous snapshot, keeping the
-    /// current tuning values.
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn restore(&mut self, snapshot: &FireFluidSnapshot) {
-        debug_assert_eq!(snapshot.u.len(), self.u.len());
-        self.u.copy_from_slice(&snapshot.u);
-        self.v.copy_from_slice(&snapshot.v);
-        self.t.copy_from_slice(&snapshot.t);
-        self.swirls.clone_from(&snapshot.swirls);
-        self.rng.state = snapshot.rng_state;
-    }
-}
-
-/// A restorable point in the fire simulation's fixed-step timeline.
-#[cfg_attr(not(debug_assertions), allow(dead_code))]
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct FireFluidSnapshot {
-    u: Vec<f32>,
-    v: Vec<f32>,
-    t: Vec<f32>,
-    swirls: Vec<Swirl>,
-    rng_state: u64,
 }
 
 /// Whether a texture pixel lies inside the firebox's arched content box.
@@ -860,23 +825,6 @@ mod tests {
             assert!((0.0..=1.0).contains(value));
         }
         assert!(!fluid.swirls.is_empty(), "fire should seed turbulence");
-    }
-
-    #[test]
-    fn snapshot_restore_replays_identically() {
-        let mut fluid = FireFluid::default();
-        let input = hot_input();
-        let start = fluid.snapshot();
-        for _ in 0..30 {
-            fluid.simulate(1.0 / 60.0, &input);
-        }
-        let expected = fluid.snapshot();
-
-        fluid.restore(&start);
-        for _ in 0..30 {
-            fluid.simulate(1.0 / 60.0, &input);
-        }
-        assert_eq!(fluid.snapshot(), expected);
     }
 
     #[test]

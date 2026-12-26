@@ -229,9 +229,8 @@ for the full feedback-loop guide.
 
 In debug builds, press `F1` to show a separate developer-only window for
 tuning the client-side fire simulation live. The window includes a transport
-for pausing the whole game simulation, continuing, stepping forward or
-rewinding the game in fixed ticks by 1, 10, 100, or 1000, and resetting to the
-baseline captured when the window opened. The window starts hidden; set
+for pausing the whole game simulation, continuing, and stepping forward in
+fixed ticks by 1, 10, 100, or 1000. The window starts hidden; set
 `CLEVELAND_STEAMER_DEV_UI=1` to open it on startup. Release builds do not
 include the window. The simulation is client-only, so these knobs never
 affect the server authoritative game rules.

@@ -18,10 +18,8 @@ use super::components::{
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-#[cfg(debug_assertions)]
-use super::playback::DevPlayback;
 use super::resources::{
-    advance_tick, DevUi, FireSimulation, LobbyUi, OptionsUi, SimulationControl, Toast,
+    advance_tick, FireSimulation, LobbyUi, OptionsUi, SimulationControl, Toast,
 };
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
@@ -598,18 +596,11 @@ pub(super) fn update_lobby_ui(
 pub(super) fn simulate(
     time: Res<Time>,
     state: Res<NetState>,
-    dev: Res<DevUi>,
     mut control: ResMut<SimulationControl>,
     mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
-    #[cfg(debug_assertions)] mut playback: ResMut<DevPlayback>,
 ) {
-    #[cfg(debug_assertions)]
-    playback.sync_recording(dev.open, &game, &fire);
-    #[cfg(not(debug_assertions))]
-    let _ = &dev;
-
     if !state.can_play() {
         return;
     }
@@ -619,10 +610,6 @@ pub(super) fn simulate(
     }
     for _ in 0..steps {
         advance_tick(&mut game, &mut fire);
-        #[cfg(debug_assertions)]
-        if dev.open {
-            playback.record_tick(&game, &fire);
-        }
     }
     fire.render(&mut images);
 }

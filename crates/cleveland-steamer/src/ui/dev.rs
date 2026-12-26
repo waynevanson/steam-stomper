@@ -22,8 +22,7 @@ use bevy::window::{
 use crate::fire::FireTuning;
 use crate::game::GameState;
 
-use super::playback::DevPlayback;
-use super::resources::{DevUi, FireSimulation, Fonts, SimulationControl};
+use super::resources::{advance_tick, DevUi, FireSimulation, Fonts, SimulationControl};
 use super::style::*;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
@@ -52,9 +51,7 @@ struct DevResetButton;
 enum TransportAction {
     Pause,
     Continue,
-    Reverse(u32),
     Forward(u32),
-    Reset,
 }
 
 #[derive(Component)]
@@ -344,18 +341,6 @@ fn spawn_panel(commands: &mut Commands, fonts: &Fonts, camera: Entity) {
                 &[
                     ("PAUSE", TransportAction::Pause),
                     ("CONTINUE", TransportAction::Continue),
-                    ("RESET", TransportAction::Reset),
-                ],
-            );
-            spawn_transport_row(
-                panel,
-                fonts,
-                "REVERSE",
-                &[
-                    ("-1", TransportAction::Reverse(1)),
-                    ("-10", TransportAction::Reverse(10)),
-                    ("-100", TransportAction::Reverse(100)),
-                    ("-1000", TransportAction::Reverse(1000)),
                 ],
             );
             spawn_transport_row(
@@ -370,7 +355,7 @@ fn spawn_panel(commands: &mut Commands, fonts: &Fonts, camera: Entity) {
                 ],
             );
             panel.spawn((
-                Text::new("PLAYING  ·  0 TICKS IN HISTORY"),
+                Text::new("PLAYING"),
                 TextFont {
                     font: fonts.bold.clone().into(),
                     font_size: FontSize::Px(10.0),
@@ -441,11 +426,6 @@ fn spawn_transport_button(
     label: &str,
     action: TransportAction,
 ) {
-    let background = if matches!(action, TransportAction::Reset) {
-        RESET_BUTTON
-    } else {
-        DEV_TRACK
-    };
     row.spawn((
         Button,
         ActivateOnPress,
@@ -461,7 +441,7 @@ fn spawn_transport_button(
             border_radius: BorderRadius::all(px(2.0)),
             ..default()
         },
-        BackgroundColor(background),
+        BackgroundColor(DEV_TRACK),
         BorderColor::all(BRASS.with_alpha(0.7)),
     ))
     .with_children(|button| {
@@ -741,7 +721,6 @@ fn on_slider_change(
     change: On<ValueChange<f32>>,
     sliders: Query<&DevSlider>,
     mut fire: ResMut<FireSimulation>,
-    mut playback: ResMut<DevPlayback>,
 ) {
     let Ok(slider) = sliders.get(change.source) else {
         return;
@@ -751,18 +730,15 @@ fn on_slider_change(
     let mut tuning = fire.fluid.tuning();
     slider.0.set(&mut tuning, value);
     fire.fluid.set_tuning(tuning);
-    playback.truncate_future();
 }
 
 fn on_reset_activate(
     activate: On<Activate>,
     reset_buttons: Query<(), With<DevResetButton>>,
     mut fire: ResMut<FireSimulation>,
-    mut playback: ResMut<DevPlayback>,
 ) {
     if reset_buttons.contains(activate.entity) {
         fire.fluid.set_tuning(FireTuning::default());
-        playback.truncate_future();
     }
 }
 
@@ -770,7 +746,6 @@ fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
     mut control: ResMut<SimulationControl>,
-    mut playback: ResMut<DevPlayback>,
     mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
     mut images: ResMut<Assets<Image>>,
@@ -781,17 +756,12 @@ fn on_transport_activate(
     match *action {
         TransportAction::Pause => control.set_paused(true),
         TransportAction::Continue => control.set_paused(false),
-        TransportAction::Reverse(ticks) => {
-            control.set_paused(true);
-            playback.step_back(ticks as usize, &mut game, &mut fire, &mut images);
-        }
         TransportAction::Forward(ticks) => {
             control.set_paused(true);
-            playback.step_forward(ticks as usize, &mut game, &mut fire, &mut images);
-        }
-        TransportAction::Reset => {
-            control.reset_accumulator();
-            playback.reset_to_baseline(&mut game, &mut fire, &mut images);
+            for _ in 0..ticks {
+                advance_tick(&mut game, &mut fire);
+            }
+            fire.render(&mut images);
         }
     }
 }
@@ -799,25 +769,19 @@ fn on_transport_activate(
 fn sync_transport_status(
     ui: Res<DevUi>,
     control: Res<SimulationControl>,
-    playback: Res<DevPlayback>,
     mut texts: Query<&mut Text, With<TransportStatus>>,
 ) {
     if !ui.open {
         return;
     }
-    let state = if control.is_paused() {
+    let label = if control.is_paused() {
         "PAUSED"
     } else {
         "PLAYING"
     };
-    let label = format!(
-        "{state}  ·  {}/{} TICKS",
-        playback.cursor(),
-        playback.recorded_ticks()
-    );
     for mut body in &mut texts {
         if body.0 != label {
-            body.0 = label.clone();
+            body.0 = label.to_string();
         }
     }
 }

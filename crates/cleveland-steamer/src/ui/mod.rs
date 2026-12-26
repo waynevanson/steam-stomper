@@ -15,8 +15,6 @@ mod components;
 #[cfg(debug_assertions)]
 mod dev;
 mod entities;
-#[cfg(debug_assertions)]
-mod playback;
 mod resources;
 mod style;
 mod systems;
@@ -63,8 +61,5 @@ pub fn add_ui(app: &mut App) {
         );
 
     #[cfg(debug_assertions)]
-    {
-        app.init_resource::<playback::DevPlayback>();
-        dev::add_dev_ui(app);
-    }
+    dev::add_dev_ui(app);
 }

@@ -5,9 +5,7 @@ use bevy::image::ImageSampler;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
-use crate::fire::{
-    FireFluid, FireFluidSnapshot, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_WIDTH,
-};
+use crate::fire::{FireFluid, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_WIDTH};
 use crate::game::{GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED};
 
 use super::components::LobbyField;
@@ -44,11 +42,6 @@ impl SimulationControl {
         if paused {
             self.accumulator = 0.0;
         }
-    }
-
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn reset_accumulator(&mut self) {
-        self.accumulator = 0.0;
     }
 
     /// Consume elapsed frame time and return how many fixed simulation ticks
@@ -120,17 +113,6 @@ impl FireSimulation {
                 data.copy_from_slice(&self.pixels);
             }
         }
-    }
-
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn warmed(&self) -> bool {
-        self.warmed
-    }
-
-    #[cfg_attr(not(debug_assertions), allow(dead_code))]
-    pub(crate) fn restore_state(&mut self, fluid: &FireFluidSnapshot, warmed: bool) {
-        self.fluid.restore(fluid);
-        self.warmed = warmed;
     }
 
     /// A raw copy of the last rendered temperature texture, for capture.
@@ -264,14 +246,5 @@ mod tests {
         let mut control = SimulationControl::default();
         assert_eq!(control.take_steps(1.0), MAX_FRAME_TICKS);
         assert_eq!(control.take_steps(SIM_TICK_SECONDS * 2.0), 2);
-    }
-
-    #[test]
-    fn reset_accumulator_discards_partial_time() {
-        let mut control = SimulationControl::default();
-        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 0);
-        control.reset_accumulator();
-        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 0);
-        assert_eq!(control.take_steps(SIM_TICK_SECONDS * 0.75), 1);
     }
 }
