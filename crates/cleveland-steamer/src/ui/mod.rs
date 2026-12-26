@@ -7,14 +7,19 @@
 //! backhead: riveted iron, brass gauges, red handwheel valves, and a firebox
 //! door whose window shows the live fire simulation.
 //!
-//! The module is split by ECS role: [`components`] holds UI components,
-//! [`resources`] holds UI resources, [`entities`] spawns the UI hierarchy, and
-//! [`systems`] contains the input, observer, animation, and HUD systems.
-//! [`style`] holds the shared palette and bundle constructors.
+//! The module is split by ECS role and screen: [`components`] holds UI
+//! components, [`resources`] holds UI resources, [`cab`] builds the steam-cab
+//! furnace scene, [`entities`] spawns the main game page, [`lobby`] and
+//! [`options`] build the other pages, and [`systems`] contains the input,
+//! observer, animation, and HUD systems. [`style`] holds the shared palette and
+//! bundle constructors.
 
 mod cab;
 mod components;
 mod entities;
+mod lobby;
+mod lobby_controls;
+mod options;
 mod resources;
 pub(crate) mod style;
 mod systems;

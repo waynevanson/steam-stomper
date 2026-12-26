@@ -170,3 +170,44 @@ pub(super) fn heading_label(value: &str, fonts: &Fonts, color: Color, size: f32)
         LetterSpacing::Px((size * 0.07).clamp(0.4, 1.1)),
     )
 }
+
+pub(super) fn spawn_ornament_rule(parent: &mut ChildSpawnerCommands, color: Color) {
+    parent
+        .spawn(Node {
+            width: percent(100.0),
+            height: px(6.0),
+            align_items: AlignItems::Center,
+            column_gap: px(5.0),
+            ..default()
+        })
+        .with_children(|row| {
+            row.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+            ));
+            row.spawn((
+                Node {
+                    width: px(4.0),
+                    height: px(4.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+                UiTransform {
+                    rotation: Rot2::radians(std::f32::consts::FRAC_PI_4),
+                    ..default()
+                },
+            ));
+            row.spawn((
+                Node {
+                    flex_grow: 1.0,
+                    height: px(1.0),
+                    ..default()
+                },
+                BackgroundColor(color),
+            ));
+        });
+}
