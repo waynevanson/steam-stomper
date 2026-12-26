@@ -29,14 +29,10 @@ pub(super) enum GaugeKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GaugeRole {
-    /// Mercury column inside the thermometer, sized by height percent.
-    ThermometerFill,
-    /// Colour of the thermometer bulb.
-    ThermometerBulb,
-    /// Rotating pivot for the pressure gauge needle.
-    PressureNeedle,
-    /// Colour of the pressure gauge needle itself.
-    PressureNeedleInk,
+    /// Rotating pivot for a gauge needle.
+    Needle,
+    /// Colour of a gauge needle itself.
+    NeedleInk,
 }
 
 #[derive(Component, Clone, Copy)]

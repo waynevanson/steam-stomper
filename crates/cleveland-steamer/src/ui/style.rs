@@ -12,7 +12,6 @@ use super::resources::Fonts;
 // antique brass, drawn from late-nineteenth-century railway posters and ledgers.
 pub(super) const BG: Color = Color::srgb(0.078, 0.137, 0.110);
 pub(crate) const BRASS: Color = Color::srgb(0.824, 0.682, 0.388);
-pub(super) const BRASS_DEEP: Color = Color::srgb(0.612, 0.478, 0.227);
 pub(super) const FOOTER_DIM: Color = Color::srgb(0.792, 0.741, 0.620);
 
 // Parchment panels and cards.
@@ -34,25 +33,60 @@ pub(super) const GOLD: Color = Color::srgb(0.420, 0.298, 0.102);
 pub(super) const GREEN: Color = Color::srgb(0.118, 0.298, 0.180);
 pub(super) const RED: Color = Color::srgb(0.549, 0.141, 0.110);
 
-pub(super) const OUTLINE: Color = Color::srgb(0.106, 0.071, 0.047);
-
-// Brass-bezelled instruments on the parchment gauge card.
-pub(super) const GAUGE_TRACK: Color = Color::srgb(0.122, 0.098, 0.082);
+// Gauges and warning tones.
 pub(super) const GAUGE_WARNING: Color = Color::srgb(1.0, 0.451, 0.322);
-
 pub(super) const GAUGE_HEAT: Color = Color::srgb(0.890, 0.369, 0.192);
 pub(super) const GAUGE_PRESSURE: Color = Color::srgb(0.290, 0.514, 0.494);
 
-pub(super) const FURNACE_BRICK: Color = Color::srgb(0.435, 0.184, 0.129);
-pub(super) const FURNACE_BRICK_HOVER: Color = Color::srgb(0.502, 0.220, 0.149);
-pub(super) const FURNACE_BRICK_PRESSED: Color = Color::srgb(0.349, 0.141, 0.098);
-pub(super) const FURNACE_MORTAR: Color = Color::srgb(0.235, 0.122, 0.086);
-pub(super) const FURNACE_IRON: Color = Color::srgb(0.165, 0.141, 0.125);
-pub(super) const FIREBOX_DARK: Color = Color::srgb(0.063, 0.043, 0.035);
+// Furnace cab scene, sampled from a steam locomotive backhead: bottle-green
+// cab panels, blued riveted iron, cast gunmetal, brass fittings, and red
+// spoked valve wheels.
+pub(super) const FIREBOX_DARK: Color = Color::srgb(0.035, 0.031, 0.031);
 pub(super) const FIRE_DEEP: Color = Color::srgb(0.639, 0.165, 0.063);
 
-// Pressure dial geometry: the needle sweeps 240 degrees, from lower-left
-// (zero) through top-centre (half) to lower-right (full scale).
+pub(super) const FURNACE_CAB: Color = Color::srgb(0.055, 0.102, 0.071);
+pub(super) const FURNACE_CAB_HOVER: Color = Color::srgb(0.086, 0.153, 0.102);
+pub(super) const FURNACE_CAB_PRESSED: Color = Color::srgb(0.039, 0.075, 0.055);
+
+pub(super) const CAB_GREEN_DEEP: Color = Color::srgb(0.039, 0.075, 0.055);
+pub(super) const CAB_GREEN: Color = Color::srgb(0.110, 0.180, 0.122);
+pub(super) const CAB_GREEN_MID: Color = Color::srgb(0.180, 0.282, 0.180);
+pub(super) const CAB_GREEN_LIGHT: Color = Color::srgb(0.243, 0.376, 0.247);
+pub(super) const CAB_GREEN_TRIM: Color = Color::srgb(0.369, 0.514, 0.322);
+pub(super) const CAB_WINDOW: Color = Color::srgb(0.760, 0.800, 0.847);
+
+pub(super) const BACKHEAD: Color = Color::srgb(0.110, 0.114, 0.133);
+pub(super) const BACKHEAD_MID: Color = Color::srgb(0.161, 0.169, 0.204);
+pub(super) const BACKHEAD_LIGHT: Color = Color::srgb(0.243, 0.259, 0.314);
+
+pub(super) const IRON_SEAM: Color = Color::srgb(0.039, 0.043, 0.055);
+pub(super) const IRON_DARK: Color = Color::srgb(0.078, 0.086, 0.110);
+pub(super) const IRON_BODY: Color = Color::srgb(0.137, 0.149, 0.184);
+pub(super) const IRON_MID: Color = Color::srgb(0.235, 0.255, 0.310);
+pub(super) const IRON_LIGHT: Color = Color::srgb(0.380, 0.416, 0.494);
+pub(super) const IRON_GLINT: Color = Color::srgb(0.647, 0.694, 0.780);
+pub(super) const CAST_IRON: Color = Color::srgb(0.305, 0.329, 0.408);
+pub(super) const CAST_IRON_LIGHT: Color = Color::srgb(0.482, 0.514, 0.612);
+pub(super) const STEEL_PLATE_EDGE: Color = Color::srgb(0.302, 0.329, 0.392);
+pub(super) const FLOOR_STEEL: Color = Color::srgb(0.545, 0.592, 0.678);
+pub(super) const FLOOR_HIGHLIGHT: Color = Color::srgb(0.690, 0.733, 0.808);
+
+pub(super) const WHEEL_RED: Color = Color::srgb(0.839, 0.278, 0.157);
+pub(super) const WHEEL_RED_BRIGHT: Color = Color::srgb(0.949, 0.404, 0.231);
+pub(super) const WHEEL_RED_DARK: Color = Color::srgb(0.510, 0.133, 0.075);
+
+pub(super) const GAUGE_FACE: Color = Color::srgb(0.961, 0.886, 0.714);
+pub(super) const GAUGE_INK: Color = Color::srgb(0.090, 0.075, 0.055);
+pub(super) const BRASS_HIGHLIGHT: Color = Color::srgb(0.949, 0.820, 0.502);
+pub(super) const BRASS_MID: Color = Color::srgb(0.741, 0.588, 0.302);
+pub(super) const BRASS_SHADOW: Color = Color::srgb(0.388, 0.294, 0.133);
+
+pub(super) const PLAQUE_BG: Color = Color::srgb(0.063, 0.055, 0.047);
+pub(super) const PLAQUE_EDGE: Color = Color::srgb(0.596, 0.478, 0.263);
+pub(super) const PLAQUE_TEXT: Color = Color::srgb(0.941, 0.894, 0.776);
+
+// Gauge dial geometry: the needle sweeps 240 degrees, from lower-left (zero)
+// through top-centre (half) to lower-right (full scale).
 pub(super) const PRESSURE_START_DEG: f32 = -120.0;
 pub(super) const PRESSURE_SWEEP_DEG: f32 = 240.0;
 

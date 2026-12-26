@@ -17,11 +17,13 @@ file, and exit on their own.
 Then inspect the outputs with Zed's `read_file` tool (it renders PNG and GIF
 images):
 
-1. `captures/<scenario>/firebox-contact-sheet.png` — a grid of frames zoomed
-   on the firebox, best for judging flame shape and motion.
+1. `captures/<scenario>/firebox-contact-sheet.png` — a grid of frames of the
+   furnace panel (the steam-cab scene), best for judging the cab hardware,
+   gauges, and flame motion.
 2. `captures/<scenario>/contact-sheet.png` — a grid of full-screen frames.
 3. `captures/<scenario>/frames/frame-000.png` … — exact full-resolution frames.
-4. `captures/<scenario>/furnace/frame-000.png` … — full-resolution firebox crops.
+4. `captures/<scenario>/furnace/frame-000.png` … — full-resolution furnace panel
+   crops.
 5. `captures/<scenario>/textures/fire-contact-sheet.png` and
    `fire-000.png` … — the raw simulation temperature frames on a firebox-dark
    background with alpha preserved.

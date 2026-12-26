@@ -653,7 +653,6 @@ type GaugePartQuery<'w, 's> = Query<
     's,
     (
         &'static GaugePart,
-        &'static mut Node,
         &'static mut BackgroundColor,
         &'static mut UiTransform,
     ),
@@ -663,11 +662,11 @@ type GaugePartQuery<'w, 's> = Query<
 pub(super) fn update_furnace_button(mut buttons: FurnaceButtonQuery) {
     for (hovered, pressed, mut bg, mut border) in &mut buttons {
         let color = if pressed {
-            FURNACE_BRICK_PRESSED
+            FURNACE_CAB_PRESSED
         } else if hovered.get() {
-            FURNACE_BRICK_HOVER
+            FURNACE_CAB_HOVER
         } else {
-            FURNACE_BRICK
+            FURNACE_CAB
         };
         set_bg(&mut bg, color);
         border.set_all(if pressed {
@@ -766,9 +765,9 @@ pub(super) fn update_hud(
                 };
                 set_text(&mut text, label);
                 let tone = if in_recommended(info.current, info.recommended) {
-                    INK
+                    PLAQUE_TEXT
                 } else {
-                    RED
+                    GAUGE_WARNING
                 };
                 set_color(&mut color, tone);
             }
@@ -894,31 +893,21 @@ pub(super) fn update_hud(
         }
     }
 
-    for (part, mut node, mut bg, mut transform) in &mut gauge_parts {
+    for (part, mut bg, mut transform) in &mut gauge_parts {
         let info = gauge_info(&game, part.kind);
         let denom = info.max.max(MIN_GAUGE_SCALE);
         let fraction = (info.current / denom).clamp(0.0, 1.0) as f32;
         let in_range = in_recommended(info.current, info.recommended);
         let warning_tone = if in_range { info.accent } else { GAUGE_WARNING };
         match part.role {
-            GaugeRole::ThermometerFill => {
-                let height = percent(fraction * 100.0);
-                if node.height != height {
-                    node.height = height;
-                }
-                set_bg(&mut bg, warning_tone);
-            }
-            GaugeRole::ThermometerBulb => {
-                set_bg(&mut bg, warning_tone);
-            }
-            GaugeRole::PressureNeedle => {
+            GaugeRole::Needle => {
                 let degrees = PRESSURE_START_DEG + PRESSURE_SWEEP_DEG * fraction;
                 let rotation = Rot2::radians(degrees.to_radians());
                 if transform.rotation != rotation {
                     transform.rotation = rotation;
                 }
             }
-            GaugeRole::PressureNeedleInk => {
+            GaugeRole::NeedleInk => {
                 set_bg(&mut bg, warning_tone);
             }
         }

@@ -3,14 +3,16 @@
 //! The interface is styled as a late-Victorian railway parlour: bottle-green
 //! striped walls, aged parchment cards with brass double rules, engraved
 //! small-cap headings, and tall nineteenth-century serif figures. The journey
-//! readout runs across the top, the firebox furnace fills the middle, and the
-//! coal, heat, and pressure gauges sit underneath it.
+//! readout runs across the top, and the middle is the steam cab's boiler
+//! backhead: riveted iron, brass gauges, red handwheel valves, and a firebox
+//! door whose window shows the live fire simulation.
 //!
 //! The module is split by ECS role: [`components`] holds UI components,
 //! [`resources`] holds UI resources, [`entities`] spawns the UI hierarchy, and
 //! [`systems`] contains the input, observer, animation, and HUD systems.
 //! [`style`] holds the shared palette and bundle constructors.
 
+mod cab;
 mod components;
 mod entities;
 mod resources;
