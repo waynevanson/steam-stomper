@@ -2039,13 +2039,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "cookie-clicker"
-version = "0.1.0"
-dependencies = [
- "clicker-core",
-]
-
-[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -51,11 +51,10 @@ last stop and no ending: the distance counter only goes up.
 The repository is a Cargo workspace with every crate under `crates/`.
 `crates/clicker-core/` is a shared data-driven incremental-game engine,
 `crates/cleveland-steamer/` is the Bevy client,
-`crates/cleveland-steamer-server/` is the SpacetimeDB module,
-`crates/cleveland-steamer-sim/` holds the pure simulation rules for this game,
-and `crates/cookie-clicker/` is a Cookie Clicker-style reference game built on
-the engine. The client runs on Linux, macOS, and Windows; the dev shell and Nix
-packages cover Linux and macOS.
+`crates/cleveland-steamer-server/` is the SpacetimeDB module, and
+`crates/cleveland-steamer-sim/` holds the pure simulation rules for this game.
+The client runs on Linux, macOS, and Windows; the dev shell and Nix packages
+cover Linux and macOS.
 
 ### With Nix and devenv
 
@@ -103,7 +102,7 @@ workspace checks, use Cargo directly:
 
 - `cargo check --workspace --all-targets`
 - `cargo clippy --workspace --all-targets -- -D warnings`
-- `cargo test -p clicker-core -p cookie-clicker -p cleveland-steamer -p cleveland-steamer-sim`
+- `cargo test -p clicker-core -p cleveland-steamer -p cleveland-steamer-sim`
 - `cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown`
 
 Failed builds leave the watcher running, so fixing the error and saving is
@@ -128,7 +127,7 @@ cargo build --release -p cleveland-steamer
 # target/release/cleveland-steamer(.exe)
 ```
 
-## Shared clicker engine and reference game
+## Shared clicker engine
 
 `crates/clicker-core/` is the reusable incremental-game kernel: resources,
 click actions, repeatable producers with cost curves, upgrades and scoped
@@ -136,16 +135,6 @@ modifiers, achievements, prestige resets, timed events with weighted rewards,
 a dynamic formula hook, deterministic RNG, and fixed-step catch-up. A game
 describes its economy as a `GameSpec`; `clicker_core::Clicker` evaluates it and
 keeps a serialisable `IncrementalState`.
-
-`crates/cookie-clicker/` is the reference game built on that engine: buildings
-with `1.15^n` costs, click and CpS upgrades, achievement milk feeding kitten
-upgrades, golden-cookie Frenzy / Click Frenzy / Lucky rewards, and ascension
-into Heavenly Chips. Run the headless terminal demo with:
-
-```sh
-cargo run -p cookie-clicker
-cargo test -p clicker-core -p cookie-clicker
-```
 
 Cleveland Steamer's `sim` crate uses `clicker-core`'s step clock and the client
 reuses its number formatters; its non-linear firebox rules stay bespoke in
@@ -249,7 +238,7 @@ affect the server authoritative game rules.
 
 ```sh
 cargo fmt --all --check
-cargo test -p clicker-core -p cookie-clicker -p cleveland-steamer -p cleveland-steamer-sim
+cargo test -p clicker-core -p cleveland-steamer -p cleveland-steamer-sim
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check --workspace
 cargo check -p cleveland-steamer-server --target wasm32-unknown-unknown

@@ -234,7 +234,6 @@ in
     echo "  publish                            publish the server module and regenerate client bindings"
     echo "  spacetime-ping                     check the local node"
     echo "  cargo run -p cleveland-steamer     run the client by itself"
-    echo "  cargo run -p cookie-clicker        run the Cookie Clicker reference demo"
     echo ""
   '';
 

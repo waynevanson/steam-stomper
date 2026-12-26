@@ -5,7 +5,6 @@ members = [
     "crates/cleveland-steamer",
     "crates/cleveland-steamer-server",
     "crates/cleveland-steamer-sim",
-    "crates/cookie-clicker",
 ]
 default-members = ["crates/cleveland-steamer"]
 
