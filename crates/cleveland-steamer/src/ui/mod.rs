@@ -22,6 +22,7 @@ mod lobby_controls;
 mod options;
 mod resources;
 pub(crate) mod style;
+mod supersample;
 mod systems;
 
 use bevy::picking::cursor::CursorIconPlugin;
@@ -38,6 +39,7 @@ pub(super) const MAX_LOBBY_ROWS: usize = 6;
 
 /// Register the UI's resources, observers, and scheduled systems.
 pub fn add_ui(app: &mut App) {
+    supersample::install(app);
     app.add_plugins(CursorIconPlugin)
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()

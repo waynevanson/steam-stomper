@@ -2,6 +2,7 @@
 
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
+use bevy::window::{PrimaryWindow, Window};
 
 use crate::simulation::FireSimulation;
 
@@ -10,13 +11,15 @@ use super::components::{GamePage, HudText, OptionsAction, StationBarFill};
 use super::options::spawn_menu_button;
 use super::resources::Fonts;
 use super::style::*;
+use super::supersample;
 
 pub(super) fn setup(
     mut commands: Commands,
     mut fonts: ResMut<Assets<Font>>,
     mut images: ResMut<Assets<Image>>,
+    window: Query<&Window, With<PrimaryWindow>>,
 ) {
-    commands.spawn(Camera2d);
+    supersample::spawn_cameras(&mut commands, &mut images, window.single().ok());
 
     let fire = FireSimulation::new(&mut images);
     let fire_texture = fire.texture.clone();

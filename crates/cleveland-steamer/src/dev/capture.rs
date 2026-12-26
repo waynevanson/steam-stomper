@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::window::{PrimaryWindow, Window};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
@@ -410,6 +411,7 @@ fn drive_capture(
     mut exit: MessageWriter<AppExit>,
     mut game: ResMut<GameState>,
     furnace: FurnaceLayoutQuery,
+    primary_window: Query<&Window, With<PrimaryWindow>>,
 ) {
     if state.done {
         return;
@@ -448,9 +450,15 @@ fn drive_capture(
         state.pending += 1;
         state.next_capture_time += state.config.interval();
 
+        let window_scale = primary_window
+            .single()
+            .map_or(1.0, |w| w.resolution.scale_factor());
         let furnace_rect = furnace.iter().next().map(|(node, transform)| {
-            let center = transform.affine().translation;
-            let size = node.size() + Vec2::splat(FURNACE_PADDING * 2.0);
+            let logical_center = transform.affine().translation * node.inverse_scale_factor();
+            let logical_size = node.size() * node.inverse_scale_factor();
+            let center = logical_center * window_scale;
+            let size =
+                logical_size * window_scale + Vec2::splat(FURNACE_PADDING * 2.0 * window_scale);
             Rect::from_center_size(center, size)
         });
 
