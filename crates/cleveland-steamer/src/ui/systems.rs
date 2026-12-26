@@ -12,15 +12,14 @@ use crate::game::{
 };
 use crate::net::{LobbyBoard, NetState, NetStatus, ReducerFeedback, StdbConn};
 use crate::save::SaveState;
+use crate::simulation::{advance_tick, FireSimulation, SimulationControl};
 
 use super::components::{
     FurnaceButton, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-use super::resources::{
-    advance_tick, FireSimulation, LobbyUi, OptionsUi, SimulationControl, Toast,
-};
+use super::resources::{LobbyUi, OptionsUi, Toast};
 use super::style::*;
 use super::MAX_LOBBY_ROWS;
 
@@ -602,6 +601,7 @@ pub(super) fn simulate(
     mut images: ResMut<Assets<Image>>,
 ) {
     if !state.can_play() {
+        control.clear_pending_steps();
         return;
     }
     let steps = control.take_steps(time.delta_secs_f64());

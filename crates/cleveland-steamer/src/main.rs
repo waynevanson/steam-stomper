@@ -11,6 +11,7 @@ mod game;
 mod module_bindings;
 mod net;
 mod save;
+mod simulation;
 mod ui;
 
 use bevy::prelude::*;
@@ -61,6 +62,7 @@ fn main() {
     }
 
     net::add_networking(&mut app, &net_config);
+    simulation::add_simulation(&mut app);
     ui::add_ui(&mut app);
 
     if let Some(config) = capture {

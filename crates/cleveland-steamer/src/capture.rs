@@ -15,7 +15,8 @@ use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
 
 use crate::game::{coal_temperature_c, GameState, MAX_FIRE_TEMP_C};
-use crate::ui::{FireSimulation, FurnaceButton};
+use crate::simulation::FireSimulation;
+use crate::ui::FurnaceButton;
 
 const DEFAULT_FRAMES: usize = 24;
 const DEFAULT_FPS: u32 = 12;

@@ -10,7 +10,7 @@ use crate::module_bindings::{
     MemberViewTableAccess,
 };
 use crate::save::{SaveState, DEFAULT_CALLSIGN};
-use crate::ui::SimulationControl;
+use crate::simulation::SimulationControl;
 
 use super::actions;
 use super::resources::{LobbyBoard, NetState, NetStatus};

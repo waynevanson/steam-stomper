@@ -3,7 +3,7 @@
 use bevy::prelude::*;
 
 use crate::game::GameState;
-use crate::ui::SimulationControl;
+use crate::simulation::SimulationControl;
 
 use super::SaveState;
 

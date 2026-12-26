@@ -7,13 +7,14 @@ use bevy::ui::Display;
 use bevy::ui_widgets::{ActivateOnPress, Button};
 
 use crate::net::LEADERBOARD_ROWS;
+use crate::simulation::FireSimulation;
 
 use super::components::{
     FurnaceButton, FurnaceFlame, FurnaceGlow, GamePage, GaugeKind, GaugePart, GaugeRole, HudText,
     LeaveLobbyButton, LobbyButton, LobbyField, LobbyPage, LobbyRow, LobbyText,
     LobbyVisibilityButton, NetStatusDot, OptionsAction, OptionsOverlay, StationBarFill,
 };
-use super::resources::{FireSimulation, Fonts};
+use super::resources::Fonts;
 use super::style::*;
 
 pub(super) fn setup(

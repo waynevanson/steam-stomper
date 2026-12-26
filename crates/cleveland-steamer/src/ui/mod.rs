@@ -24,7 +24,6 @@ use bevy::prelude::*;
 
 pub(crate) use components::FurnaceButton;
 use resources::{DevUi, LobbyUi, OptionsUi, Toast};
-pub(crate) use resources::{FireSimulation, SimulationControl};
 
 /// Maximum lobby rows shown in the depot browser.
 pub(super) const MAX_LOBBY_ROWS: usize = 6;
@@ -35,7 +34,6 @@ pub fn add_ui(app: &mut App) {
         .init_resource::<Toast>()
         .init_resource::<LobbyUi>()
         .init_resource::<OptionsUi>()
-        .init_resource::<SimulationControl>()
         .insert_resource(DevUi::from_env())
         .add_observer(systems::on_activate)
         .add_observer(systems::on_lobby_activate)

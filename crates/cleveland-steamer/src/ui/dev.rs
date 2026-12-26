@@ -20,9 +20,9 @@ use bevy::window::{
 };
 
 use crate::fire::FireTuning;
-use crate::game::GameState;
+use crate::simulation::{FireSimulation, SimulationControl};
 
-use super::resources::{advance_tick, DevUi, FireSimulation, Fonts, SimulationControl};
+use super::resources::{DevUi, Fonts};
 use super::style::*;
 
 const DEV_PANEL_BG: Color = Color::srgb(0.035, 0.045, 0.038);
@@ -746,9 +746,6 @@ fn on_transport_activate(
     activate: On<Activate>,
     actions: Query<&TransportAction>,
     mut control: ResMut<SimulationControl>,
-    mut game: ResMut<GameState>,
-    mut fire: ResMut<FireSimulation>,
-    mut images: ResMut<Assets<Image>>,
 ) {
     let Ok(action) = actions.get(activate.entity) else {
         return;
@@ -756,13 +753,7 @@ fn on_transport_activate(
     match *action {
         TransportAction::Pause => control.set_paused(true),
         TransportAction::Continue => control.set_paused(false),
-        TransportAction::Forward(ticks) => {
-            control.set_paused(true);
-            for _ in 0..ticks {
-                advance_tick(&mut game, &mut fire);
-            }
-            fire.render(&mut images);
-        }
+        TransportAction::Forward(ticks) => control.step(ticks as usize),
     }
 }
 
