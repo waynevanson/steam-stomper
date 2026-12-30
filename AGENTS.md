@@ -56,6 +56,20 @@ Capture mode needs a graphical session (`DISPLAY` or `WAYLAND_DISPLAY`), which
 the development environment provides. It sets `WinitSettings::continuous()` so
 the scene keeps ticking even when the capture window is unfocused.
 
+### GPU fire backend
+
+The fire simulation runs as WGSL compute in
+`crates/cleveland-steamer/assets/fire_gpu.wgsl`, driven by the render-world
+plugin in `src/fire_gpu.rs`. The CPU solver in `src/fire.rs` is kept as the
+tested reference implementation; the game itself only runs the compute path.
+Capture mode mirrors the GPU texture back to the CPU through Bevy's GPU readback
+so the `textures/` exports keep working.
+
+```sh
+# headless GPU correctness + timing benchmark (needs a GPU adapter)
+cargo test -p cleveland-steamer -- --ignored --nocapture
+```
+
 ### Adding new visual output
 
 - New simulation images: export snapshots from `FireSimulation` in

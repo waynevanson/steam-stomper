@@ -8,6 +8,7 @@
 #[cfg(debug_assertions)]
 mod dev;
 mod fire;
+mod fire_gpu;
 mod game;
 mod module_bindings;
 mod net;

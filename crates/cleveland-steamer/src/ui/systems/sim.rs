@@ -19,7 +19,6 @@ pub(in crate::ui) fn simulate(
     mut control: ResMut<SimulationControl>,
     mut game: ResMut<GameState>,
     mut fire: ResMut<FireSimulation>,
-    mut images: ResMut<Assets<Image>>,
 ) {
     if !state.can_play() {
         #[cfg(debug_assertions)]
@@ -33,7 +32,6 @@ pub(in crate::ui) fn simulate(
     for _ in 0..steps {
         advance_tick(&mut game, &mut fire);
     }
-    fire.render(&mut images);
 }
 
 pub(in crate::ui) fn tick_toast(

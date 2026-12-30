@@ -730,9 +730,9 @@ fn on_slider_change(
     };
     let spec = slider.0.spec();
     let value = change.value.clamp(spec.min, spec.max);
-    let mut tuning = fire.fluid.tuning();
+    let mut tuning = fire.tuning();
     slider.0.set(&mut tuning, value);
-    fire.fluid.set_tuning(tuning);
+    fire.set_tuning(tuning);
 }
 
 fn on_reset_activate(
@@ -741,7 +741,7 @@ fn on_reset_activate(
     mut fire: ResMut<FireSimulation>,
 ) {
     if reset_buttons.contains(activate.entity) {
-        fire.fluid.set_tuning(FireTuning::default());
+        fire.set_tuning(FireTuning::default());
     }
 }
 
@@ -792,7 +792,7 @@ fn sync_panel(
     if !ui.open {
         return;
     }
-    let tuning = fire.fluid.tuning();
+    let tuning = fire.tuning();
 
     for (entity, slider, current) in &mut sliders {
         let spec = slider.0.spec();

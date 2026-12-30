@@ -1896,6 +1896,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spacetimedb-sdk",
+ "wgpu",
 ]
 
 [[package]]
@@ -6464,12 +6465,16 @@ dependencies = [
  "cfg_aliases",
  "document-features",
  "hashbrown 0.17.2",
+ "js-sys",
  "log",
  "portable-atomic",
  "profiling",
  "raw-window-handle",
  "smallvec",
  "static_assertions",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
  "wgpu-core",
  "wgpu-hal",
  "wgpu-types",

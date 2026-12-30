@@ -43,3 +43,11 @@ image = { version = "0.25", default-features = false, features = [
 serde.workspace = true
 serde_json.workspace = true
 spacetimedb-sdk = "=2.18.0"
+
+[dev-dependencies]
+# Used by the ignored `fire_gpu` headless benchmark/correctness test.
+wgpu = { version = "30", default-features = false, features = [
+    "std",
+    "vulkan",
+    "wgsl",
+] }

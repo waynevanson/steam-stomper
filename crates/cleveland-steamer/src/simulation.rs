@@ -3,19 +3,23 @@
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
 use bevy::prelude::*;
-use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat, TextureUsages};
 
-use crate::fire::{FireFluid, FireInput, TEXTURE_BYTES, TEXTURE_HEIGHT, TEXTURE_WIDTH};
+#[cfg(debug_assertions)]
+use crate::fire::FireTuning;
+use crate::fire::{FireInput, TEXTURE_HEIGHT, TEXTURE_WIDTH};
+use crate::fire_gpu::GpuFire;
 use crate::game::{GameState, FIREBOX_COAL_CAPACITY, FIREBOX_OVERFEED};
 
 const SIM_TICK_SECONDS: f64 = 1.0 / 60.0;
-const FIXED_STEP_SECONDS: f32 = SIM_TICK_SECONDS as f32;
+pub(crate) const FIXED_STEP_SECONDS: f32 = SIM_TICK_SECONDS as f32;
 const MAX_FRAME_TICKS: usize = 15;
 const WARMUP_STEPS: usize = 60;
 
 /// Register the simulation's resources.
 pub fn add_simulation(app: &mut App) {
     app.init_resource::<SimulationControl>();
+    app.add_plugins(crate::fire_gpu::FireGpuPlugin);
 }
 
 /// Debug information attached to [`SimulationControl`]: pause state and queued
@@ -102,60 +106,67 @@ impl SimulationControl {
 /// The live Eulerian fire simulation and the texture it renders into.
 #[derive(Resource)]
 pub(crate) struct FireSimulation {
-    pub(crate) fluid: FireFluid,
     pub(crate) texture: Handle<Image>,
-    pixels: Vec<u8>,
-    warmed: bool,
+    pub(crate) gpu: GpuFire,
 }
 
 impl FireSimulation {
     pub(crate) fn new(images: &mut Assets<Image>) -> Self {
-        let mut image = Image::new(
+        // The compute shader writes linear colour + alpha straight into this
+        // texture; the UI samples Rgba16Float without an sRGB decode.
+        let mut image = Image::new_uninit(
             Extent3d {
                 width: TEXTURE_WIDTH,
                 height: TEXTURE_HEIGHT,
                 depth_or_array_layers: 1,
             },
             TextureDimension::D2,
-            vec![0u8; TEXTURE_BYTES],
-            TextureFormat::Rgba8UnormSrgb,
-            RenderAssetUsages::default(),
+            TextureFormat::Rgba16Float,
+            RenderAssetUsages::RENDER_WORLD,
         );
+        image.texture_descriptor.usage |= TextureUsages::STORAGE_BINDING | TextureUsages::COPY_SRC;
         image.sampler = ImageSampler::linear();
         Self {
-            fluid: FireFluid::default(),
             texture: images.add(image),
-            pixels: vec![0u8; TEXTURE_BYTES],
-            warmed: false,
+            gpu: GpuFire::new(),
         }
     }
 
     /// Advance the fluid by one fixed tick, warming it up on first use.
     pub(crate) fn advance_fixed(&mut self, input: FireInput) {
-        if !self.warmed {
-            self.warmed = true;
+        if !self.gpu.warmed {
+            self.gpu.warmed = true;
             if input.burning {
-                for _ in 0..WARMUP_STEPS {
-                    self.fluid.simulate(FIXED_STEP_SECONDS, &input);
-                }
+                self.gpu.tick += WARMUP_STEPS as u64;
             }
         }
-        self.fluid.simulate(FIXED_STEP_SECONDS, &input);
+        self.gpu.tick += 1;
+        self.gpu.input = input;
     }
 
-    pub(crate) fn render(&mut self, images: &mut Assets<Image>) {
-        self.fluid.render_into(&mut self.pixels);
-        if let Some(mut image) = images.get_mut(&self.texture) {
-            if let Some(data) = image.data.as_mut() {
-                data.copy_from_slice(&self.pixels);
-            }
-        }
+    /// The live tuning values driving this fire simulation.
+    #[cfg(debug_assertions)]
+    pub(crate) fn tuning(&self) -> FireTuning {
+        self.gpu.tuning
+    }
+
+    /// Replace the live tuning values.
+    #[cfg(debug_assertions)]
+    pub(crate) fn set_tuning(&mut self, tuning: FireTuning) {
+        self.gpu.tuning = tuning;
     }
 
     /// A raw copy of the last rendered temperature texture, for capture.
     #[cfg(debug_assertions)]
     pub(crate) fn snapshot(&self) -> Option<image::RgbaImage> {
-        image::RgbaImage::from_raw(TEXTURE_WIDTH, TEXTURE_HEIGHT, self.pixels.clone())
+        self.gpu.snapshot()
+    }
+
+    /// Decode an asynchronous readback of the GPU fire texture for capture.
+    #[cfg(debug_assertions)]
+    pub(crate) fn accept_gpu_readback(&mut self, data: &[u8]) {
+        self.gpu
+            .set_snapshot(crate::fire_gpu::decode_readback(data));
     }
 }
 

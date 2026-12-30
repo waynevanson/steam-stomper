@@ -15,6 +15,12 @@
 //! ramp matched to the app's Victorian palette, with empty cells left
 //! transparent over the firebox.
 
+// The CPU solver is the reference implementation used by tests; the running
+// game uses the WGSL compute backend in `fire_gpu.rs`.
+#![allow(dead_code)]
+
+use std::sync::OnceLock;
+
 /// Gauss-Seidel iterations used to make the velocity field divergence free
 /// each step.
 const NUM_ITERATIONS: usize = 10;
@@ -22,7 +28,7 @@ const NUM_ITERATIONS: usize = 10;
 const GRAVITY: f32 = 0.0;
 
 /// Upper bound on concurrent swirls.
-const MAX_SWIRLS: usize = 100;
+pub(crate) const MAX_SWIRLS: usize = 100;
 /// Lifetime of a swirl in seconds.
 const SWIRL_TIME_SPAN: f32 = 1.0;
 /// Maximum angular velocity of a swirl, in radians per second.
@@ -60,9 +66,11 @@ pub const TEXTURE_WIDTH: u32 = GRID_COLS as u32 * TEXTURE_SCALE;
 pub const TEXTURE_HEIGHT: u32 = GRID_ROWS as u32 * TEXTURE_SCALE;
 /// RGBA byte length of one rendered texture.
 pub const TEXTURE_BYTES: usize = (TEXTURE_WIDTH * TEXTURE_HEIGHT * 4) as usize;
+/// Resolution of the cached temperature-to-colour ramp table.
+const RAMP_LUT_SIZE: usize = 4096;
 
 /// Total firebox simulation height in normalised units.
-const SIM_HEIGHT: f32 = 1.0;
+pub(crate) const SIM_HEIGHT: f32 = 1.0;
 
 /// Live-adjustable parameters driving the fire fluid. The defaults match the
 /// tuning constants above so tests, captures, and normal play are unchanged
@@ -219,7 +227,6 @@ pub struct FireFluid {
     v: Vec<f32>,
     new_u: Vec<f32>,
     new_v: Vec<f32>,
-    s: Vec<f32>,
     t: Vec<f32>,
     new_t: Vec<f32>,
     swirls: Vec<Swirl>,
@@ -249,7 +256,6 @@ impl FireFluid {
             v: vec![0.0; num_cells],
             new_u: vec![0.0; num_cells],
             new_v: vec![0.0; num_cells],
-            s: vec![1.0; num_cells],
             t: vec![0.0; num_cells],
             new_t: vec![0.0; num_cells],
             swirls: Vec::with_capacity(MAX_SWIRLS),
@@ -293,11 +299,9 @@ impl FireFluid {
     fn integrate(&mut self, dt: f32, gravity: f32) {
         let n = self.num_y;
         for i in 1..self.num_x {
+            let base = i * n;
             for j in 1..self.num_y - 1 {
-                let idx = i * n + j;
-                if self.s[idx] != 0.0 && self.s[i * n + j - 1] != 0.0 {
-                    self.v[idx] += gravity * dt;
-                }
+                self.v[base + j] += gravity * dt;
             }
         }
     }
@@ -309,26 +313,16 @@ impl FireFluid {
         let over_relaxation = 1.9_f32;
         for _ in 0..num_iters {
             for i in 1..self.num_x - 1 {
+                let base = i * n;
+                let next = base + n;
                 for j in 1..self.num_y - 1 {
-                    let idx = i * n + j;
-                    if self.s[idx] == 0.0 {
-                        continue;
-                    }
-                    let sx0 = self.s[(i - 1) * n + j];
-                    let sx1 = self.s[(i + 1) * n + j];
-                    let sy0 = self.s[i * n + j - 1];
-                    let sy1 = self.s[i * n + j + 1];
-                    let s = sx0 + sx1 + sy0 + sy1;
-                    if s == 0.0 {
-                        continue;
-                    }
-                    let div =
-                        self.u[(i + 1) * n + j] - self.u[idx] + self.v[i * n + j + 1] - self.v[idx];
-                    let p = -div / s * over_relaxation;
-                    self.u[idx] -= sx0 * p;
-                    self.u[(i + 1) * n + j] += sx1 * p;
-                    self.v[idx] -= sy0 * p;
-                    self.v[i * n + j + 1] += sy1 * p;
+                    let idx = base + j;
+                    let div = self.u[next + j] - self.u[idx] + self.v[idx + 1] - self.v[idx];
+                    let p = -div / 4.0 * over_relaxation;
+                    self.u[idx] -= p;
+                    self.u[next + j] += p;
+                    self.v[idx] -= p;
+                    self.v[idx + 1] += p;
                 }
             }
         }
@@ -409,11 +403,12 @@ impl FireFluid {
         let h2 = 0.5 * h;
 
         for i in 1..self.num_x {
+            let base = i * n;
             for j in 1..self.num_y {
-                let idx = i * n + j;
+                let idx = base + j;
 
                 // u component
-                if self.s[idx] != 0.0 && self.s[(i - 1) * n + j] != 0.0 && j < self.num_y - 1 {
+                if j < self.num_y - 1 {
                     let x = i as f32 * h;
                     let y = j as f32 * h + h2;
                     let u = self.u[idx];
@@ -424,7 +419,7 @@ impl FireFluid {
                 }
 
                 // v component
-                if self.s[idx] != 0.0 && self.s[i * n + j - 1] != 0.0 && i < self.num_x - 1 {
+                if i < self.num_x - 1 {
                     let x = i as f32 * h + h2;
                     let y = j as f32 * h;
                     let u = self.avg_u(i, j);
@@ -449,15 +444,15 @@ impl FireFluid {
         let h2 = 0.5 * h;
 
         for i in 1..self.num_x - 1 {
+            let base = i * n;
+            let next = base + n;
             for j in 1..self.num_y - 1 {
-                let idx = i * n + j;
-                if self.s[idx] != 0.0 {
-                    let u = (self.u[idx] + self.u[(i + 1) * n + j]) * 0.5;
-                    let v = (self.v[idx] + self.v[i * n + j + 1]) * 0.5;
-                    let x = i as f32 * h + h2 - dt * u;
-                    let y = j as f32 * h + h2 - dt * v;
-                    self.new_t[idx] = self.sample_field(x, y, Field::T);
-                }
+                let idx = base + j;
+                let u = (self.u[idx] + self.u[next + j]) * 0.5;
+                let v = (self.v[idx] + self.v[idx + 1]) * 0.5;
+                let x = i as f32 * h + h2 - dt * u;
+                let y = j as f32 * h + h2 - dt * v;
+                self.new_t[idx] = self.sample_field(x, y, Field::T);
             }
         }
 
@@ -662,6 +657,7 @@ impl FireFluid {
 
     /// Bilinearly sample the interior temperature field at normalised `(u, v)`
     /// coordinates, where integer grid coordinates sit on cell centres.
+    #[cfg(test)]
     fn sample_temperature(&self, u: f32, v: f32) -> f32 {
         let cols = self.num_x - 2;
         let rows = self.num_y - 2;
@@ -681,21 +677,64 @@ impl FireFluid {
 
     /// Render the interior temperature field into an RGBA pixel buffer,
     /// bilinearly resampled.
+    ///
+    /// Uses the cached [`ramp_lut`] so each pixel is a handful of table and
+    /// multiply-add operations instead of re-evaluating the colour ramp loop.
     pub fn render_into(&self, pixels: &mut [u8]) {
         let width = TEXTURE_WIDTH as usize;
         let height = TEXTURE_HEIGHT as usize;
         debug_assert_eq!(pixels.len(), width * height * 4);
+        let cols = self.num_x - 2;
+        let rows = self.num_y - 2;
+        let n = self.num_y;
+        let lut = ramp_lut();
+        let max_x = (cols - 1) as f32;
+        let max_y = (rows - 1) as f32;
+        // Pixel centres stride the temperature grid by exactly 1 / TEXTURE_SCALE.
+        let step_x = cols as f32 / width as f32;
+        let first_x = 0.5 * step_x - 0.5;
         for ty in 0..height {
             let v = 1.0 - (ty as f32 + 0.5) / height as f32;
+            let cell_y = (v * rows as f32 - 0.5).clamp(0.0, max_y);
+            let y0 = cell_y.floor() as usize;
+            let y1 = (y0 + 1).min(rows - 1);
+            let fy = cell_y - y0 as f32;
+            let fy1 = 1.0 - fy;
+            let row_base = ty * width * 4;
+            let y0_idx = y0 + 1;
+            let y1_idx = y1 + 1;
+            let mut cell_x = first_x;
             for tx in 0..width {
-                let base = (ty * width + tx) * 4;
-                let u = (tx as f32 + 0.5) / width as f32;
-                let temperature = self.sample_temperature(u, v);
-                let pixel = fire_rgba(temperature);
+                let cx = cell_x.clamp(0.0, max_x);
+                let x0 = cx.floor() as usize;
+                let x1 = (x0 + 1).min(cols - 1);
+                let fx = cx - x0 as f32;
+                let fx1 = 1.0 - fx;
+                let col0 = (x0 + 1) * n;
+                let col1 = (x1 + 1) * n;
+                let bottom = self.t[col0 + y0_idx] * fx1 + self.t[col1 + y0_idx] * fx;
+                let top = self.t[col0 + y1_idx] * fx1 + self.t[col1 + y1_idx] * fx;
+                let value = (bottom * fy1 + top * fy).clamp(0.0, 1.0);
+                let index = ((value * (RAMP_LUT_SIZE - 1) as f32) + 0.5) as usize;
+                let pixel = lut[index.min(RAMP_LUT_SIZE - 1)];
+                let base = row_base + tx * 4;
                 pixels[base..base + 4].copy_from_slice(&pixel);
+                cell_x += step_x;
             }
         }
     }
+}
+
+/// Cached table mapping a quantised temperature to its ramp colour.
+fn ramp_lut() -> &'static [[u8; 4]; RAMP_LUT_SIZE] {
+    static LUT: OnceLock<[[u8; 4]; RAMP_LUT_SIZE]> = OnceLock::new();
+    LUT.get_or_init(|| {
+        let mut lut = [[0u8; 4]; RAMP_LUT_SIZE];
+        for (index, slot) in lut.iter_mut().enumerate() {
+            *slot = fire_rgba(index as f32 / (RAMP_LUT_SIZE - 1) as f32);
+        }
+        lut
+    })
 }
 
 /// Temperature colour ramp re-tinted to the heritage palette: ink-dark

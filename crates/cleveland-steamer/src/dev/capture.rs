@@ -10,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
+use bevy::render::gpu_readback::{Readback, ReadbackComplete};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::window::{PrimaryWindow, Window};
 use image::codecs::gif::{GifEncoder, Repeat};
@@ -361,7 +362,31 @@ pub fn add_capture(app: &mut App, config: CaptureConfig) {
     let state = CaptureState::new(config.clone());
     app.insert_resource(config)
         .insert_resource(state)
-        .add_systems(Last, drive_capture);
+        .add_systems(Last, drive_capture)
+        .add_systems(Update, spawn_fire_readback);
+}
+
+/// Capture mode mirrors the GPU fire texture back to the CPU each frame so the
+/// raw `textures/` exports stay available.
+fn spawn_fire_readback(
+    mut commands: Commands,
+    fire: Option<Res<FireSimulation>>,
+    mut spawned: Local<bool>,
+) {
+    if *spawned {
+        return;
+    }
+    let Some(fire) = fire else {
+        return;
+    };
+    *spawned = true;
+    commands
+        .spawn(Readback::texture(fire.texture.clone()))
+        .observe(on_fire_readback);
+}
+
+fn on_fire_readback(trigger: On<ReadbackComplete>, mut fire: ResMut<FireSimulation>) {
+    fire.accept_gpu_readback(&trigger.data);
 }
 
 fn prepare_output_dir(dir: &Path) -> std::io::Result<()> {
