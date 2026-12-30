@@ -51,9 +51,13 @@ struct Swirl {
 }
 
 struct Control {
-    swirls: array<Swirl, MAX_SWIRLS>,
-    spawn_cursor: atomic<u32>,
+    // Two compacted swirl lists; `current` selects the active one for this step.
+    lists: array<array<Swirl, MAX_SWIRLS>, 2>,
+    current: u32,
+    active_count: u32,
     tick: u32,
+    // Atomic append cursor for the next compacted list.
+    spawn_next: atomic<u32>,
 }
 
 @group(0) @binding(0) var<storage, read_write> cur: State;
@@ -161,24 +165,6 @@ fn sample_t(x_in: f32, y_in: f32) -> f32 {
 
 // --- Solver passes ----------------------------------------------------------
 
-@compute @workgroup_size(1)
-fn inc_tick() {
-    control.tick = control.tick + 1u;
-}
-
-@compute @workgroup_size(64)
-fn integrate(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let idx = gid.x;
-    if (idx >= CELLS) {
-        return;
-    }
-    let i = cell_i(idx);
-    let j = cell_j(idx);
-    if (i >= 1u && j >= 1u && j < NUM_Y - 1u) {
-        cur.v[idx] += params.gravity * params.dt;
-    }
-}
-
 fn solve_cell(i: u32, j: u32) {
     let idx = cell_index(i, j);
     let right = idx + NUM_Y;
@@ -275,6 +261,9 @@ fn advect_vel(@builtin(global_invocation_id) gid: vec3<u32>) {
 @compute @workgroup_size(64)
 fn advect_temp(@builtin(global_invocation_id) gid: vec3<u32>) {
     let idx = gid.x;
+    if (idx == 0u) {
+        control.tick = control.tick + 1u;
+    }
     if (idx >= CELLS) {
         return;
     }
@@ -290,33 +279,35 @@ fn advect_temp(@builtin(global_invocation_id) gid: vec3<u32>) {
         let y = f32(j) * params.h + 0.5 * params.h - params.dt * v;
         nxt.t[idx] = sample_t(x, y);
     }
+
+    // Age and advect the active swirls into the next compacted list.
+    if (idx < MAX_SWIRLS) {
+        let count = min(control.active_count, MAX_SWIRLS);
+        if (idx < count) {
+            let source_list = control.current;
+            let dest_list = 1u - source_list;
+            var swirl = control.lists[source_list][idx];
+            swirl.time = swirl.time - params.dt;
+            if (swirl.time > 0.0) {
+                let damping = 1.0 - params.swirl_damping_rate * params.dt;
+                let swirl_u = damping * sample_u(swirl.x, swirl.y);
+                let swirl_v = damping * sample_v(swirl.x, swirl.y);
+                let max_x = f32(NUM_X - 1u) * params.h;
+                let max_y = f32(NUM_Y - 1u) * params.h;
+                swirl.x = clamp(swirl.x + swirl_u * params.dt, params.h, max_x);
+                swirl.y = clamp(swirl.y + swirl_v * params.dt, params.h, max_y);
+                swirl.u_adv = swirl_u;
+                swirl.v_adv = swirl_v;
+                let slot = atomicAdd(&control.spawn_next, 1u);
+                if (slot < MAX_SWIRLS) {
+                    control.lists[dest_list][slot] = swirl;
+                }
+            }
+        }
+    }
 }
 
 // --- Fire update passes -----------------------------------------------------
-
-@compute @workgroup_size(64)
-fn age_swirls(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let slot = gid.x;
-    if (slot >= MAX_SWIRLS) {
-        return;
-    }
-    var swirl = control.swirls[slot];
-    if (swirl.time > 0.0) {
-        swirl.time = swirl.time - params.dt;
-        if (swirl.time > 0.0) {
-            let damping = 1.0 - params.swirl_damping_rate * params.dt;
-            let swirl_u = damping * sample_u(swirl.x, swirl.y);
-            let swirl_v = damping * sample_v(swirl.x, swirl.y);
-            let max_x = f32(NUM_X - 1u) * params.h;
-            let max_y = f32(NUM_Y - 1u) * params.h;
-            swirl.x = clamp(swirl.x + swirl_u * params.dt, params.h, max_x);
-            swirl.y = clamp(swirl.y + swirl_v * params.dt, params.h, max_y);
-            swirl.u_adv = swirl_u;
-            swirl.v_adv = swirl_v;
-        }
-        control.swirls[slot] = swirl;
-    }
-}
 
 @compute @workgroup_size(64)
 fn splat_swirls(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -328,27 +319,39 @@ fn splat_swirls(@builtin(global_invocation_id) gid: vec3<u32>) {
     let j = cell_j(idx);
     let h = params.h;
     let radius = params.swirl_radius;
+    let radius2 = radius * radius;
+    let core2 = 0.64 * radius2;
+    let count = min(atomicLoad(&control.spawn_next), MAX_SWIRLS);
+    let list = 1u - control.current;
     var u = cur.u[idx];
     var v = cur.v[idx];
     let ux = f32(i) * h;
     let uy = (f32(j) + 0.5) * h;
     let vx = (f32(i) + 0.5) * h;
     let vy = f32(j) * h;
-    for (var slot = 0u; slot < MAX_SWIRLS; slot = slot + 1u) {
-        let swirl = control.swirls[slot];
-        if (swirl.time > 0.0) {
-            let rx = ux - swirl.x;
-            let ry = uy - swirl.y;
-            let r = sqrt(rx * rx + ry * ry);
-            if (r < radius) {
-                let s = select(1.0, 5.0 - 5.0 / radius * r, r > 0.8 * radius);
+    for (var slot = 0u; slot < count; slot = slot + 1u) {
+        let swirl = control.lists[list][slot];
+        let rx = ux - swirl.x;
+        let ry = uy - swirl.y;
+        if (abs(rx) < radius && abs(ry) < radius) {
+            let r2 = rx * rx + ry * ry;
+            if (r2 < radius2) {
+                var s = 1.0;
+                if (r2 > core2) {
+                    s = 5.0 - 5.0 / radius * sqrt(r2);
+                }
                 u += (ry * swirl.omega + swirl.u_adv - u) * s;
             }
-            let rx2 = vx - swirl.x;
-            let ry2 = vy - swirl.y;
-            let r2 = sqrt(rx2 * rx2 + ry2 * ry2);
-            if (r2 < radius) {
-                let s2 = select(1.0, 5.0 - 5.0 / radius * r2, r2 > 0.8 * radius);
+        }
+        let rx2 = vx - swirl.x;
+        let ry2 = vy - swirl.y;
+        if (abs(rx2) < radius && abs(ry2) < radius) {
+            let r2 = rx2 * rx2 + ry2 * ry2;
+            if (r2 < radius2) {
+                var s2 = 1.0;
+                if (r2 > core2) {
+                    s2 = 5.0 - 5.0 / radius * sqrt(r2);
+                }
                 v += (-rx2 * swirl.omega + swirl.v_adv - v) * s2;
             }
         }
@@ -407,29 +410,43 @@ fn cool_ignite_spawn(@builtin(global_invocation_id) gid: vec3<u32>) {
         let cell_hash = hash_u32(idx * 0x9e3779b1u + tick * 0x85ebca77u + 0x1b873593u);
         let roll = f32(cell_hash >> 8u) / 16777216.0;
         if (roll < probability) {
-            let slot = atomicAdd(&control.spawn_cursor, 1u) % MAX_SWIRLS;
-            let omega_hash = hash_u32(cell_hash ^ 0x68e31da4u);
-            let signed = f32(omega_hash >> 8u) / 16777216.0 * 2.0 - 1.0;
-            control.swirls[slot] = Swirl(
-                f32(i) * h,
-                f32(j) * h,
-                signed * params.swirl_omega,
-                params.swirl_time_span,
-                0.0,
-                0.0,
-            );
+            let slot = atomicAdd(&control.spawn_next, 1u);
+            if (slot < MAX_SWIRLS) {
+                let omega_hash = hash_u32(cell_hash ^ 0x68e31da4u);
+                let signed = f32(omega_hash >> 8u) / 16777216.0 * 2.0 - 1.0;
+                control.lists[1u - control.current][slot] = Swirl(
+                    f32(i) * h,
+                    f32(j) * h,
+                    signed * params.swirl_omega,
+                    params.swirl_time_span,
+                    0.0,
+                    0.0,
+                );
+            }
         }
     }
     cur.t[idx] = temp;
 }
 
 @compute @workgroup_size(64)
-fn lift_draft(@builtin(global_invocation_id) gid: vec3<u32>) {
+fn smooth_front(@builtin(global_invocation_id) gid: vec3<u32>) {
     let idx = gid.x;
+    if (idx == 0u) {
+        let produced = min(atomicLoad(&control.spawn_next), MAX_SWIRLS);
+        control.current = 1u - control.current;
+        control.active_count = produced;
+        atomicStore(&control.spawn_next, 0u);
+    }
     if (idx >= CELLS) {
         return;
     }
+    let i = cell_i(idx);
     let j = cell_j(idx);
+    nxt.u[idx] = cur.u[idx];
+
+    // Lift and draft act on the pre-smoothing temperature field, then the
+    // next step's gravity is folded into the same copy so no separate
+    // integrate pass is needed.
     let above = cur.t[idx];
     let below = select(0.0, cur.t[idx - 1u], j > 0u);
     let avg = 0.5 * (above + below);
@@ -437,19 +454,9 @@ fn lift_draft(@builtin(global_invocation_id) gid: vec3<u32>) {
     let draft = params.firebox_draft * params.heat;
     let target_v = avg * lift + draft * max(1.0 - avg, 0.0);
     let acceleration = params.acceleration_rate * params.dt;
-    cur.v[idx] += (target_v - cur.v[idx]) * acceleration;
-}
+    let lifted_v = cur.v[idx] + (target_v - cur.v[idx]) * acceleration;
+    nxt.v[idx] = lifted_v + params.gravity * params.dt;
 
-@compute @workgroup_size(64)
-fn smooth_front(@builtin(global_invocation_id) gid: vec3<u32>) {
-    let idx = gid.x;
-    if (idx >= CELLS) {
-        return;
-    }
-    let i = cell_i(idx);
-    let j = cell_j(idx);
-    nxt.u[idx] = cur.u[idx];
-    nxt.v[idx] = cur.v[idx];
     var temp = cur.t[idx];
     if (i >= 1u && i < NUM_X - 1u && j >= 1u && j < NUM_Y - 1u && temp == 1.0) {
         let left = (i - 1u) * NUM_Y;
@@ -467,30 +474,36 @@ fn smooth_front(@builtin(global_invocation_id) gid: vec3<u32>) {
 // The CPU pipeline writes sRGB bytes into an sRGB texture that the UI samples
 // as linear. Here we interpolate the same sRGB stop values but hand the UI
 // linear colour from an Rgba16Float texture, which displays identically.
-const STOPS: array<vec4<f32>, 8> = array<vec4<f32>, 8>(
-    vec4<f32>(0.090, 0.059, 0.039, 0.00),
-    vec4<f32>(0.235, 0.122, 0.086, 0.18),
-    vec4<f32>(0.356, 0.271, 0.184, 0.30),
-    vec4<f32>(0.490, 0.145, 0.090, 0.40),
-    vec4<f32>(0.639, 0.165, 0.063, 0.56),
-    vec4<f32>(0.824, 0.396, 0.129, 0.74),
-    vec4<f32>(0.949, 0.639, 0.180, 0.90),
-    vec4<f32>(0.949, 0.843, 0.624, 1.00),
-);
-
+// The stops are unrolled: a dynamically indexed const array inside a loop is
+// lowered poorly and costs ~25x more than this chain.
 fn ramp_srgb(value: f32) -> vec3<f32> {
     let val = clamp(value, 0.0, 1.0);
-    var color = STOPS[7].xyz;
-    for (var k = 0u; k < 7u; k = k + 1u) {
-        let t0 = STOPS[k].w;
-        let t1 = STOPS[k + 1u].w;
-        if (val <= t1) {
-            let s = clamp((val - t0) / (t1 - t0), 0.0, 1.0);
-            color = mix(STOPS[k].xyz, STOPS[k + 1u].xyz, s);
-            break;
-        }
+    if (val <= 0.18) {
+        let s = clamp(val / 0.18, 0.0, 1.0);
+        return mix(vec3<f32>(0.090, 0.059, 0.039), vec3<f32>(0.235, 0.122, 0.086), s);
     }
-    return color;
+    if (val <= 0.30) {
+        let s = clamp((val - 0.18) / 0.12, 0.0, 1.0);
+        return mix(vec3<f32>(0.235, 0.122, 0.086), vec3<f32>(0.356, 0.271, 0.184), s);
+    }
+    if (val <= 0.40) {
+        let s = clamp((val - 0.30) / 0.10, 0.0, 1.0);
+        return mix(vec3<f32>(0.356, 0.271, 0.184), vec3<f32>(0.490, 0.145, 0.090), s);
+    }
+    if (val <= 0.56) {
+        let s = clamp((val - 0.40) / 0.16, 0.0, 1.0);
+        return mix(vec3<f32>(0.490, 0.145, 0.090), vec3<f32>(0.639, 0.165, 0.063), s);
+    }
+    if (val <= 0.74) {
+        let s = clamp((val - 0.56) / 0.18, 0.0, 1.0);
+        return mix(vec3<f32>(0.639, 0.165, 0.063), vec3<f32>(0.824, 0.396, 0.129), s);
+    }
+    if (val <= 0.90) {
+        let s = clamp((val - 0.74) / 0.16, 0.0, 1.0);
+        return mix(vec3<f32>(0.824, 0.396, 0.129), vec3<f32>(0.949, 0.639, 0.180), s);
+    }
+    let s = clamp((val - 0.90) / 0.10, 0.0, 1.0);
+    return mix(vec3<f32>(0.949, 0.639, 0.180), vec3<f32>(0.949, 0.843, 0.624), s);
 }
 
 fn srgb_to_linear(c: f32) -> f32 {
@@ -500,7 +513,7 @@ fn srgb_to_linear(c: f32) -> f32 {
     return pow((c + 0.055) / 1.055, 2.4);
 }
 
-@compute @workgroup_size(64)
+@compute @workgroup_size(256)
 fn ramp(@builtin(global_invocation_id) gid: vec3<u32>) {
     let pixel = gid.x;
     if (pixel >= TEXTURE_WIDTH * TEXTURE_HEIGHT) {

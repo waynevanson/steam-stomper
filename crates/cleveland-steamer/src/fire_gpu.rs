@@ -33,6 +33,7 @@ use crate::simulation::{FireSimulation, FIXED_STEP_SECONDS};
 
 const SHADER_PATH: &str = "fire_gpu.wgsl";
 const WORKGROUP_SIZE: u32 = 64;
+const RAMP_WORKGROUP_SIZE: u32 = 256;
 const NUM_SOLVE_ITERATIONS: u32 = 10;
 /// Upper bound on ticks replayed per rendered frame. Warm-up queues 61 ticks
 /// at once; anything beyond this is carried into the next frame.
@@ -49,8 +50,9 @@ const ROWS: u32 = GRID_ROWS as u32;
 
 /// Bytes in one `State` storage buffer (u, v and t).
 const STATE_BYTES: u64 = CELLS as u64 * 3 * 4;
-/// Bytes in the `Control` storage buffer (swirls, cursor and tick).
-const CONTROL_BYTES: u64 = (MAX_SWIRLS as u64 * 6 + 2) * 4;
+/// Bytes in the `Control` storage buffer: two compacted swirl lists, list
+/// state, tick and atomic append cursor, rounded up for alignment.
+const CONTROL_BYTES: u64 = ((2 * MAX_SWIRLS as u64 * 6 + 4) * 4).div_ceil(256) * 256;
 
 // --- Main-world queue --------------------------------------------------------
 
@@ -146,35 +148,27 @@ impl Default for FireGpuParams {
 #[derive(Resource)]
 struct FireGpuPipelines {
     layout: BindGroupLayoutDescriptor,
-    inc_tick: CachedComputePipelineId,
-    integrate: CachedComputePipelineId,
     solve_red: CachedComputePipelineId,
     solve_blue: CachedComputePipelineId,
     extrapolate: CachedComputePipelineId,
     advect_vel: CachedComputePipelineId,
     advect_temp: CachedComputePipelineId,
-    age_swirls: CachedComputePipelineId,
     splat_swirls: CachedComputePipelineId,
     ignite: CachedComputePipelineId,
-    lift_draft: CachedComputePipelineId,
     smooth: CachedComputePipelineId,
     ramp: CachedComputePipelineId,
 }
 
 impl FireGpuPipelines {
-    fn ids(&self) -> [CachedComputePipelineId; 13] {
+    fn ids(&self) -> [CachedComputePipelineId; 9] {
         [
-            self.inc_tick,
-            self.integrate,
             self.solve_red,
             self.solve_blue,
             self.extrapolate,
             self.advect_vel,
             self.advect_temp,
-            self.age_swirls,
             self.splat_swirls,
             self.ignite,
-            self.lift_draft,
             self.smooth,
             self.ramp,
         ]
@@ -278,17 +272,13 @@ fn init_fire_gpu(
     };
     commands.insert_resource(FireGpuPipelines {
         layout: layout.clone(),
-        inc_tick: queue("inc_tick"),
-        integrate: queue("integrate"),
         solve_red: queue("solve_red"),
         solve_blue: queue("solve_blue"),
         extrapolate: queue("extrapolate"),
         advect_vel: queue("advect_vel"),
         advect_temp: queue("advect_temp"),
-        age_swirls: queue("age_swirls"),
         splat_swirls: queue("splat_swirls"),
         ignite: queue("cool_ignite_spawn"),
-        lift_draft: queue("lift_draft"),
         smooth: queue("smooth_front"),
         ramp: queue("ramp"),
     });
@@ -393,17 +383,13 @@ fn prepare_fire_gpu(
 }
 
 struct ResolvedPipelines<'a> {
-    inc_tick: &'a ComputePipeline,
-    integrate: &'a ComputePipeline,
     solve_red: &'a ComputePipeline,
     solve_blue: &'a ComputePipeline,
     extrapolate: &'a ComputePipeline,
     advect_vel: &'a ComputePipeline,
     advect_temp: &'a ComputePipeline,
-    age_swirls: &'a ComputePipeline,
     splat_swirls: &'a ComputePipeline,
     ignite: &'a ComputePipeline,
-    lift_draft: &'a ComputePipeline,
     smooth: &'a ComputePipeline,
     ramp: &'a ComputePipeline,
 }
@@ -411,17 +397,13 @@ struct ResolvedPipelines<'a> {
 impl<'a> ResolvedPipelines<'a> {
     fn resolve(cache: &'a PipelineCache, ids: &FireGpuPipelines) -> Option<Self> {
         Some(Self {
-            inc_tick: cache.get_compute_pipeline(ids.inc_tick)?,
-            integrate: cache.get_compute_pipeline(ids.integrate)?,
             solve_red: cache.get_compute_pipeline(ids.solve_red)?,
             solve_blue: cache.get_compute_pipeline(ids.solve_blue)?,
             extrapolate: cache.get_compute_pipeline(ids.extrapolate)?,
             advect_vel: cache.get_compute_pipeline(ids.advect_vel)?,
             advect_temp: cache.get_compute_pipeline(ids.advect_temp)?,
-            age_swirls: cache.get_compute_pipeline(ids.age_swirls)?,
             splat_swirls: cache.get_compute_pipeline(ids.splat_swirls)?,
             ignite: cache.get_compute_pipeline(ids.ignite)?,
-            lift_draft: cache.get_compute_pipeline(ids.lift_draft)?,
             smooth: cache.get_compute_pipeline(ids.smooth)?,
             ramp: cache.get_compute_pipeline(ids.ramp)?,
         })
@@ -469,8 +451,7 @@ fn encode_fire_gpu(
     mut parity: u32,
 ) -> u32 {
     let cell_groups = CELLS.div_ceil(WORKGROUP_SIZE);
-    let swirl_groups = (MAX_SWIRLS as u32).div_ceil(WORKGROUP_SIZE);
-    let pixel_groups = (TEXTURE_WIDTH * TEXTURE_HEIGHT).div_ceil(WORKGROUP_SIZE);
+    let pixel_groups = (TEXTURE_WIDTH * TEXTURE_HEIGHT).div_ceil(RAMP_WORKGROUP_SIZE);
 
     let encoder = render_context.command_encoder();
     let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
@@ -492,8 +473,6 @@ fn encode_fire_gpu(
 
     for _ in 0..steps {
         bind!();
-        run!(p.inc_tick, 1);
-        run!(p.integrate, cell_groups);
         for _ in 0..NUM_SOLVE_ITERATIONS {
             run!(p.solve_red, cell_groups);
             run!(p.solve_blue, cell_groups);
@@ -504,17 +483,17 @@ fn encode_fire_gpu(
         run!(p.advect_vel, cell_groups);
         parity ^= 1;
         bind!();
-        // advect_temp writes `nxt`, then the roles swap.
+        // advect_temp writes `nxt`, ages the swirls and increments the tick;
+        // the roles swap afterwards.
         run!(p.advect_temp, cell_groups);
         parity ^= 1;
         bind!();
 
         // In-place fire update passes on the new current state.
-        run!(p.age_swirls, swirl_groups);
         run!(p.splat_swirls, cell_groups);
         run!(p.ignite, cell_groups);
-        run!(p.lift_draft, cell_groups);
-        // smooth copies `cur` into `nxt` with the flame-front blend, then swaps.
+        // smooth copies `cur` into `nxt` with lift, gravity and the flame-front
+        // blend, swaps the swirl lists and then swaps the state roles.
         run!(p.smooth, cell_groups);
         parity ^= 1;
         bind!();
@@ -624,17 +603,13 @@ mod tests {
     // --- Headless raw-wgpu harness (ignored: needs a GPU adapter) -----------
 
     struct Pipelines {
-        inc_tick: wgpu::ComputePipeline,
-        integrate: wgpu::ComputePipeline,
         solve_red: wgpu::ComputePipeline,
         solve_blue: wgpu::ComputePipeline,
         extrapolate: wgpu::ComputePipeline,
         advect_vel: wgpu::ComputePipeline,
         advect_temp: wgpu::ComputePipeline,
-        age_swirls: wgpu::ComputePipeline,
         splat_swirls: wgpu::ComputePipeline,
         ignite: wgpu::ComputePipeline,
-        lift_draft: wgpu::ComputePipeline,
         smooth: wgpu::ComputePipeline,
         ramp: wgpu::ComputePipeline,
     }
@@ -729,17 +704,13 @@ mod tests {
                 })
             };
             let pipelines = Pipelines {
-                inc_tick: make_pipeline("inc_tick"),
-                integrate: make_pipeline("integrate"),
                 solve_red: make_pipeline("solve_red"),
                 solve_blue: make_pipeline("solve_blue"),
                 extrapolate: make_pipeline("extrapolate"),
                 advect_vel: make_pipeline("advect_vel"),
                 advect_temp: make_pipeline("advect_temp"),
-                age_swirls: make_pipeline("age_swirls"),
                 splat_swirls: make_pipeline("splat_swirls"),
                 ignite: make_pipeline("cool_ignite_spawn"),
-                lift_draft: make_pipeline("lift_draft"),
                 smooth: make_pipeline("smooth_front"),
                 ramp: make_pipeline("ramp"),
             };
@@ -834,8 +805,7 @@ mod tests {
         /// pass after each step) and update the ping-pong parity.
         fn encode(&mut self, steps: u32, ramp_each_step: bool) -> wgpu::CommandBuffer {
             let cell_groups = CELLS.div_ceil(WORKGROUP_SIZE);
-            let swirl_groups = (MAX_SWIRLS as u32).div_ceil(WORKGROUP_SIZE);
-            let pixel_groups = (TEXTURE_WIDTH * TEXTURE_HEIGHT).div_ceil(WORKGROUP_SIZE);
+            let pixel_groups = (TEXTURE_WIDTH * TEXTURE_HEIGHT).div_ceil(RAMP_WORKGROUP_SIZE);
             let mut encoder = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -857,8 +827,6 @@ mod tests {
                 }
                 for _ in 0..steps {
                     bind!();
-                    run!(&self.pipelines.inc_tick, 1);
-                    run!(&self.pipelines.integrate, cell_groups);
                     for _ in 0..NUM_SOLVE_ITERATIONS {
                         run!(&self.pipelines.solve_red, cell_groups);
                         run!(&self.pipelines.solve_blue, cell_groups);
@@ -870,10 +838,8 @@ mod tests {
                     run!(&self.pipelines.advect_temp, cell_groups);
                     parity ^= 1;
                     bind!();
-                    run!(&self.pipelines.age_swirls, swirl_groups);
                     run!(&self.pipelines.splat_swirls, cell_groups);
                     run!(&self.pipelines.ignite, cell_groups);
-                    run!(&self.pipelines.lift_draft, cell_groups);
                     run!(&self.pipelines.smooth, cell_groups);
                     parity ^= 1;
                     bind!();
